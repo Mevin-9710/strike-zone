@@ -448,6 +448,11 @@ function snapRoom(r, t) {
   r.visN = 0;
   const list = [...r.ents.values()].sort(bySl), n = list.length;              // slot order (the bitmap form needs it)
   for (const e of list) quant(e);
+  for (const e of list) {                                                          // how close each human is to the nearest live bot (the host aims the bots at them)
+    if (e.bot) continue; let m = 1e12;
+    for (const b of list) if (b.bot && b.alive) { const d = (b.p[0] - e.p[0]) ** 2 + (b.p[2] - e.p[2]) ** 2; if (d < m) m = d; }
+    e.botD2 = m;
+  }
   tickN++;
   const br = isBr(r);
   for (const rc of list) {
@@ -465,8 +470,9 @@ function snapRoom(r, t) {
     for (const e of list) {
       if (e === rc || cnt >= 255 || (host && e.bot) || (gone && !(host && !e.bot))) continue;   // the host runs the bots itself; out of the BR: nothing (the host still gets the humans)
       const d2 = (e.p[0] - px) ** 2 + (e.p[2] - pz) ** 2;
-      let iv = all || (host && !e.bot) || d2 < NEAR_A * NEAR_A ? 1 : d2 < NEAR_B * NEAR_B ? 2 : FAR_IV;   // dead receivers spectate anywhere: everyone at full rate
-      if (iv === 2 && br && !seesMid(r, rc, e)) iv = FAR_IV;                           // mid range behind walls: the far rate
+      const dd = host && !e.bot ? Math.min(d2, e.botD2) : d2;                         // the host needs a human as often as the nearest bot (or the host) needs it
+      let iv = all || dd < NEAR_A * NEAR_A ? 1 : dd < NEAR_B * NEAR_B ? 2 : FAR_IV;   // dead receivers spectate anywhere: everyone at full rate
+      if (iv === 2 && br && dd === d2 && !seesMid(r, rc, e)) iv = FAR_IV;                           // mid range behind walls: the far rate
       if (iv > 1 && tickN % iv) continue;                                             // all on the same ticks: a player with nobody close gets no packet at all in between
       const q = e.q; let s = seen.get(e.id);
       if (!s) { s = new Float64Array(11); s[9] = -1; seen.set(e.id, s); }
