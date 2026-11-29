@@ -93,7 +93,7 @@ function drive(clients, all) {                                         // 20 Hz 
   const rows = [];
   for (const step of STEPS) {
     const [mode, shape, hum, tight] = step.split(':'), [nRooms, size] = shape.split('x').map(Number), humans = Number(hum);
-    const srv = spawn('taskset', ['-c', '0', process.execPath, new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(PORT), BR_SIZE: String(size), BR_DROP: '600', QUIET: '1' }, stdio: 'ignore' });
+    const srv = spawn('taskset', ['-c', '0', process.execPath, ...(process.env.SRV_ARGS ? process.env.SRV_ARGS.split(' ') : []), new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(PORT), BR_SIZE: String(size), BR_DROP: '600', QUIET: '1' }, stdio: 'ignore' });
     await sleep(700);
     const clients = [];
     for (let r = 0; r < nRooms; r++) {
