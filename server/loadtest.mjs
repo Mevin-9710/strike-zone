@@ -4,6 +4,7 @@
 //   node server/loadtest.mjs                       default steps (BR rooms of 50 with 10 / 25 / 50 humans; TDM rooms of 8)
 //   TARGET=wss://host node server/loadtest.mjs     load a DEPLOYED server instead (no local spawn; CPU column empty, see tickHz: 15 = keeping up)
 //   STEPS="br:4x50:10,br:8x50:10" node server/loadtest.mjs     custom: mode:ROOMSxSIZE:HUMANS[:tight]   (tight = all within 60 m)
+//   STEPS="br:2x50:25+tdm:6x8:8+hill:4x8:8"                       several modes at the same time
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import WebSocket from 'ws';
@@ -30,13 +31,13 @@ function walk(m, p, dt) {
   p[1] = y; m.pi += ((Math.random() - 0.5) * 0.2 - m.pi * 0.2) * (m.ph === 'stand' ? 1 : 0.2);
 }
 
-function fakeClient(mode, room, tight, onWelcome) {
+function fakeClient(mode, room, tight, fresh) {
   return new Promise(res => {
     const ws = new WebSocket(WS_URL), c = { ws, id: 0, host: false, bots: new Set(), room: '', inB: 0, p: [0, 0, 0], v: [0, 0], t0: 0 };
     const centre = 116, R = tight ? 60 : 160;
     const rnd = () => { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * R / 2; return [centre + Math.cos(a) * r, 0.2, centre + Math.sin(a) * r]; };
     c.p = mode === 'br' ? rnd() : [Math.random() * 60, 0.2, Math.random() * 44];
-    ws.on('open', () => ws.send(JSON.stringify({ t: 'join', v: 2, mode, name: 'Load' + ((Math.random() * 1e4) | 0), room, dev: 'd' })));
+    ws.on('open', () => ws.send(JSON.stringify({ t: 'join', v: 2, mode, name: 'Load' + ((Math.random() * 1e4) | 0), room, dev: 'd', fresh: !!fresh })));
     ws.on('message', (d, bin) => {
       c.inB += d.length;
       if (bin) { if (d[0] === 9) for (let k = 1; k + 3 <= d.length;) { const n = d.readUInt16LE(k), kind = d[k + 2]; if (kind === 0) onJson(JSON.parse(d.subarray(k + 3, k + 3 + n))); k += 3 + n; } return; }
@@ -93,12 +94,13 @@ function drive(clients, all) {                                         // 20 Hz 
 (async () => {
   const rows = [];
   for (const step of STEPS) {
-    const [mode, shape, hum, tight] = step.split(':'), [nRooms, size] = shape.split('x').map(Number), humans = Number(hum);
-    const srv = TARGET ? { pid: 0, kill() {} } : spawn('taskset', ['-c', '0', process.execPath, ...(process.env.SRV_ARGS ? process.env.SRV_ARGS.split(' ') : []), new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(PORT), BR_SIZE: String(size), BR_DROP: '600', QUIET: '1' }, stdio: 'ignore' });
+    const groups = step.split('+').map(g => { const [mode, shape, hum, tight] = g.split(':'), [nRooms, size] = shape.split('x').map(Number); return { mode, nRooms, size, humans: Number(hum), tight }; });   // a+b: modes at once
+    const size = (groups.find(g => g.mode === 'br') || groups[0]).size;
+    const srv = TARGET ? { pid: 0, kill() {} } : spawn('taskset', ['-c', '0', process.execPath, ...(process.env.SRV_ARGS ? process.env.SRV_ARGS.split(' ') : []), new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(PORT), BR_SIZE: String(size), BR_DROP: '600', QUIET: '1', MAX_BR: process.env.MAX_BR || '999', MAX_PLAYERS: '0', LOADTEST: '1' }, stdio: 'ignore' });
     await sleep(700);
     const clients = [];
-    for (let r = 0; r < nRooms; r++) {
-      const first = await fakeClient(mode, '', tight); clients.push(first);
+    for (const { mode, nRooms, humans, tight } of groups) for (let r = 0; r < nRooms; r++) {
+      const first = await fakeClient(mode, '', tight, true); clients.push(first);         // a new room (the server only allows that with LOADTEST=1)
       clients.push(...await Promise.all(Array.from({ length: humans - 1 }, () => fakeClient(mode, first.room, tight))));   // in parallel: over the internet one by one is slower than the 40 s BR drop
     }
     botPos.clear();
@@ -107,7 +109,7 @@ function drive(clients, all) {                                         // 20 Hz 
     const s0 = await stats(), c0 = TARGET ? 0 : cpuOf(srv.pid), t0 = performance.now(), in0 = clients.reduce((a, c) => a + c.inB, 0);
     await sleep(SECS * 1000);
     const s1 = await stats(), c1 = TARGET ? 0 : cpuOf(srv.pid), dt = (performance.now() - t0) / 1000, in1 = clients.reduce((a, c) => a + c.inB, 0);
-    const row = { step, players: nRooms * humans, ents: s1.ents, cpu: TARGET ? null : +((c1 - c0) / dt * 100).toFixed(1), tickHz: +((s1.ticks - s0.ticks) / dt).toFixed(1), tickMs: +((s1.tickMs - s0.tickMs) / (s1.ticks - s0.ticks)).toFixed(2),
+    const row = { step, players: clients.length, ents: s1.ents, cpu: TARGET ? null : +((c1 - c0) / dt * 100).toFixed(1), tickHz: +((s1.ticks - s0.ticks) / dt).toFixed(1), tickMs: +((s1.tickMs - s0.tickMs) / (s1.ticks - s0.ticks)).toFixed(2),
       outKBs: +((in1 - in0) / dt / 1024).toFixed(0), perPlayerKBs: +((in1 - in0) / dt / 1024 / clients.length).toFixed(1), inKBs: +((s1.inBytes - s0.inBytes) / dt / 1024).toFixed(0),
       sockKBs: +((s1.sockOut - s0.sockOut) / dt / 1024 / clients.length).toFixed(2),
       writesS: +(((s1.writes || 0) - (s0.writes || 0)) / dt / clients.length).toFixed(1),

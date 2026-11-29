@@ -39,6 +39,12 @@ const DMG_SLACK = 2.2;                                 // upgrades (+dmg) and th
 const RANGE_SLACK = 1.35;                              // positions are up to ~150 ms old
 const SPAWN_PROTECT = 2.5;                             // seconds of no damage after a respawn
 const BOT_MAX_HIT = 60, BOT_MIN_GAP = 0.08;            // bots: per-hit cap and min seconds between hits
+// capacity. LOAD_MAX: the CPU budget in load units (100 ~ 10% of one fast cloud core: a BR human costs ~1, a TDM / Hill human ~0.5,
+// a bot ~0.15; measured with server/loadtest.mjs). Render free (0.1 CPU) ~ 100. Past the budget a BR player takes over a bot in a
+// running BR (zone phase <= TAKE_PH, someone still to fight), else goes to Team Deathmatch, else is told the servers are full.
+// Without LOAD_MAX: at most MAX_BR battle royales (default 2), MAX_PLAYERS: refuse past this many players (0: no cap).
+const LOAD_MAX = Number(process.env.LOAD_MAX || (process.env.RENDER ? 100 : 0)), MAX_BR = Number(process.env.MAX_BR || (LOAD_MAX ? 8 : 2)), MAX_PLAYERS = Number(process.env.MAX_PLAYERS || 0), TAKE_PH = 1, TAKE_MIN_ALIVE = 8;
+const COST_BR = 1, COST_HUM = 0.5, COST_BOT = 0.15;
 
 let nextId = 1, nextRoom = 1;
 const rooms = new Map();
@@ -108,11 +114,12 @@ function brZone(r, t, dt) {
     if (e.hp <= 0) kill(r, null, e, false);
   }
 }
-function addBot(r, team) {
+function addBot(r, team, like) {
   const used = new Set([...r.ents.values()].map(e => e.name)); let name = BOT_NAMES[r.botSeq++ % BOT_NAMES.length] + ' [BOT]';
   if (used.has(name)) name = BOT_NAMES[(Math.random() * BOT_NAMES.length) | 0] + (r.botSeq % 10) + ' [BOT]';
   if (isBr(r)) team = 'p' + nextId;                                                 // battle royale: everyone is their own team
   const e = { id: nextId++, bot: true, team, name, alive: true, hp: 100, ar: 0, k: 0, d: 0, p: [0, -50, 0], yaw: 0, sp: 0, pi: 0, spawnT: now(), hitLog: [], lastHit: 0 };
+  if (like) { e.p = like.p; e.hp = like.hp; e.ar = like.ar; e.k = like.k || 0; }
   e.sl = takeSlot(r); r.ents.set(e.id, e); broadcast(r, { t: 'add', e: pub(e) }); return e;
 }
 function removeEnt(r, e) { for (const o of r.ents.values()) o.seen?.delete(e.id); r.ents.delete(e.id); r.slots.delete(e.sl); broadcast(r, { t: 'del', id: e.id }); }
@@ -132,17 +139,53 @@ function fill(r) {
     while (need < 0 && bots.length) { const b = bots.find(x => !x.alive) || bots[bots.length - 1]; bots.splice(bots.indexOf(b), 1); removeEnt(r, b); need++; }
   }
 }
-function pickRoom(mode, roomId) {
+function pickRoom(mode, roomId, noNew) {
   if (roomId) { const r = rooms.get(roomId); if (r && r.mode === mode && humans(r).length < r.cfg.size) return r; }
   let best = null;
   for (const r of rooms.values()) {
     if (r.mode !== mode || r.priv || humans(r).length >= r.cfg.size) continue;
-    if (r.state === 'play' && r.clock < JOIN_CUTOFF) continue;
+    if (r.state !== 'play' || r.clock < JOIN_CUTOFF) continue;                       // not into an end screen: the client would sit in a dead round
     if (isBr(r) && !brOpen(r)) continue;                                               // BR: no joining once the drop is over
     if (!best || humans(r).length > humans(best).length) best = r;                   // fill the busiest room first so people meet
   }
-  return best || makeRoom(mode);
+  return best || (noNew ? null : makeRoom(mode));
 }
+function load() { let L = 0; for (const r of rooms.values()) for (const e of r.ents.values()) L += e.bot ? COST_BOT : isBr(r) ? COST_BR : COST_HUM; return L; }
+const fits = add => !LOAD_MAX || load() + add <= LOAD_MAX;
+function pickOther(mode, roomId) {                                                      // TDM / Hill: a human takes a bot's place, a new room brings its bots
+  if (!LOAD_MAX) return { r: pickRoom(mode, roomId) };
+  if (!fits(COST_HUM - COST_BOT)) return null;
+  const r = pickRoom(mode, roomId, true); if (r) return { r };
+  return fits(COST_HUM + (MODES[mode].size - 1) * COST_BOT) ? { r: makeRoom(mode) } : null;
+}
+// battle royale matchmaking: an open drop, else a new BR (up to MAX_BR and the load budget), else a bot's place in a running BR,
+// else Team Deathmatch (or Hill), else full
+function pickBr(roomId) {
+  if (roomId) { const r = rooms.get(roomId); if (r && isBr(r) && brOpen(r) && humans(r).length < r.cfg.size) return { r }; }
+  let open = null, n = 0, take = null, tb = null, tbS = -1;
+  for (const r of rooms.values()) {
+    if (!isBr(r) || r.priv) continue; n++;
+    if (brOpen(r)) { if (humans(r).length < r.cfg.size && (!open || humans(r).length > humans(open).length)) open = r; continue; }
+    if (r.state !== 'play' || r.zone.ph > TAKE_PH || r.clock < JOIN_CUTOFF || aliveN(r) < TAKE_MIN_ALIVE) continue;
+    const b = takeBot(r); if (b && b.s > tbS) { take = r; tb = b.e; tbS = b.s; }
+  }
+  const swap = COST_BR - COST_BOT;
+  if (open && fits(swap)) return { r: open };
+  if (n < MAX_BR && fits(COST_BR + (MODES.br.size - 1) * COST_BOT)) return { r: makeRoom('br') };
+  if (take && fits(swap)) return { r: take, bot: tb };
+  const o = pickOther('tdm'); return o && { r: o.r, note: 'BATTLE ROYALES FULL · JOINED TEAM DEATHMATCH' };
+}
+function takeBot(r) {                                                                   // the live bot farthest from every human and not in a fight right now
+  const t = now(), hs = humans(r).filter(h => h.alive); let best = null, bs = -1;
+  for (const e of r.ents.values()) {
+    if (!e.bot || !e.alive || e.p[1] < -20 || (e.hurtT && t - e.hurtT < 4) || e.hp < 40) continue;
+    let d = 1e9; for (const h of hs) d = Math.min(d, (h.p[0] - e.p[0]) ** 2 + (h.p[2] - e.p[2]) ** 2);
+    if (d < 40 * 40) continue;
+    if (d > bs) { bs = d; best = e; }
+  }
+  return best ? { e: best, s: bs } : null;
+}
+const playerCount = () => { let n = 0; for (const r of rooms.values()) for (const e of r.ents.values()) if (!e.bot) n++; return n; };
 function joinable(r) { return humans(r).length < r.cfg.size && !(r.state === 'play' && r.clock < JOIN_CUTOFF) && (!isBr(r) || brOpen(r)); }
 function setHost(r) {                                                                   // desktops first (they run the bot AI better), then the longest-connected
   const h = humans(r).sort((a, b) => (b.desk - a.desk) || (a.joinT - b.joinT))[0]; r.host = h ? h.id : 0;
@@ -156,20 +199,28 @@ function handHost(r, to) {                                                      
 // ---------- joining / leaving ----------
 function join(ws, m) {
   if (m.v !== VERSION) { send(ws, { t: 'err', why: 'version', need: VERSION }, true); ws.close(); return; }
-  const mode = MODES[m.mode] ? m.mode : 'tdm';
-  const r = pickRoom(mode, m.room ? String(m.room) : null);
+  if (MAX_PLAYERS && playerCount() >= MAX_PLAYERS) { stats.full = (stats.full || 0) + 1; send(ws, { t: 'err', why: 'full' }, true); ws.close(); return; }
+  const want = MODES[m.mode] ? m.mode : 'tdm', roomId = m.room ? String(m.room) : null;
+  const pk = process.env.LOADTEST && m.fresh ? { r: makeRoom(want) } : want === 'br' ? pickBr(roomId) : pickOther(want, roomId);   // loadtest: a room per group
+  if (!pk) { stats.full = (stats.full || 0) + 1; send(ws, { t: 'err', why: 'full' }, true); ws.close(); return; }
+  const r = pk.r, mode = r.mode, bot = pk.bot;
+  if (pk.note) stats.toTdm = (stats.toTdm || 0) + 1;
   const a = teamOf(r, 'A').filter(e => !e.bot).length, b = teamOf(r, 'B').filter(e => !e.bot).length;
   const id = nextId++, team = isBr(r) ? 'p' + id : a <= b ? 'A' : 'B';
   const e = { id, bot: false, ws, team, name: clean(m.name) || 'Player' + ((Math.random() * 9000 + 1000) | 0), alive: false, hp: 100, ar: 0, k: 0, d: 0, spawned: false,
     p: [0, -50, 0], yaw: 0, sp: 0, pi: 0, w: 'ar7_lance', spawnT: 0, hitLog: [], lastHit: 0, joinT: now(), lastMsg: now(), desk: m.dev === 'm' ? 0 : 1 };
+  if (bot) {                                                                          // late BR join: this player takes the bot's place, health and armor
+    e.take = { p: bot.p.slice(), hp: bot.hp, ar: bot.ar || 0 }; removeEnt(r, bot); stats.takeover = (stats.takeover || 0) + 1;
+  }
   ws.ent = e; ws.room = r; e.sl = takeSlot(r); e.seen = new Map();
   r.ents.set(e.id, e); fill(r);                                                       // a bot on the new player's team steps out
   if (!r.host) r.host = e.id;
   send(ws, { t: 'welcome', hz: TICK, you: e.id, team, room: r.id, mode, map: r.map, round: r.round, host: r.host === e.id, clock: r.clock, state: r.state,
-    target: r.cfg.target, score: r.score, hill: r.hill, hillOwn: r.hillOwn, ents: [...r.ents.values()].map(pub), joinable: joinable(r), ...brInfo(r) });
+    target: r.cfg.target, score: r.score, hill: r.hill, hillOwn: r.hillOwn, ents: [...r.ents.values()].map(pub), joinable: joinable(r), ...brInfo(r),
+    ...(pk.note ? { note: pk.note } : {}), ...(e.take ? { late: e.take } : {}) });
   broadcast(r, { t: 'add', e: pub(e) }, e.id);
   const h = r.ents.get(r.host); if (e.desk && h && h !== e && !h.desk) handHost(r, e);
-  log(`join ${e.name} -> room ${r.id} (${mode}) team ${team}, ${humans(r).length} players`);
+  log(`join ${e.name} -> room ${r.id} (${mode}${pk.note ? ', BR full' : ''}${bot ? ', took ' + bot.name : ''}) team ${team}, ${humans(r).length} players`);
 }
 function brInfo(r) {
   if (!isBr(r)) return {};
@@ -180,6 +231,9 @@ function leave(ws) {
   const e = ws.ent, r = ws.room; if (!e || !r) return; ws.ent = null;
   removeEnt(r, e);
   if (!humans(r).length) { rooms.delete(r.id); log(`room ${r.id} closed`); return; }
+  if (isBr(r) && r.state === 'play' && !brOpen(r) && e.alive) {                       // BR quitter: a bot carries on in their place (same spot, health, armor)
+    const b = addBot(r, '', { p: e.p.slice(), hp: e.hp, ar: e.ar || 0, k: e.k }); setPos(b, e.p[0], e.p[1], e.p[2], now()); stats.subs = (stats.subs || 0) + 1;
+  }
   fill(r);
   if (r.host === e.id) setHost(r);
   if (isBr(r)) brCheckEnd(r);
@@ -211,7 +265,7 @@ function hit(r, from, m) {
   if (m.w !== 'blast' && !losMap(r.map, s.p, v.p) && !(vp && losMap(r.map, s.p, vp))) return reject(s, 'wall');   // splash damage goes round corners; the victim may be where the shooter saw them
   s.lastHit = t; stats.hits++;
   if (isBr(r) && v.ar > 0) { const soak = Math.min(v.ar, d * 0.6); v.ar -= soak; d -= soak; }   // armor takes 60% of each hit until it is gone
-  v.hp = Math.max(0, v.hp - d);
+  v.hp = Math.max(0, v.hp - d); v.hurtT = t;
   const head = !!m.hd;
   sendDmg(r, { t: 'dmg', s: s.id, v: v.id, d: Math.round(d), hp: Math.round(v.hp), hd: head, ar: Math.round(v.ar || 0) }, v, s);
   if (v.hp <= 0) kill(r, s, v, head);
@@ -232,7 +286,10 @@ function kill(r, s, v, head) {                                                  
   if (r.mode === 'tdm' && s && r.score[s.team] >= r.cfg.target) endRound(r);
   if (isBr(r)) brCheckEnd(r);
 }
-function brCheckEnd(r) { if (r.state === 'play' && !brOpen(r) && aliveN(r) <= 1) endRound(r); }
+function brCheckEnd(r) {                                                               // last one standing, or no human left in it (then the room is free for the next drop sooner)
+  if (r.state !== 'play' || brOpen(r)) return;
+  if (aliveN(r) <= 1 || !humans(r).some(e => e.alive || !e.spawned)) endRound(r);
+}
 
 // ---------- rounds ----------
 function endRound(r) {
@@ -348,7 +405,9 @@ function onMsg(ws, raw, bin) {
     case 'r':                                                                          // I respawned at p
       if (r.state !== 'play' || e.alive) break;
       if (isBr(r) && e.spawned) break;                                                   // BR: one life
-      e.spawned = true; e.alive = true; e.hp = 100; e.spawnT = now(); if (Array.isArray(m.p) && m.p.length === 3 && m.p.every(Number.isFinite)) setPos(e, m.p[0], m.p[1], m.p[2], now());
+      e.spawned = true; e.alive = true; e.hp = 100; e.spawnT = now();
+      if (e.take) { e.hp = e.take.hp; e.ar = e.take.ar; setPos(e, e.take.p[0], e.take.p[1], e.take.p[2], now()); e.take = null; }   // late join: where the bot was
+      else if (Array.isArray(m.p) && m.p.length === 3 && m.p.every(Number.isFinite)) setPos(e, m.p[0], m.p[1], m.p[2], now());
       broadcast(r, { t: 'sp', id: e.id, p: e.p }, e.id);
       break;
     case 'br': {                                                                        // host: a bot respawned at p
@@ -423,6 +482,7 @@ function quant(e) {                                                             
   const q = e.q || (e.q = new Int32Array(8));
   if (!e.cq) setPos(e, e.p[0], e.p[1], e.p[2], now());
   q[0] = e.cq[0]; q[1] = e.cq[1]; q[2] = e.cq[2]; q[3] = yawQ(e.yaw);
+  if (e.mvK === undefined || (e.p[0] - e.mvX) ** 2 + (e.p[2] - e.mvZ) ** 2 > 4) { e.mvK = (e.mvK | 0) + 1; e.mvX = e.p[0]; e.mvZ = e.p[2]; }   // for the line-of-sight cache
   q[4] = Math.max(-127, Math.min(127, Math.round(e.pi * 80))); q[5] = 0; q[6] = (e.alive ? 1 : 0) | ((e.fl & 127) << 1); q[7] = e.shotN | 0;   // q[5] (speed) is unused: clients work it out from the positions
 }
 function onShot(e, a, b) {                                                               // a shot to draw: counted into the shooter's next records
@@ -432,7 +492,8 @@ function onShot(e, a, b) {                                                      
   e.shotPi = Math.max(-127, Math.min(127, Math.round(Math.atan2(dy, h) * 120))); e.shotD = Math.min(255, Math.round(Math.hypot(h, dy)));
 }
 // Mid-range pairs behind walls go at the far rate. Line of sight per pair of slots, re-checked about every LOS_EVERY ticks (1 s)
-// (spread out, at most LOS_BUDGET checks a tick per room; a pair not checked yet counts as visible).
+// if either of them moved 2 m since, else every 4 s (spread out, at most LOS_BUDGET checks a tick per room; a pair not checked
+// yet counts as visible). One direction only (eye of a to body of b): it only picks a send rate, hits have their own check.
 const LOS_EVERY = 15, LOS_BUDGET = 60;
 // Dead: everyone at full rate while the kill cam runs; in BR the player is then on the end screen until the round ends
 // (minutes), so after BR_OUT_AFTER s they get no records at all (scores, kills and the alive count still come).
@@ -440,8 +501,9 @@ const BR_OUT_AFTER = 4;
 const watching = (r, o, t) => !o.alive && !(isBr(r) && t - (o.deadT || 0) > BR_OUT_AFTER);
 function seesMid(r, a, b) {
   const i = a.sl < b.sl ? a.sl * 256 + b.sl : b.sl * 256 + a.sl;
-  if (!r.vis) { r.vis = new Uint8Array(65536); r.visT = new Int32Array(65536).fill(-1e6); r.visN = 0; }
-  if (tickN - r.visT[i] >= LOS_EVERY && r.visN < LOS_BUDGET) { r.visN++; r.visT[i] = tickN; r.vis[i] = losMap(r.map, a.p, b.p) || losMap(r.map, b.p, a.p) ? 0 : 1; }
+  if (!r.vis) { r.vis = new Uint8Array(65536); r.visT = new Int32Array(65536).fill(-1e6); r.visM = new Int32Array(65536); r.visN = 0; }
+  const age = tickN - r.visT[i], mv = a.mvK + b.mvK;                                  // mvK: counts 2 m moves, so the sum changes when either one moved
+  if (age >= LOS_EVERY && (mv !== r.visM[i] || age >= LOS_EVERY * 4) && r.visN < LOS_BUDGET) { r.visN++; r.visT[i] = tickN; r.visM[i] = mv; r.vis[i] = losMap(r.map, a.p, b.p) ? 0 : 1; }
   return r.vis[i] === 0;
 }
 function snapRoom(r, t) {
@@ -534,7 +596,7 @@ function log(s) { if (!process.env.QUIET) console.log(new Date().toISOString().s
 const srv = http.createServer((req, res) => {
   const n = [...rooms.values()].reduce((a, r) => a + humans(r).length, 0);
   res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
-  const body = { ok: true, v: VERSION, players: n, rooms: rooms.size };
+  const body = { ok: true, v: VERSION, players: n, rooms: rooms.size, load: Math.round(load()), loadMax: LOAD_MAX || null };
   if (req.url === '/stats') Object.assign(body, { ents: [...rooms.values()].reduce((a, r) => a + r.ents.size, 0), ...stats, sockOut: sockBytes(), outBy, mem: Math.round(process.memoryUsage().rss / 1e6) });
   res.end(JSON.stringify(body));
 });

@@ -19,3 +19,5 @@ services:
         value: "22"
       - key: BR_SIZE
         value: "50"
+      - key: LOAD_MAX            # CPU budget for matchmaking (server.mjs "capacity"): 100 fits the free plan's 0.1 CPU
+        value: "100"

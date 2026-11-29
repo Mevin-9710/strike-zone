@@ -141,7 +141,7 @@ export function createNet() {
   function setEnts(list) { N.ents.clear(); N.slots.length = 0; for (const e of list) { const o = ent(e); N.ents.set(e.id, o); N.slots[e.sl] = o; } }
   function welcome(m) {
     if (m.hz > 0) TICK = 1 / m.hz;
-    Object.assign(N, { on: true, me: m.you, team: m.team, host: m.host, room: m.room, mode: m.mode, map: m.map, round: m.round, clock: m.clock, target: m.target, score: m.score, state: m.state, hill: m.hill, hillOwn: m.hillOwn || '', br: m.br || null, alive: m.br?.alive || 0, offOk: false });
+    Object.assign(N, { on: true, me: m.you, team: m.team, host: m.host, room: m.room, mode: m.mode, map: m.map, round: m.round, clock: m.clock, target: m.target, score: m.score, state: m.state, hill: m.hill, hillOwn: m.hillOwn || '', br: m.br || null, alive: m.br?.alive || 0, offOk: false, note: m.note || '', lateJoin: m.late || null });
     zoneFrom(m.br); setEnts(m.ents);
   }
   // binary snapshot (layout in server/server.mjs, "binary snapshots"): applies the deltas, fills the interpolation buffers

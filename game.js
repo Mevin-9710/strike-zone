@@ -2353,9 +2353,11 @@ async function netStart() {
     track('net', { k: 'join', m: NET.mode, n: [...NET.ents.values()].filter(e => !e.bot).length, host: NET.host ? 1 : 0 });
     crazy.room(NET.room, true);
     netRound();
+    if (NET.note) setTimeout(() => NET.on && FX.announce(NET.note, 'objective'), 2600);   // the server sent us elsewhere (both battle royales full)
   } catch (e) {                                                                   // server down: play the same mode against bots instead of a dead end
     netMsgBox(null); track('net', { k: 'fail', m: String(e?.message || e).slice(0, 40) });
-    NET.close(); dmStart(false); setTimeout(() => FX.announce('ONLINE UNAVAILABLE · PLAYING VS BOTS', 'objective'), 1200);
+    const full = e?.message === 'full';
+    NET.close(); dmStart(false); setTimeout(() => FX.announce(full ? 'SERVERS FULL · PLAYING VS BOTS' : 'ONLINE UNAVAILABLE · PLAYING VS BOTS', 'objective'), 1200);
   } finally { netStart.busy = false; }
 }
 function netRound() {
@@ -2403,12 +2405,15 @@ function brSetup() {
   DM.pool = dmPool(); DM.recent = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: -99 })); DM.recentI = 0; DM.pool = DM.pool.length ? DM.pool : map.guards.map(g => g.clone());
   DM.side = null; DM.home = null; DM.roster = [];
   Object.assign(BR, { ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1 });
-  player.pos.copy(brSpot()); player.vel.set(0, 0, 0); faceFoe();
-  W.slots = ['vex_p9', 'harrow_45']; for (const id of W.slots) W.state[id] = { mag: WEAPONS[id].mag, reserve: META.reserveFor(id, WEAPONS[id].reserve) }; equip(0, true);   // everyone drops in with pistols: guns are loot
+  const late = NET.lateJoin; NET.lateJoin = null;                                          // late join: we take a bot's place (its spot, health and armor) in a running match
+  if (late) { player.pos.set(late.p[0], late.p[1], late.p[2]); player.hp = late.hp; BR.ar = late.ar; } else player.pos.copy(brSpot());
+  player.vel.set(0, 0, 0); faceFoe();
+  W.slots = late ? ['ar7_lance', 'vex_p9'] : ['vex_p9', 'harrow_45']; for (const id of W.slots) W.state[id] = { mag: WEAPONS[id].mag, reserve: META.reserveFor(id, WEAPONS[id].reserve) }; equip(0, true);   // everyone drops in with pistols (guns are loot); a late joiner gets the rifle the bot had
   for (const ne of NET.ents.values()) { if (ne.id === NET.me) continue; if (ne.bot && NET.host) netHostBot(ne); else if (ne.alive) netPuppet(ne); }
   brLootBuild(); brZoneFx();
   NET.ready = true; netSpawned(); DM.boardDirty = true;
   FX.announce('DROP IN · FIND A GUN · STAY IN THE ZONE', 'start');
+  if (late) setTimeout(() => DM.br && NET.on && FX.announce('JOINED A MATCH IN PROGRESS · STAY IN THE ZONE', 'objective'), 2600);   // after the match-start banner
 }
 function brSpot() {                                                                // a ground spot far from everyone already on the island
   const others = []; for (const e of [...enemies, ...allies]) if (e.alive) others.push(e.pos);
@@ -2594,7 +2599,8 @@ function netOnMsg(m) {
       if (a !== DM.score.A || b !== DM.score.B) { DM.score.A = a; DM.score.B = b; DM.boardDirty = true; }
       break;
     }
-    case 'add': if (m.e.bot && NET.host) netHostBot(NET.ents.get(m.e.id)); else if (m.e.alive) netPuppet(NET.ents.get(m.e.id)); DM.boardDirty = true; if (!m.e.bot) feed(`${m.e.name} JOINED`); break;
+    case 'add': if (m.e.bot && NET.host) { const ne = NET.ents.get(m.e.id), r = netHostBot(ne); if (r.e && ne.p && ne.p[1] > -40) { r.e.pos.set(ne.p[0], ne.p[1], ne.p[2]); r.e.hp = ne.hp; r.e.sync(); } }   // a bot that took over for a quitter starts where they were
+    else if (m.e.alive) netPuppet(NET.ents.get(m.e.id)); DM.boardDirty = true; if (!m.e.bot) feed(`${m.e.name} JOINED`); break;
     case 'del': {
       const ri = DM.roster.findIndex(r => r.nid === m.id); if (ri >= 0) { const r = DM.roster[ri]; if (r.e) netDrop(r.e); DM.roster.splice(ri, 1); }
       netDropPuppet(m.id, false); DM.boardDirty = true; break;

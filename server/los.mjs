@@ -23,8 +23,11 @@ let losStamp = 0;
 const inBox = (b, x, y, z) => x > b[0] && x < b[3] && y > b[1] && y < b[4] && z > b[2] && z < b[5];
 function segBlocked(m, ax, ay, az, bx, by, bz) {                                         // does any box cut the segment a->b?
   const dx = bx - ax, dy = by - ay, dz = bz - az, len = Math.hypot(dx, dz), steps = Math.ceil(len / 1.5) + 1, st = ++losStamp;
+  let last = -1;
   for (let i = 0; i <= steps; i++) {                                                     // walk the grid cells under the segment (1.5 m samples on 4 m cells)
-    const t = i / steps, l = m.grid.get(Math.floor((ax + dx * t) / LOS_CELL) * 4096 + Math.floor((az + dz * t) / LOS_CELL)); if (!l) continue;
+    const t = i / steps, key = Math.floor((ax + dx * t) / LOS_CELL) * 4096 + Math.floor((az + dz * t) / LOS_CELL);
+    if (key === last) continue; last = key;                                              // the same cell as the sample before: its boxes are done
+    const l = m.grid.get(key); if (!l) continue;
     for (const o of l) {
       if (o.s === st) continue; o.s = st; const b = o.a;
       if (inBox(b, ax, ay, az) || inBox(b, bx, by, bz)) continue;

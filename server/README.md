@@ -56,6 +56,15 @@ One 50-human BR match needs about 8% of a full core, which is close to all of th
 | 1 BR match, 10 humans + 40 bots | 3% | 78 MB | 2.3 KB/s |
 | 12 BR matches (120 humans + 480 bots) | 19% | 123 MB | 3.2 KB/s |
 | 25 TDM rooms of 8 (100 humans) | 11% | 96 MB | 1.5 KB/s |
+| 29 Nov, compression off: 2 BRs, 100 humans | 8.8-9.4% | 99 MB | 2.8 KB/s |
+| 29 Nov: 2 BRs, 25 humans + 25 bots each | 5.9% | 90 MB | 2.3 KB/s |
+| 29 Nov: 4 BRs, 10 humans + 40 bots each | 5.4% | 95 MB | 2.0 KB/s |
+| 29 Nov: 25 TDM rooms of 8 (200 humans) | 9.8% | 89 MB | 1.6 KB/s |
+| 29 Nov, mixed: 2 BRs (25 humans each) + 6 TDM + 4 Hill rooms of 8 = 130 humans | 10.3% | 100 MB | 2.3 KB/s |
+
+So on Render free (0.1 CPU, if its core is as fast as the test machine's): about 100 players if all play BR, about 130 in a
+typical mix, about 200 in TDM / Hill only. Fake BR players in multi-room steps now get a room of their own (`fresh`, only with
+`LOADTEST=1`); before 29 Nov a step like `br:4x50:10` really put 40 humans in one room.
 
 *bytes the server's sockets really write (compressed, with WebSocket headers) plus 68 bytes of TCP/IP headers per packet
 (at most 15 packets a second); TLS (wss) adds about 22 bytes more per packet (+0.3 KB/s). Fake players run, stand, jump and
@@ -64,8 +73,22 @@ A BR player costs about 13 MB per hour of play. Same load on the phase-1 server 
 packets a second, about 50 KB/s on the wire (180 MB per hour).
 
 Bandwidth settings (env): `SNAP_HZ` (default 15 snapshots a second; 12 saves about 17% and still measures smooth, with ~0.07 s
-more delay on other players; 10 saves about 29% but starts to look less smooth). `PMD=0` turns off WebSocket compression
-(saves about 5% of a core per 50 players, costs about 7% more bytes). `HIT_DMG=20 node loadtest.mjs`: fake hits kill.
+more delay on other players; 10 saves about 29% but starts to look less smooth). Compression is off by default since 29 Nov; `PMD=1` turns it on
+(costs about 5% of a core per 50 players, saves about 7% of bytes). `HIT_DMG=20 node loadtest.mjs`: fake hits kill.
+
+## Matchmaking under load (29 Nov 2026)
+`LOAD_MAX` is the CPU budget in load units (100 is about 10% of one fast cloud core, the Render free plan's 0.1 CPU; on Render
+it defaults to 100, elsewhere it is off). A BR human costs about 1 unit, a TDM / Hill human 0.5, a bot 0.15
+(measured, table below). A BR player goes to the first of these that fits the budget:
+1. a BR still in its drop window (takes a bot's slot);
+2. a new BR (up to `MAX_BR`, default 8 with a budget, else 2);
+3. a running BR (zone phase 0-1, at least 8 alive): they take over the bot farthest from every human (not hurt in the last 4 s,
+   40+ hp), with its spot, health and armor plus a rifle; the client says "JOINED A MATCH IN PROGRESS";
+4. Team Deathmatch (the client says "BATTLE ROYALES FULL · JOINED TEAM DEATHMATCH");
+5. otherwise `err full` ("SERVERS FULL · PLAYING VS BOTS" offline).
+A BR player who quits after the drop is replaced by a bot at their spot with their health and armor (which a late player can
+take over again). A BR with no human left alive ends at once, so its room starts the next drop sooner. `MAX_PLAYERS` (default 0
+= off) is a hard cap on players. `GET /` reports `load` and `loadMax`. Tests: `node tools/net/match_check.mjs`, `tests/br_late.cjs`.
 
 ## Line of sight
 Hits are refused when walls block every line from the shooter to the victim (`los.mjs`, colliders in `maps.json`). After changing a map, rebuild it: `python3 tools/serve.py & node tools/export_server_maps.cjs`.
