@@ -24,7 +24,9 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || url.origin !== location.origin) return; // Supabase, CDNs: network only
   if (url.pathname.startsWith('/media/') && !url.pathname.endsWith('.json')) return; // videos stream from network
   // pages, devlog, env: network first so updates show, cache fallback offline
-  const fresh = req.mode === 'navigate' || /\/(devlog\.json|env\.js|media\.json)$/.test(url.pathname);
+  // game code (js/css/json/html) too: otherwise a returning player runs the OLD cached build until the new worker takes over.
+  // Models, sounds, fonts and images stay cache-first (big, versioned by the worker's precache).
+  const fresh = req.mode === 'navigate' || /\/(devlog\.json|env\.js|media\.json)$/.test(url.pathname) || /\.(js|mjs|css|json|html)$/.test(url.pathname);
   e.respondWith((async () => {
     const c = await caches.open(VERSION);
     if (fresh) {

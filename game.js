@@ -2348,7 +2348,12 @@ async function netStart() {
   netMsgBox('FINDING PLAYERS…');
   try {
     const name = (await crazy.username()) || store.get('sz_name', '');
-    await NET.connect(mpUrl(), { mode: brOn() ? 'br' : hillOn() ? 'hill' : 'tdm', name, room: crazy.inviteRoom(), dev: IS_TOUCH ? 'm' : 'd' });
+    const go = () => NET.connect(mpUrl(), { mode: brOn() ? 'br' : hillOn() ? 'hill' : 'tdm', name, room: crazy.inviteRoom(), dev: IS_TOUCH ? 'm' : 'd' });
+    try { await go(); } catch (e) {                                                // a free-plan server that slept takes up to ~1 min to wake: wait for it once
+      if ((e?.message !== 'timeout' && e?.message !== 'closed') || navigator.onLine === false) throw e;
+      if (!(await netWake())) throw e;
+      netMsgBox('FINDING PLAYERS…'); await go();
+    }
     NET.handler = netOnMsg; netMsgBox(null);
     track('net', { k: 'join', m: NET.mode, n: [...NET.ents.values()].filter(e => !e.bot).length, host: NET.host ? 1 : 0 });
     crazy.room(NET.room, true);
@@ -2359,6 +2364,15 @@ async function netStart() {
     const full = e?.message === 'full';
     NET.close(); dmStart(false); setTimeout(() => FX.announce(full ? 'SERVERS FULL · PLAYING VS BOTS' : 'ONLINE UNAVAILABLE · PLAYING VS BOTS', 'objective'), 1200);
   } finally { netStart.busy = false; }
+}
+async function netWake() {                                                         // poll the server's GET / until it answers (max ~60 s)
+  const http = mpUrl().replace(/^ws/, 'http'), t0 = performance.now();
+  for (;;) {
+    const left = Math.ceil(60 - (performance.now() - t0) / 1000); if (left <= 0) return false;
+    netMsgBox(`WAKING THE SERVER… ${left}s`);
+    try { const r = await fetch(http, { cache: 'no-store', signal: AbortSignal.timeout?.(8000) }); if (r.ok && (await r.json()).ok) return true; } catch { /* still asleep */ }
+    await new Promise(res => setTimeout(res, 2500));
+  }
 }
 function netRound() {
   NET.ready = false; NET.wantEnd = null;

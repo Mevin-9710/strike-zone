@@ -6,10 +6,10 @@ const JITTER = 0.04;                                    // least extra delay tha
 const BUF = 16;                                         // samples kept per entity
 
 export function serverUrl(Q, RC) {                      // ?mp=wss://host overrides remote-config mpUrl; ?mp=0 turns online off
-  const q = Q.get('mp');
+  const q = Q.get('mp');                                // BLASTLINE_MP: the default server the web build (site/build.mjs) writes into play/index.html
   if (q === '0') return '';
   if (q) return q.startsWith('ws') ? q : `wss://${q}`;
-  return RC.mpUrl || '';
+  return RC.mpUrl || globalThis.BLASTLINE_MP || '';
 }
 
 const SNAP = { t: 'snap' }, SC = { A: 0, B: 0 }, ZC = [0, 0, 0], BOT_BUF = new ArrayBuffer(7 + 12 * 255), STILL = new Uint8Array(255), BV = new DataView(BOT_BUF);
