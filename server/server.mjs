@@ -40,10 +40,10 @@ const RANGE_SLACK = 1.35;                              // positions are up to ~1
 const SPAWN_PROTECT = 2.5;                             // seconds of no damage after a respawn
 const BOT_MAX_HIT = 60, BOT_MIN_GAP = 0.08;            // bots: per-hit cap and min seconds between hits
 // capacity. LOAD_MAX: the CPU budget in load units (100 ~ 10% of one fast cloud core: a BR human costs ~1, a TDM / Hill human ~0.5,
-// a bot ~0.15; measured with server/loadtest.mjs). Render free (0.1 CPU) ~ 100. Past the budget a BR player takes over a bot in a
+// a bot ~0.15; measured with server/loadtest.mjs). Render free (0.1 CPU): 90 (its load test: 2 full BRs = ~100 units ran at 14.5 Hz). Past the budget a BR player takes over a bot in a
 // running BR (zone phase <= TAKE_PH, someone still to fight), else goes to Team Deathmatch, else is told the servers are full.
 // Without LOAD_MAX: at most MAX_BR battle royales (default 2), MAX_PLAYERS: refuse past this many players (0: no cap).
-const LOAD_MAX = Number(process.env.LOAD_MAX || (process.env.RENDER ? 100 : 0)), MAX_BR = Number(process.env.MAX_BR || (LOAD_MAX ? 8 : 2)), MAX_PLAYERS = Number(process.env.MAX_PLAYERS || 0), TAKE_PH = 1, TAKE_MIN_ALIVE = 8;
+const LOAD_MAX = Number(process.env.LOAD_MAX || (process.env.RENDER ? 90 : 0)), MAX_BR = Number(process.env.MAX_BR || (LOAD_MAX ? 8 : 2)), MAX_PLAYERS = Number(process.env.MAX_PLAYERS || 0), TAKE_PH = 1, TAKE_MIN_ALIVE = 8;
 const COST_BR = 1, COST_HUM = 0.5, COST_BOT = 0.15;
 
 let nextId = 1, nextRoom = 1;

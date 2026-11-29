@@ -17,7 +17,7 @@ Phase 1 (28 Nov 2026): online Team Deathmatch + Hold the Hill, 4 v 4, real playe
 - Tests: `tests/mp.cjs` (includes a smoothness check of a walking player), `tests/br.cjs`. Benches: `tools/net/` (jitter/stall proxy, smoothness with two browsers or a node walker, shot direction check, 50-slot decode check, hit rewind check).
 
 ## Capacity matchmaking (29 Nov 2026)
-- Load budget (`LOAD_MAX`, 100 on Render free): new BRs open while they fit; past that a BR player takes over a bot in a running BR (spot, health, armor, a rifle), else goes to TDM with a note, else "servers full". BR quitters are replaced by a bot where they stood; a BR with no human left ends at once. Details and measured numbers: `server/README.md` "Matchmaking under load". Tests: `tools/net/match_check.mjs`, `tests/br_late.cjs`.
+- Load budget (`LOAD_MAX`, 90 on Render free): new BRs open while they fit; past that a BR player takes over a bot in a running BR (spot, health, armor, a rifle), else goes to TDM with a note, else "servers full". BR quitters are replaced by a bot where they stood; a BR with no human left ends at once. Details and measured numbers: `server/README.md` "Matchmaking under load". Tests: `tools/net/match_check.mjs`, `tests/br_late.cjs`.
 
 ## Next
 - Reconnect after a dropped connection, invite links tested on CrazyGames, 16-player rooms.

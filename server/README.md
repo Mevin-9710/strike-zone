@@ -62,8 +62,8 @@ One 50-human BR match needs about 8% of a full core, which is close to all of th
 | 29 Nov: 25 TDM rooms of 8 (200 humans) | 9.8% | 89 MB | 1.6 KB/s |
 | 29 Nov, mixed: 2 BRs (25 humans each) + 6 TDM + 4 Hill rooms of 8 = 130 humans | 10.3% | 100 MB | 2.3 KB/s |
 
-So on Render free (0.1 CPU, if its core is as fast as the test machine's): about 100 players if all play BR, about 130 in a
-typical mix, about 200 in TDM / Hill only. Fake BR players in multi-room steps now get a room of their own (`fresh`, only with
+So on Render free with `LOAD_MAX` 90: about 90 players if all play BR (more if the BRs are part bots), about 120 in a typical
+mix, about 180 in TDM / Hill only. Past that, players are told the servers are full instead of everyone's game stuttering. Fake BR players in multi-room steps now get a room of their own (`fresh`, only with
 `LOADTEST=1`); before 29 Nov a step like `br:4x50:10` really put 40 humans in one room.
 
 *bytes the server's sockets really write (compressed, with WebSocket headers) plus 68 bytes of TCP/IP headers per packet
@@ -77,8 +77,8 @@ more delay on other players; 10 saves about 29% but starts to look less smooth).
 (costs about 5% of a core per 50 players, saves about 7% of bytes). `HIT_DMG=20 node loadtest.mjs`: fake hits kill.
 
 ## Matchmaking under load (29 Nov 2026)
-`LOAD_MAX` is the CPU budget in load units (100 is about 10% of one fast cloud core, the Render free plan's 0.1 CPU; on Render
-it defaults to 100, elsewhere it is off). A BR human costs about 1 unit, a TDM / Hill human 0.5, a bot 0.15
+`LOAD_MAX` is the CPU budget in load units (100 is about 10% of one fast cloud core; on Render it defaults to 90, because the
+Render load test ran 2 full BRs (about 100 units) at only 14.5 Hz; elsewhere it is off). A BR human costs about 1 unit, a TDM / Hill human 0.5, a bot 0.15
 (measured, table below). A BR player goes to the first of these that fits the budget:
 1. a BR still in its drop window (takes a bot's slot);
 2. a new BR (up to `MAX_BR`, default 8 with a budget, else 2);
