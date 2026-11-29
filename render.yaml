@@ -1,0 +1,21 @@
+# Render Blueprint for the Blastline online server (server/). Render dashboard > New > Blueprint > this repo.
+# Render gives the service https://<name>.onrender.com; the game connects with ?mp=wss://<name>.onrender.com
+# WebSockets work on Render web services with no extra setup. Render sets PORT; server.mjs reads it.
+services:
+  - type: web
+    name: blastline-server
+    runtime: node
+    rootDir: server
+    region: frankfurt          # closest Render region to the EU/India mix; change before the first deploy if needed
+    plan: free                 # free = sleeps after 15 min with no traffic (about 1 min to wake) and 0.1 CPU. See server/README.md before changing.
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.mjs
+    healthCheckPath: /
+    autoDeploy: true
+    buildFilter:
+      paths: ["server/**"]     # only redeploy when the server changes, not on every game commit
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: BR_SIZE
+        value: "50"

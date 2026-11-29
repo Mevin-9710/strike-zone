@@ -28,6 +28,19 @@ Then point the game at it:
 - to test: open the game with `?mp=wss://<your-ip>.sslip.io`
 - for everyone: set `"mpUrl": "wss://<your-ip>.sslip.io"` in `remote-config.json`
 
+## Run it on Render (no server to look after)
+`render.yaml` at the repo root is a Render Blueprint for this folder. Render dashboard > **New** > **Blueprint** > pick this repo and branch > **Apply**. Render builds `server/`, gives it `https://blastline-server.onrender.com` (or a name with a suffix if taken) and checks `GET /` for health. WebSockets need no extra setup.
+
+Then point the game at it: `?mp=wss://blastline-server.onrender.com` (a bare host also works: `?mp=blastline-server.onrender.com` adds `wss://`), or `"mpUrl"` in `remote-config.json` for everyone.
+
+Which Render plan:
+| Plan | CPU / RAM | Sleeps? | Good for |
+|---|---|---|---|
+| Free | 0.1 CPU / 512 MB | yes, after 15 min with no traffic; the first visitor waits about 1 min | testing with friends |
+| Starter ($7/month) | 0.5 CPU / 512 MB | no | public play: about 5 full 50-player BR matches (8% of a core each) or ~40 TDM rooms |
+
+One 50-human BR match needs about 8% of a full core, which is close to all of the free plan's 0.1 CPU, so a full free-plan BR can stutter. RAM is fine on both (about 95 MB per busy server). Bandwidth: about 13 MB per BR player per hour. Free and Starter both include outbound bandwidth each month (see Render's pricing page); 100 GB is about 7,700 BR player-hours. Every deploy restarts the server and drops running matches, so `buildFilter` only redeploys when `server/` changes.
+
 ## Useful commands on the VPS
     journalctl -u blastline -f       # live log (joins, leaves, rejected hits)
     systemctl restart blastline      # restart
