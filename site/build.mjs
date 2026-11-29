@@ -44,6 +44,10 @@ for (const d of ['kenney', 'props', 'rigged', 'weapons', 'dm']) {
 const playIndex = path.join(PLAY, 'index.html');
 if (fs.existsSync(playIndex)) {
   let html = fs.readFileSync(playIndex, 'utf8');
+  // online play: the web build talks to the Blastline server by default (no ?mp= needed). MP_URL overrides it, MP_URL=0 turns it off.
+  // The CrazyGames build (tools/build_dist.sh) does not go through here, so it stays offline-only until we decide otherwise.
+  const mp = process.env.MP_URL === '0' ? '' : (process.env.MP_URL || 'wss://blastline-server-37xa.onrender.com');
+  if (mp) html = html.replace('<head>', `<head><script>window.BLASTLINE_MP=${JSON.stringify(mp)}</script>`);
   html = html.replace('</head>', `<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#0e141e"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('/sw.js'))</script></head>`);
   fs.writeFileSync(playIndex, html);
 }
