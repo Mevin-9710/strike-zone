@@ -431,9 +431,9 @@ function onShot(e, a, b) {                                                      
   e.shotN = (e.shotN | 0) + 1; e.shotYaw = Math.round((Math.atan2(dx, dz) + Math.PI) / (2 * Math.PI) * 65536) & 65535;
   e.shotPi = Math.max(-127, Math.min(127, Math.round(Math.atan2(dy, h) * 120))); e.shotD = Math.min(255, Math.round(Math.hypot(h, dy)));
 }
-// Mid-range pairs behind walls go at the far rate. Line of sight per pair of slots, re-checked about every LOS_EVERY ticks
+// Mid-range pairs behind walls go at the far rate. Line of sight per pair of slots, re-checked about every LOS_EVERY ticks (1 s)
 // (spread out, at most LOS_BUDGET checks a tick per room; a pair not checked yet counts as visible).
-const LOS_EVERY = 8, LOS_BUDGET = 120;
+const LOS_EVERY = 15, LOS_BUDGET = 60;
 // Dead: everyone at full rate while the kill cam runs; in BR the player is then on the end screen until the round ends
 // (minutes), so after BR_OUT_AFTER s they get no records at all (scores, kills and the alive count still come).
 const BR_OUT_AFTER = 4;
@@ -538,8 +538,9 @@ const srv = http.createServer((req, res) => {
   if (req.url === '/stats') Object.assign(body, { ents: [...rooms.values()].reduce((a, r) => a + r.ents.size, 0), ...stats, sockOut: sockBytes(), outBy, mem: Math.round(process.memoryUsage().rss / 1e6) });
   res.end(JSON.stringify(body));
 });
-// permessage-deflate: about 30% fewer bytes for about 0.2% of a core per player (small window and fast level keep memory and CPU low). PMD=0 turns it off.
-const wss = new WebSocketServer({ server: srv, maxPayload: 16 * 1024, perMessageDeflate: process.env.PMD === '0' ? false : { threshold: 24, serverMaxWindowBits: Number(process.env.PMD_BITS || 9), clientMaxWindowBits: Number(process.env.PMD_BITS || 9), zlibDeflateOptions: { level: Number(process.env.PMD_LEVEL || 1), memLevel: 4 } } });
+// permessage-deflate is OFF by default: on our binary deltas it saves only ~7% of bytes but was ~60% of the server's CPU (zlib, both ways).
+// PMD=1 turns it on (small window, fast level).
+const wss = new WebSocketServer({ server: srv, maxPayload: 16 * 1024, perMessageDeflate: process.env.PMD !== '1' ? false : { threshold: 24, serverMaxWindowBits: Number(process.env.PMD_BITS || 9), clientMaxWindowBits: Number(process.env.PMD_BITS || 9), zlibDeflateOptions: { level: Number(process.env.PMD_LEVEL || 1), memLevel: 4 } } });
 let sockBytesClosed = 0;
 const sockBytes = () => { let n = sockBytesClosed; for (const ws of wss.clients) n += ws._socket?.bytesWritten || 0; return n; };   // what really left (WebSocket frames, before TLS)
 wss.on('connection', ws => {
@@ -558,3 +559,4 @@ if (process.env.RENDER_EXTERNAL_URL && process.env.KEEP_AWAKE !== '0') {
   setInterval(() => { fetch(url, { signal: AbortSignal.timeout(20000) }).catch(e => log(`keep-awake ping failed: ${e.message}`)); }, Number(process.env.KEEP_AWAKE_MIN || 10) * 60000).unref();
 }
 export { rooms, MODES };
+process.on('SIGTERM', () => process.exit(0));                                    // hosts (Render) stop with SIGTERM: exit cleanly
