@@ -550,4 +550,11 @@ wss.on('connection', ws => {
   ws.on('error', () => {});
 });
 srv.listen(PORT, () => log(`Blastline server on :${PORT}`));
+// Render free plan sleeps after 15 min with no inbound traffic (first visitor then waits ~1 min). Render sets RENDER_EXTERNAL_URL;
+// a request to our own public URL goes through Render's edge and counts as traffic, so ping it every 10 min. KEEP_AWAKE=0 turns it off.
+// One always-on free service uses ~744 of the 750 free hours a month.
+if (process.env.RENDER_EXTERNAL_URL && process.env.KEEP_AWAKE !== '0') {
+  const url = process.env.RENDER_EXTERNAL_URL.replace(/\/$/, '') + '/';
+  setInterval(() => { fetch(url, { signal: AbortSignal.timeout(20000) }).catch(e => log(`keep-awake ping failed: ${e.message}`)); }, Number(process.env.KEEP_AWAKE_MIN || 10) * 60000).unref();
+}
 export { rooms, MODES };

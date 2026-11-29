@@ -2,17 +2,18 @@
 // simulated players (plain WebSocket clients that move, shoot and hit like the game does; one per room also streams the bots
 // like a real host). Reports server CPU, memory, tick time and bandwidth for each step.
 //   node server/loadtest.mjs                       default steps (BR rooms of 50 with 10 / 25 / 50 humans; TDM rooms of 8)
+//   TARGET=wss://host node server/loadtest.mjs     load a DEPLOYED server instead (no local spawn; CPU column empty, see tickHz: 15 = keeping up)
 //   STEPS="br:4x50:10,br:8x50:10" node server/loadtest.mjs     custom: mode:ROOMSxSIZE:HUMANS[:tight]   (tight = all within 60 m)
 import { spawn, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import WebSocket from 'ws';
 const HIT_DMG = Number(process.env.HIT_DMG || 1);   // damage per fake hit (HIT_DMG=20: players die, BR rooms fill with eliminated players on the end screen)
-const PORT = 8811, WS_URL = `ws://127.0.0.1:${PORT}`, SECS = Number(process.env.SECS || 20);
+const PORT = 8811, TARGET = process.env.TARGET, WS_URL = TARGET || `ws://127.0.0.1:${PORT}`, HTTP_URL = TARGET ? TARGET.replace(/^ws/, 'http') : `http://127.0.0.1:${PORT}`, SECS = Number(process.env.SECS || 20);
 const STEPS = (process.env.STEPS || 'br:1x50:10,br:1x50:25,br:1x50:50,br:4x50:10,br:8x50:10,br:12x50:10,br:4x50:25:tight,tdm:25x8:4').split(',');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const clk = Number(execSync('getconf CLK_TCK')) || 100;
 function cpuOf(pid) { const f = fs.readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1].split(' '); return (Number(f[11]) + Number(f[12])) / clk; }
-async function stats() { return (await fetch(`http://127.0.0.1:${PORT}/stats`)).json(); }
+async function stats() { return (await fetch(`${HTTP_URL}/stats`)).json(); }
 
 // How a fake player moves (humans and bots): runs 2-8 s at 5.5 m/s with smooth turns, then stands 1-5 s looking around (looting,
 // aiming), jumps now and then; the ground goes up and down so heights change while moving.
@@ -93,20 +94,20 @@ function drive(clients, all) {                                         // 20 Hz 
   const rows = [];
   for (const step of STEPS) {
     const [mode, shape, hum, tight] = step.split(':'), [nRooms, size] = shape.split('x').map(Number), humans = Number(hum);
-    const srv = spawn('taskset', ['-c', '0', process.execPath, new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(PORT), BR_SIZE: String(size), BR_DROP: '600', QUIET: '1' }, stdio: 'ignore' });
+    const srv = TARGET ? { pid: 0, kill() {} } : spawn('taskset', ['-c', '0', process.execPath, new URL('./server.mjs', import.meta.url).pathname], { env: { ...process.env, PORT: String(PORT), BR_SIZE: String(size), BR_DROP: '600', QUIET: '1' }, stdio: 'ignore' });
     await sleep(700);
     const clients = [];
     for (let r = 0; r < nRooms; r++) {
       const first = await fakeClient(mode, '', tight); clients.push(first);
-      for (let i = 1; i < humans; i++) clients.push(await fakeClient(mode, first.room, tight));
+      clients.push(...await Promise.all(Array.from({ length: humans - 1 }, () => fakeClient(mode, first.room, tight))));   // in parallel: over the internet one by one is slower than the 40 s BR drop
     }
     botPos.clear();
     const timer = drive(clients, clients);
     await sleep(3000);                                                                 // settle
-    const s0 = await stats(), c0 = cpuOf(srv.pid), t0 = performance.now(), in0 = clients.reduce((a, c) => a + c.inB, 0);
+    const s0 = await stats(), c0 = TARGET ? 0 : cpuOf(srv.pid), t0 = performance.now(), in0 = clients.reduce((a, c) => a + c.inB, 0);
     await sleep(SECS * 1000);
-    const s1 = await stats(), c1 = cpuOf(srv.pid), dt = (performance.now() - t0) / 1000, in1 = clients.reduce((a, c) => a + c.inB, 0);
-    const row = { step, players: nRooms * humans, ents: s1.ents, cpu: +((c1 - c0) / dt * 100).toFixed(1), tickMs: +((s1.tickMs - s0.tickMs) / (s1.ticks - s0.ticks)).toFixed(2),
+    const s1 = await stats(), c1 = TARGET ? 0 : cpuOf(srv.pid), dt = (performance.now() - t0) / 1000, in1 = clients.reduce((a, c) => a + c.inB, 0);
+    const row = { step, players: nRooms * humans, ents: s1.ents, cpu: TARGET ? null : +((c1 - c0) / dt * 100).toFixed(1), tickHz: +((s1.ticks - s0.ticks) / dt).toFixed(1), tickMs: +((s1.tickMs - s0.tickMs) / (s1.ticks - s0.ticks)).toFixed(2),
       outKBs: +((in1 - in0) / dt / 1024).toFixed(0), perPlayerKBs: +((in1 - in0) / dt / 1024 / clients.length).toFixed(1), inKBs: +((s1.inBytes - s0.inBytes) / dt / 1024).toFixed(0),
       sockKBs: +((s1.sockOut - s0.sockOut) / dt / 1024 / clients.length).toFixed(2),
       writesS: +(((s1.writes || 0) - (s0.writes || 0)) / dt / clients.length).toFixed(1),
