@@ -86,8 +86,12 @@ Render load test ran 2 full BRs (about 100 units) at only 14.5 Hz; elsewhere it 
    40+ hp), with its spot, health and armor plus a rifle; the client says "JOINED A MATCH IN PROGRESS";
 4. Team Deathmatch (the client says "BATTLE ROYALES FULL · JOINED TEAM DEATHMATCH");
 5. otherwise `err full` ("SERVERS FULL · PLAYING VS BOTS" offline).
-A BR player who quits after the drop is replaced by a bot at their spot with their health and armor (which a late player can
-take over again). A BR with no human left alive ends at once, so its room starts the next drop sooner. `MAX_PLAYERS` (default 0
+Players sent to TDM because the BRs were full are remembered as waiting (longest first; only clients that send `mv: 1`, so
+old builds are never moved). A BR player who quits after the drop (zone phase 0-1, enough alive) gives their slot to the
+longest-waiting player: the server moves them out of their TDM room into the BR at the quitter's spot with the quitter's health
+and armor (a second `welcome` with `moved: 1`; the game switches rounds on the fly and says "A BATTLE ROYALE SLOT OPENED"). Only
+when nobody is waiting does a bot take the quitter's place (which a late player can take over again). Waiting players are also
+pulled into a BR when its next drop opens or a new BR opens. Test knobs: `TAKEOVER=0` (no bot takeovers), `BOT_HITS=0`. A BR with no human left alive ends at once, so its room starts the next drop sooner. `MAX_PLAYERS` (default 0
 = off) is a hard cap on players. `GET /` reports `load` and `loadMax`. Tests: `node tools/net/match_check.mjs`, `tests/br_late.cjs`.
 
 ## Line of sight

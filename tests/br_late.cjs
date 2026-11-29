@@ -5,7 +5,7 @@ const { chromium } = require('playwright-core');
 const { spawn } = require('child_process');
 const path = require('path');
 const BASE = process.env.SZ_URL || 'http://localhost:8765/index.html';
-const PORT = 8794, PORT2 = 8795;
+const PORT = 8794, PORT2 = 8795, PORT3 = 8796;
 let MP = `ws://localhost:${PORT}`;
 const results = [];
 const check = (name, ok, info = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info ? '  [' + info + ']' : ''}`); };
@@ -30,7 +30,8 @@ const annText = pg => pg.evaluate(() => [...document.querySelectorAll('*')].filt
   const env = (port, size) => ({ env: { ...process.env, PORT: String(port), BR_SIZE: String(size), BR_DROP: '4', MAX_BR: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
   const srv = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'server.mjs')], env(PORT, 12));
   const srv2 = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'server.mjs')], env(PORT2, 6));   // 6 players: too few left to take a bot over
-  let log = ''; for (const s of [srv, srv2]) { s.stdout.on('data', d => { log += d; }); s.stderr.on('data', d => { log += d; }); }
+  const e3 = env(PORT3, 12); e3.env.TAKEOVER = '0'; e3.env.BOT_HITS = '0'; const srv3 = spawn(process.execPath, [path.join(__dirname, '..', 'server', 'server.mjs')], e3);   // no bot takeovers: late BR players wait in TDM
+  let log = ''; for (const s of [srv, srv2, srv3]) { s.stdout.on('data', d => { log += d; }); s.stderr.on('data', d => { log += d; }); }
   await sleep(600);
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
   try {
@@ -71,8 +72,28 @@ const annText = pg => pg.evaluate(() => [...document.querySelectorAll('*')].filt
     check('BR full: the player goes to Team Deathmatch and is told why', ok && c.mode === 'tdm' && !c.br && c.teams && /FULL/.test(ann2), JSON.stringify({ ...c, ann: ann2 }));
     for (const [n, x] of [['host', A], ['tdm player', C], ['host 2', H]]) { const e = x.pg.errors.filter(y => !/favicon|404/.test(y)); check(`${n}: no page errors`, !e.length, e.slice(0, 3).join(' | ')); }
     await A.ctx.close(); await C.ctx.close(); await H.ctx.close();
+    // third server (no bot takeovers): a player waiting in TDM gets the slot of a BR player who quits
+    MP = `ws://localhost:${PORT3}`;
+    const X = await client(browser, { name: 'Xray' }), Y = await client(browser, { name: 'Yankee' });
+    await X.pg.evaluate(() => __game.netStart('obr')); await Y.pg.evaluate(() => __game.netStart('obr'));
+    ok = await until(X.pg, () => __game.net.ready && __game.br.on, null, 90000) && await until(Y.pg, () => __game.net.ready && __game.br.on, null, 90000);
+    await sleep(6000);                                                              // drop over
+    const W = await client(browser, { name: 'Whiskey' });
+    await W.pg.evaluate(() => __game.netStart('obr'));
+    ok = ok && await until(W.pg, () => __game.net.ready && __game.state.running && __game.net.mode === 'tdm', null, 90000);
+    check('no takeover possible: the late player waits in TDM', ok);
+    const yp = await Y.pg.evaluate(() => ({ pos: __game.state.pos, alive: __game.player.alive }));
+    await Y.ctx.close();
+    ok = await until(W.pg, () => __game.net.mode === 'br' && __game.net.ready && __game.br.on && __game.state.running, null, 60000);
+    const w = await W.pg.evaluate(() => ({ room: __game.net.room, pos: __game.state.pos, slots: __game.br.slots, teams: document.body.classList.contains('teams') }));
+    const dq = Math.hypot(w.pos[0] - yp.pos[0], w.pos[2] - yp.pos[2]);
+    check('a BR player quits: the waiting TDM player is moved into their slot (their spot)', ok && yp.alive && dq < 3 && !w.teams && w.room === (await X.pg.evaluate(() => __game.net.room)), JSON.stringify({ ...w, d: +dq.toFixed(1) }));
+    const wr = await X.pg.evaluate(() => __game.net.roster);
+    check('no bot was added for the quitter (the host still runs 10 bots)', wr === 10, `roster=${wr}`);
+    for (const [n, x] of [['host 3', X], ['moved player', W]]) { const e = x.pg.errors.filter(y => !/favicon|404/.test(y)); check(`${n}: no page errors`, !e.length, e.slice(0, 3).join(' | ')); }
+    await X.ctx.close(); await W.ctx.close();
   } catch (e) { check('test run', false, String(e).slice(0, 300)); }
-  await browser.close(); srv.kill(); srv2.kill();
+  await browser.close(); srv.kill(); srv2.kill(); srv3.kill();
   console.log('--- server log ---\n' + log.split('\n').slice(-16).join('\n'));
   const f = results.filter(r => !r.ok).length; console.log(`\n${results.length - f}/${results.length} passed`); process.exit(f ? 1 : 0);
 })();

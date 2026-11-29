@@ -41,7 +41,7 @@ export function createNet() {
         let ws; try { ws = new WebSocket(url); } catch (e) { rej(e); return; }
         N.ws = ws; let done = false;
         const to = setTimeout(() => { if (!done) { done = true; rej(new Error('timeout')); try { ws.close(); } catch { /* closed */ } } }, 6000);
-        ws.onopen = () => ws.send(JSON.stringify({ t: 'join', v: NET_VERSION, mode: opts.mode, name: opts.name, room: opts.room || '', dev: opts.dev || 'd' }));
+        ws.onopen = () => ws.send(JSON.stringify({ t: 'join', v: NET_VERSION, mode: opts.mode, name: opts.name, room: opts.room || '', dev: opts.dev || 'd', mv: 1 }));   // mv: this client can be moved into a BR when a slot opens
         ws.binaryType = 'arraybuffer';
         ws.onmessage = ev => {
           if (typeof ev.data === 'string') { N.bytes += ev.data.length; onText(ev.data); return; }

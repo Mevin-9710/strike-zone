@@ -171,8 +171,8 @@ function pickBr(roomId) {
   }
   const swap = COST_BR - COST_BOT;
   if (open && fits(swap)) return { r: open };
-  if (n < MAX_BR && fits(COST_BR + (MODES.br.size - 1) * COST_BOT)) return { r: makeRoom('br') };
-  if (take && fits(swap)) return { r: take, bot: tb };
+  if (n < MAX_BR && fits(COST_BR + (MODES.br.size - 1) * COST_BOT)) return { r: makeRoom('br'), fresh: 1 };
+  if (take && fits(swap) && process.env.TAKEOVER !== '0') return { r: take, bot: tb };   // TAKEOVER=0: no bot takeovers (tests)
   const o = pickOther('tdm'); return o && { r: o.r, note: 'BATTLE ROYALES FULL · JOINED TEAM DEATHMATCH' };
 }
 function takeBot(r) {                                                                   // the live bot farthest from every human and not in a fight right now
@@ -208,19 +208,40 @@ function join(ws, m) {
   const a = teamOf(r, 'A').filter(e => !e.bot).length, b = teamOf(r, 'B').filter(e => !e.bot).length;
   const id = nextId++, team = isBr(r) ? 'p' + id : a <= b ? 'A' : 'B';
   const e = { id, bot: false, ws, team, name: clean(m.name) || 'Player' + ((Math.random() * 9000 + 1000) | 0), alive: false, hp: 100, ar: 0, k: 0, d: 0, spawned: false,
-    p: [0, -50, 0], yaw: 0, sp: 0, pi: 0, w: 'ar7_lance', spawnT: 0, hitLog: [], lastHit: 0, joinT: now(), lastMsg: now(), desk: m.dev === 'm' ? 0 : 1 };
+    p: [0, -50, 0], yaw: 0, sp: 0, pi: 0, w: 'ar7_lance', spawnT: 0, hitLog: [], lastHit: 0, joinT: now(), lastMsg: now(), desk: m.dev === 'm' ? 0 : 1,
+    canMove: m.mv === 1, wantBr: pk.note ? now() : 0 };                              // wantBr: sent to TDM because the BRs were full; waits for a BR slot (clients with mv:1 can be moved)
   if (bot) {                                                                          // late BR join: this player takes the bot's place, health and armor
     e.take = { p: bot.p.slice(), hp: bot.hp, ar: bot.ar || 0 }; removeEnt(r, bot); stats.takeover = (stats.takeover || 0) + 1;
   }
   ws.ent = e; ws.room = r; e.sl = takeSlot(r); e.seen = new Map();
   r.ents.set(e.id, e); fill(r);                                                       // a bot on the new player's team steps out
   if (!r.host) r.host = e.id;
-  send(ws, { t: 'welcome', hz: TICK, you: e.id, team, room: r.id, mode, map: r.map, round: r.round, host: r.host === e.id, clock: r.clock, state: r.state,
-    target: r.cfg.target, score: r.score, hill: r.hill, hillOwn: r.hillOwn, ents: [...r.ents.values()].map(pub), joinable: joinable(r), ...brInfo(r),
-    ...(pk.note ? { note: pk.note } : {}), ...(e.take ? { late: e.take } : {}) });
-  broadcast(r, { t: 'add', e: pub(e) }, e.id);
+  sendWelcome(r, e, pk.note);
+  if (pk.fresh) for (const w of waiting(r.cfg.size - humans(r).length)) moveToBr(r, w, null);   // a new BR opened: players waiting in TDM come over too
   const h = r.ents.get(r.host); if (e.desk && h && h !== e && !h.desk) handHost(r, e);
   log(`join ${e.name} -> room ${r.id} (${mode}${pk.note ? ', BR full' : ''}${bot ? ', took ' + bot.name : ''}) team ${team}, ${humans(r).length} players`);
+}
+function sendWelcome(r, e, note, moved) {
+  send(e.ws, { t: 'welcome', hz: TICK, you: e.id, team: e.team, room: r.id, mode: r.mode, map: r.map, round: r.round, host: r.host === e.id, clock: r.clock, state: r.state,
+    target: r.cfg.target, score: r.score, hill: r.hill, hillOwn: r.hillOwn, ents: [...r.ents.values()].map(pub), joinable: joinable(r), ...brInfo(r),
+    ...(note ? { note } : {}), ...(e.take ? { late: e.take } : {}), ...(moved ? { moved: 1 } : {}) });
+  broadcast(r, { t: 'add', e: pub(e) }, e.id);
+}
+// players waiting for a BR (sent to TDM / Hill because the BRs were full), longest-waiting first
+function waiting(n) {
+  const w = [];
+  for (const o of rooms.values()) if (!isBr(o)) for (const e of o.ents.values()) if (!e.bot && e.wantBr && e.canMove && e.ws.readyState === 1) w.push(e);
+  return w.sort((a, b) => a.wantBr - b.wantBr).slice(0, n);
+}
+function moveToBr(r, e, take) {                                                          // out of their TDM room, into BR room r (take: the spot, health and armor to start with)
+  const old = e.ws.room; removeEnt(old, e);
+  if (!humans(old).length) { rooms.delete(old.id); log(`room ${old.id} closed`); } else { fill(old); if (old.host === e.id) setHost(old); }
+  Object.assign(e, { team: 'p' + e.id, alive: false, spawned: false, hp: 100, ar: 0, k: 0, d: 0, take: take || null, wantBr: 0, seen: new Map(), info: 0, fl: 0 });
+  setPos(e, 0, -50, 0, now());
+  e.ws.room = r; e.sl = takeSlot(r); r.ents.set(e.id, e); if (!r.host) r.host = e.id;
+  if (isBr(r)) fill(r);
+  stats.moved = (stats.moved || 0) + 1; sendWelcome(r, e, take ? 'A BATTLE ROYALE SLOT OPENED · YOU ARE IN' : 'BATTLE ROYALE READY · DROPPING IN', true);
+  log(`move ${e.name} -> BR room ${r.id}${take ? ' (quitter\'s slot)' : ''}`);
 }
 function brInfo(r) {
   if (!isBr(r)) return {};
@@ -231,8 +252,10 @@ function leave(ws) {
   const e = ws.ent, r = ws.room; if (!e || !r) return; ws.ent = null;
   removeEnt(r, e);
   if (!humans(r).length) { rooms.delete(r.id); log(`room ${r.id} closed`); return; }
-  if (isBr(r) && r.state === 'play' && !brOpen(r) && e.alive) {                       // BR quitter: a bot carries on in their place (same spot, health, armor)
-    const b = addBot(r, '', { p: e.p.slice(), hp: e.hp, ar: e.ar || 0, k: e.k }); setPos(b, e.p[0], e.p[1], e.p[2], now()); stats.subs = (stats.subs || 0) + 1;
+  if (isBr(r) && r.state === 'play' && !brOpen(r) && e.alive) {                       // BR quitter: a waiting player takes their place (same spot, health, armor), else a bot
+    const like = { p: e.p.slice(), hp: e.hp, ar: e.ar || 0, k: e.k }, w = r.zone.ph <= TAKE_PH && r.clock >= JOIN_CUTOFF && aliveN(r) >= TAKE_MIN_ALIVE - 1 ? waiting(1)[0] : null;
+    if (w) moveToBr(r, w, { p: like.p, hp: like.hp, ar: like.ar });
+    else { const b = addBot(r, '', like); setPos(b, e.p[0], e.p[1], e.p[2], now()); stats.subs = (stats.subs || 0) + 1; }
   }
   fill(r);
   if (r.host === e.id) setHost(r);
@@ -254,7 +277,7 @@ function hit(r, from, m) {
   const vp = vt > t - REWIND_MAX && vt < t ? posAt(v, vt, _vp) : null;
   if (t - v.spawnT < SPAWN_PROTECT) return;
   if (s.bot) {
-    if (t - s.lastHit < BOT_MIN_GAP) return; d = Math.min(d, BOT_MAX_HIT);
+    if (t - s.lastHit < BOT_MIN_GAP || process.env.BOT_HITS === '0') return; d = Math.min(d, BOT_MAX_HIT);   // BOT_HITS=0: bots do no damage (tests)
   } else {
     const w = WPN[m.w] || WPN[s.w] || WPN.ar7_lance, [rpm, dmg, head, range] = w;
     if (d > dmg * head * DMG_SLACK) return reject(s, 'dmg');
@@ -307,6 +330,7 @@ function newRound(r) {
   for (const e of r.ents.values()) if (e.seen) { e.seen.clear(); e.info = 0; }        // clients rebuild their roster on 'round': start the deltas over
   for (const e of r.ents.values()) { e.k = 0; e.d = 0; e.hp = 100; e.ar = 0; e.alive = e.bot; e.spawned = false; e.spawnT = now(); setPos(e, 0, -50, 0, now()); }
   broadcast(r, { t: 'round', map: m, round: r.round, clock: r.clock, target: r.cfg.target, ents: [...r.ents.values()].map(pub), ...brInfo(r) });
+  if (isBr(r) && !r.priv) for (const w of waiting(r.cfg.size - humans(r).length)) moveToBr(r, w, null);   // a new drop: players waiting in TDM come over
 }
 function hillTick(r, dt) {
   if (r.mode !== 'hill' || !r.hill || r.state !== 'play') return;

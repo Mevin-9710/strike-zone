@@ -2369,6 +2369,11 @@ function netRound() {
   }
   dmStart(false, NET.map);
 }
+function netMoved(m) {                                                             // straight into the new room: leave this round where it is
+  clearInterval(autoNextT); $('end').classList.remove('show'); matchOver = false; feed('BATTLE ROYALE SLOT OPENED'); track('net', { k: 'moved', m: NET.mode });
+  netRound();
+  if (m.note) setTimeout(() => NET.on && FX.announce(m.note, 'objective'), 2600);
+}
 function netLeave() { NET.handler = () => {}; NET.close(); crazy.room(null); }
 function netQuit(why) { netLeave(); if (running || matchOver) { endMatch(); openLobby(); } FX.announce(why, 'objective'); }
 function netSetup() {                                                              // dmSetup for an online round
@@ -2591,6 +2596,7 @@ function netOnMsg(m) {
   if (m.t === 'closed') { if (running || paused || matchOver) netQuit('CONNECTION LOST'); return; }
   if (m.t === 'round') { if (matchOver && $('end').classList.contains('show')) { clearInterval(autoNextT); netRound(); } return; }
   if (m.t === 'host') { if (NET.ready) m.on === false ? netLoseHost() : netBecomeHost(); return; }
+  if (m.t === 'welcome') { if (m.moved) netMoved(m); return; }                    // the server moved us (a BR slot opened while we waited in TDM)
   if (!NET.ready || mode !== 'dm') return;
   const my = NET.team;
   switch (m.t) {
