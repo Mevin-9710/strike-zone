@@ -539,7 +539,7 @@ function botKill(killer, victim) {                                              
   if (victim.ident) victim.ident.d++;
   DM.boardDirty = true; feed(`${killer.callsign || 'BOT'} ▸ ${victim.callsign || 'BOT'}`, false);
   if (DM.tdm) { if (killer.ident) killer.ident.k++; tdmScore(killer.ally ? 'A' : 'B'); return; }
-  if (killer.ident) { killer.ident.k++; if (killer.ident.k >= dmTarget() && !matchOver) dmEnd(false); }
+  if (killer.ident) { killer.ident.k++; if (killer.ident.k >= dmTarget() && !matchOver && !NET.on) dmEnd(false); }
 }
 const panOf = (x, z) => Math.sin(Math.atan2(x - player.pos.x, z - player.pos.z) - player.yaw - Math.PI);   // stereo position of a world point
 function nearMiss(from, to) {                                                    // closest pass of a shot to your head (m), scalar math only
@@ -837,7 +837,7 @@ function hillTick(dt) {
 }
 function dmTick(dt) {
   const k = stats.kills - DM.k0;
-  if (!DM.tdm && !DM.br && k >= dmTarget()) { dmEnd(true); return ''; }
+  if (!DM.tdm && !DM.br && !NET.on && k >= dmTarget()) { dmEnd(true); return ''; }   // online: the server ends the round
   if (DM.br) brTick(dt);
   if (DM.br && !player.alive) { killCam(dt); if (DM.boardDirty) dmBoard(); return `ELIMINATED · #${BR.place || '?'}`; }
   if (!player.alive) {                                                          // respawn away from the bots, short spawn protection
@@ -929,7 +929,7 @@ function dmEnd(won) {
   if (matchOver) return; endMatch();
   if (DM.tdm) { won = DM.score.A > DM.score.B; DM.draw = DM.score.A === DM.score.B; }
   else if (DM.br) { DM.place = BR.place || 1; DM.nRows = NET.ents.size; const w = [...NET.ents.values()].find(e => e.alive && e.id !== NET.me); DM.winner = won ? 'YOU' : (w?.name || 'THE ZONE'); }
-  else { const rows = dmRows(); won = rows[0].me && rows[0].k > 0; DM.place = rows.findIndex(r => r.me) + 1; DM.winner = rows[0].name; DM.nRows = rows.length; }
+  else { const rows = dmRows(); if (!NET.on) won = rows[0].me && rows[0].k > 0; DM.place = rows.findIndex(r => r.me) + 1; DM.winner = won ? 'YOU' : rows[0].me ? (rows[1]?.name || 'NOBODY') : rows[0].name; if (won) DM.place = 1; else if (NET.on && DM.place === 1) DM.place = 2; DM.nRows = rows.length; }   // online: who won is the server's call
   music.end(won);
   const k = stats.kills - DM.k0, best = store.get('sz_dm_best', 0), rec = k > best; if (rec) store.set('sz_dm_best', k);
   const dmC = Math.round(DM.coins || k * RC.dmCoinsPerKill); META.profile.coins += dmC; matchCoins = dmC; META.saveProfile(); if (won) crazy.happy();
@@ -2348,7 +2348,8 @@ async function netStart() {
   netMsgBox('FINDING PLAYERS…');
   try {
     const name = (await crazy.username()) || store.get('sz_name', '');
-    const go = () => NET.connect(mpUrl(), { mode: brOn() ? 'br' : hillOn() ? 'hill' : 'tdm', name, room: crazy.inviteRoom(), dev: IS_TOUCH ? 'm' : 'd' });
+    const want = brOn() ? 'br' : hillOn() ? 'hill' : teamsOn() ? 'tdm' : gunOn() ? 'gun' : 'ffa';
+    const go = () => NET.connect(mpUrl(), { mode: want, name, room: crazy.inviteRoom(), dev: IS_TOUCH ? 'm' : 'd' }).then(m => { if ((want === 'ffa' || want === 'gun') && NET.mode !== want) throw new Error('mode'); return m; });   // an older server without this mode puts us in TDM: play it vs bots instead
     try { await go(); } catch (e) {                                                // a free-plan server that slept takes up to ~1 min to wake: wait for it once
       if ((e?.message !== 'timeout' && e?.message !== 'closed') || navigator.onLine === false) throw e;
       if (!(await netWake())) throw e;
@@ -2393,6 +2394,7 @@ function netQuit(why) { netLeave(); if (running || matchOver) { endMatch(); open
 function netSetup() {                                                              // dmSetup for an online round
   DM.br = NET.mode === 'br'; document.body.classList.toggle('br', DM.br); brClear();
   if (DM.br) { brSetup(); return; }
+  if (NET.mode === 'ffa' || NET.mode === 'gun') { netSoloSetup(); return; }
   const flip = NET.team === 'B';
   if (flip && map.teamSpawns) map.teamSpawns = { A: map.teamSpawns.B, B: map.teamSpawns.A };   // your base is always the blue end
   DM.tdm = true; document.body.classList.add('teams'); DM.gun = false; DM.hill = NET.mode === 'hill';
@@ -2405,6 +2407,18 @@ function netSetup() {                                                           
   player.pos.copy(dmSpot([], null, null, false, -1)); player.vel.set(0, 0, 0); faceFoe();
   for (const ne of NET.ents.values()) { if (ne.id === NET.me) continue; if (ne.bot && NET.host) netHostBot(ne); else if (ne.alive) netPuppet(ne); }
   if (DM.hill) { hillSetup(); if (NET.hill) netHillPos(NET.hill); else if (NET.host) NET.send({ t: 'hillpos', p: [+DM.hillPos.x.toFixed(2), +DM.hillPos.y.toFixed(2), +DM.hillPos.z.toFixed(2)] }); }
+  NET.ready = true; netSpawned(); DM.boardDirty = true;
+}
+function netSoloSetup() {                                                          // online free for all / Gun Run: everyone for themselves, respawns, the server counts the kills
+  DM.tdm = false; document.body.classList.remove('teams'); DM.hill = false; DM.gun = NET.mode === 'gun';
+  DM.score = { A: 0, B: 0 }; DM.hits = []; SS.ssA = null; DM.target = NET.target; DM.level = dmLevel; DM.gunI = 0; DM.grace = false; DM.graceN = 9; DM.walk = -1; DM.ease = 0;
+  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
+  DM.pool = dmPool(); DM.recent = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: -99 })); DM.recentI = 0;
+  DM.pool = DM.pool.length ? DM.pool : map.guards.map(g => g.clone()); DM.side = null; DM.home = null; DM.roster = [];
+  for (const ne of NET.ents.values()) { if (ne.id === NET.me) continue; if (ne.bot && NET.host) netHostBot(ne); else if (ne.alive) netPuppet(ne); }
+  const live = [...enemies, ...allies].filter(e => e.alive && e.pos.y > -40).map(e => e.pos);
+  player.pos.copy(dmSpot(live, live, live, true, 0)); player.vel.set(0, 0, 0); faceFoe();
+  if (DM.gun) gunStep(0, true);
   NET.ready = true; netSpawned(); DM.boardDirty = true;
 }
 // ---------- battle royale (Island Ring): one life, shrinking zone, loot ----------
@@ -2657,6 +2671,10 @@ function netOnMsg(m) {
     case 'zone': if (DM.br) { FX.announce(`ZONE ${m.ph + 1} CLOSING · ${Math.round(m.sh)} S`, 'objective'); DM.boardDirty = true; } break;
     case 'end': {
       if (DM.br) { if (m.win === NET.me) BR.place = 1; dmEnd(m.win === NET.me); break; }
+      if (!DM.tdm) {                                                               // free for all / Gun Run: the final kills from the server, then its winner
+        for (const b of m.board || []) { const e = NET.ents.get(b.id); if (e) { e.k = b.k; e.d = b.d; } }
+        NET.next = m.next; NET.endAt = performance.now(); dmEnd(m.win === NET.me); break;
+      }
       DM.score.A = m.score[my] || 0; DM.score.B = m.score[otherTeam(my)] || 0; NET.next = m.next; NET.endAt = performance.now();
       if (m.win !== 'draw' && m.win !== my) DM.score.B = Math.max(DM.score.B, DM.score.A + (DM.score.A === DM.score.B ? 1 : 0));   // never show a win the server did not call
       dmEnd(m.win === my); break;
@@ -2728,15 +2746,15 @@ const gunOn = () => !teamsOn() && !!store.get('sz_gun', 0);
 const hillOn = () => teamsOn() && !!store.get('sz_hill', 0);                     // Blastline Hold the Hill: teams score by standing in the zone                       // Blastline Gun Run: free-for-all with a weapon ladder
 const brOn = () => onlineOn() && !!store.get('sz_br', 0);
 const modeKey = () => (onlineOn() ? 'o' : '') + (brOn() ? 'br' : hillOn() ? 'hill' : teamsOn() ? 'tdm' : gunOn() ? 'gun' : 'dm');
-const MODE_NAME = { tdm: 'TEAM DEATHMATCH', dm: 'FREE FOR ALL', gun: 'GUN RUN', hill: 'HOLD THE HILL', otdm: 'ONLINE TEAM DEATHMATCH', ohill: 'ONLINE HOLD THE HILL', obr: 'BATTLE ROYALE' };
-function setModeKey(k) { const on = k === 'otdm' || k === 'ohill' || k === 'obr'; store.set('sz_online', on ? 1 : 0); if (on) k = k.slice(1); store.set('sz_br', k === 'br' ? 1 : 0); playMode = 'dm'; store.set('sz_mode', 'dm'); store.set('sz_teams', k === 'tdm' || k === 'hill' ? 1 : 0); store.set('sz_gun', k === 'gun' ? 1 : 0); store.set('sz_hill', k === 'hill' ? 1 : 0); }
+const MODE_NAME = { tdm: 'TEAM DEATHMATCH', dm: 'FREE FOR ALL', gun: 'GUN RUN', hill: 'HOLD THE HILL', otdm: 'ONLINE TEAM DEATHMATCH', ohill: 'ONLINE HOLD THE HILL', obr: 'BATTLE ROYALE', odm: 'ONLINE FREE FOR ALL', ogun: 'ONLINE GUN RUN' };
+function setModeKey(k) { const on = k === 'otdm' || k === 'ohill' || k === 'obr' || k === 'odm' || k === 'ogun'; store.set('sz_online', on ? 1 : 0); if (on) k = k.slice(1); store.set('sz_br', k === 'br' ? 1 : 0); playMode = 'dm'; store.set('sz_mode', 'dm'); store.set('sz_teams', k === 'tdm' || k === 'hill' ? 1 : 0); store.set('sz_gun', k === 'gun' ? 1 : 0); store.set('sz_hill', k === 'hill' ? 1 : 0); }
 const SS = {}, mmss = s => { s = Math.max(0, Math.ceil(s)); return `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}`; };
 const BOT_W = { pistol: 'vex_p9', assault: 'ar7_lance', 'machine gun': 'hailstorm_mg', sniper: 'longshot_bolt' };
 function stripSetup() {
   for (const id of ['ssA', 'ssB', 'ssT', 'ssG', 'ssLa', 'ssLb']) SS[id] = $(id);
   SS.a = SS.b = SS.t = -1;
   SS.ssLa.textContent = DM.tdm ? 'BLUE' : 'KILLS'; SS.ssLb.textContent = DM.tdm ? 'RED' : DM.br ? 'ALIVE' : 'TARGET';
-  SS.ssG.textContent = DM.tdm ? `FIRST TO ${dmTarget()}` : DM.br ? 'ZONE MOVES IN' : `LEVEL ${DM.level || 1}`; SS.zs = -1;
+  SS.ssG.textContent = DM.tdm || NET.on ? (DM.br ? 'ZONE MOVES IN' : `FIRST TO ${dmTarget()}`) : DM.br ? 'ZONE MOVES IN' : `LEVEL ${DM.level || 1}`; SS.zs = -1;
   document.body.classList.toggle('teams', !!DM.tdm);
 }
 function stripTick() {                                                             // allocation-free: only touches the DOM when a number changes
@@ -2788,7 +2806,7 @@ function killCam(dt) {                                                          
   const ex = e.pos.x - player.pos.x, ez = e.pos.z - player.pos.z, ty = Math.atan2(-ex, -ez), tp = Math.atan2(e.pos.y + 1.2 - player.pos.y - CFG.eye, Math.hypot(ex, ez));
   let d = ty - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.yaw += d * Math.min(1, dt * 4); player.pitch += (tp - player.pitch) * Math.min(1, dt * 4);
 }
-const pzModes = () => mpUrl() ? [['obr', 'BATTLE ROYALE', 'skull', 'ISLAND RING · 50 PLAYERS · LAST ONE STANDING'], ['otdm', 'ONLINE TEAM DM', 'squad', 'REAL PLAYERS + BOTS · 4 V 4'], ['ohill', 'ONLINE HOLD THE HILL', 'flag', 'REAL PLAYERS + BOTS · 4 V 4'], ...PZ_MODES] : PZ_MODES;
+const pzModes = () => mpUrl() ? [['obr', 'BATTLE ROYALE', 'skull', 'ISLAND RING · 50 PLAYERS · LAST ONE STANDING'], ['otdm', 'ONLINE TEAM DM', 'squad', 'REAL PLAYERS + BOTS · 4 V 4'], ['ohill', 'ONLINE HOLD THE HILL', 'flag', 'REAL PLAYERS + BOTS · 4 V 4'], ['odm', 'ONLINE FREE FOR ALL', 'skull', 'REAL PLAYERS + BOTS · 8 PLAYERS'], ['ogun', 'ONLINE GUN RUN', 'assault-rifle', 'REAL PLAYERS + BOTS · EVERY KILL, A NEW GUN'], ...PZ_MODES] : PZ_MODES;
 const PZ_MODES = [['tdm', 'TEAM DEATHMATCH', 'squad', '5 V 5 · BOTS'], ['dm', 'FREE FOR ALL', 'skull', 'EVERY BOT FOR ITSELF'], ['gun', 'GUN RUN', 'assault-rifle', 'EVERY KILL, A NEW GUN'], ['hill', 'HOLD THE HILL', 'flag', 'STAND IN THE ZONE']];   // rebrand: story campaign cut
 function pauseFill() {
   const dm = mode === 'dm';
