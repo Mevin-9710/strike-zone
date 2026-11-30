@@ -30,7 +30,7 @@ const until = (pg, fn, arg, ms = 30000) => pg.waitForFunction(fn, arg, { timeout
   const browser = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/chromium', headless: true, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'] });
   try {
     const A = await client(browser, { name: 'Alpha' });
-    check('lobby lists BATTLE ROYALE', await A.pg.evaluate(() => { document.getElementById('lmsBtn').click(); return !!document.querySelector('#lmsList [data-m=obr]'); }));
+    check('mode menu lists BATTLE ROYALE', await A.pg.evaluate(() => { document.getElementById('lmsBtn').click(); const ok = !!document.querySelector('#modeMenu .mmCard[data-m=br]'); __game.modeMenu(false); return ok; }));
     await A.pg.evaluate(() => __game.netStart('obr'));
     let ok = await until(A.pg, () => __game.net.ready && __game.state.running && __game.br.on, null, 90000);
     let a = await A.pg.evaluate(() => ({ net: __game.net, br: __game.br }));

@@ -687,3 +687,9 @@ From telemetry (v17-v20): 7 errors "Cannot read properties of null" at the Death
 - Client: lobby/pause list ONLINE FREE FOR ALL (`odm`) and ONLINE GUN RUN (`ogun`). `netSoloSetup` sets up the round (red puppets, host runs the bots, gun ladder from kill confirms). The server ends the round (no local win check online); the end screen shows the server's winner and counts down to the next round in the same room.
 - Fallback: server asleep/down -> the same mode vs bots, as for TDM/Hill/BR. An older server that does not know the mode (it would put the player in TDM) -> also vs bots.
 - New `tests/mp_solo.cjs` (local server, desktop + phone): 17/17. mp 16/16, br unchanged.
+
+## 2026-11-30 · One mode list, online PvP only
+- Removed the duplicate "ONLINE ..." mode entries (PRs 38/39). Five modes, once each: Battle Royale, Team Deathmatch, Hold the Hill, Free For All, Gun Run. All online.
+- New full-screen mode menu in the Blastline design system (skewed ink-outlined cards, yellow = selected), opened from the SELECT MODE button above PLAY. Replaces the dropdown that ran off the top of the screen.
+- PLAY searches for real players (up to `mmWait` s, default 8). Nobody found / server down: the original single-player match vs the original bots. Online fill bots use the single-player power curve and TDM ramp/comeback.
+- Tests: new `tests/mp_pvp.cjs` 13/13; mp 16/16, mp_solo 17/17, br 18/18, run.cjs 118/121 (3 known fails: charm, spray, v28 TDM boost).

@@ -24,3 +24,11 @@ Phase 1 (28 Nov 2026): online Team Deathmatch + Hold the Hill, 4 v 4, real playe
 
 ## Next
 - Reconnect after a dropped connection, invite links tested on CrazyGames, 16-player rooms.
+
+## One mode list, online PvP only (30 Nov 2026)
+- Mevin: each mode exists ONCE and it is the online one. No "Online X" next to "X", no offline mode. Bots only when no real players are found.
+- Lobby: the SELECT MODE button above PLAY opens `#modeMenu` (game.js `modeMenu`, styles at the end of ui26.css, Blastline design system): BR, TDM, Hold the Hill, FFA, Gun Run. Mode keys `br/tdm/hill/dm/gun` (`setModeKey` still accepts the old `o`-prefixed keys). Pause menu shows the same list.
+- PLAY / rematch / mode switch / first launch all go through `playMatch` -> `netStart`: join the server room for the mode, wait up to `RC.mmWait` s (default 8) for another real player (`netFindPlayers`). Found: the online match (server bot slots filled, the host runs the original single-player `Enemy` AI). Nobody found, server down or full: the original single-player match for that mode against the original bots (`dmStart`, all old tuning: grace, ease, ramp, red boost, rampage). BR has no single-player version, so it always uses the server room (you host the bots).
+- Online fill bots now use the single-player power curve (`G.dmPower`: level of the host, at least the old fixed level 5) and the same TDM ramp + comeback boost (the red-only boost stays offline).
+- Builds without a server URL (CrazyGames build) show the four non-BR modes and play them vs bots.
+- Tests: `tests/mp_pvp.cjs` (two clients find each other, alone -> bots, server down -> bots). `__game.netStart(k)` joins directly without the search (server tests); `__game.play(k)` is the real PLAY path.

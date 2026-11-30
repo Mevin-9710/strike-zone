@@ -48,7 +48,7 @@ const WIN = async (pg, i) => pg.evaluate((i) => {
     check('lobby shows level + coins', /LV 1/.test(await pg.textContent('#lvl')) && /^\s*0\s*$/.test(await pg.textContent('#coins')));
     check('v14 lobby: quests card, crate, weapon cards, mode toggle', await pg.evaluate(() => document.querySelectorAll('#lQuests .q').length === 4 && /DAILY REWARD/.test(document.getElementById('lCrate').textContent) && document.querySelectorAll('#lCrate .days .d').length === 7 && document.querySelectorAll('#lWeps .wcard').length >= 3 && document.querySelectorAll('#lWeps .wcard.lock').length >= 1));
     check('operative preview animates in the lobby', await pg.evaluate(() => { const p = __game.preview; return !!p && p.mixer.time > 0; }));
-    await pg.click('#lmsBtn'); await pg.click('#lmsList [data-m=tdm]');
+    await pg.click('#lmsBtn'); await pg.click('#modeMenu .mmCard[data-m=tdm]');
     check('mode toggle switches the lobby to Deathmatch', await pg.evaluate(() => document.getElementById('mDm').classList.contains('on') && /DEATHMATCH/.test(document.getElementById('lMission').textContent)));
     { const { ctx: dctx, pg: dpg } = await open(browser, { query: 'test=1' });
       const dm = await dpg.evaluate(() => { const g = __game; g.start(0, { mode: 'dm' }); const n0 = g.enemies.filter(e => e.alive).length; g.killAll(); g.step(4); const n1 = g.enemies.filter(e => e.alive).length;
@@ -56,7 +56,7 @@ const WIN = async (pg, i) => pg.evaluate((i) => {
       check('deathmatch: bots respawn, player respawns, HUD counts kills', dm.n0 >= 4 && dm.n1 >= 1 && dm.dead && dm.back && /DEATHMATCH/.test(dm.hud) && dm.run, JSON.stringify(dm));
       await dpg.evaluate(() => { __game.timeout(); __game.step(0.2); }); check('deathmatch ends with REMATCH', /RANK|VICTORY/.test(await dpg.textContent('#endTitle')) && /REMATCH/.test(await dpg.textContent('#again')));
       await dctx.close(); }
-    check('rebrand: SELECT MODE lists only arena modes (no story)', await pg.evaluate(() => [...document.querySelectorAll('#lmsList [data-m]')].map(b => b.dataset.m).join(',') === 'tdm,dm,gun,hill'));
+    check('rebrand: SELECT MODE lists only arena modes (no story)', await pg.evaluate(() => (__game.modeMenu(true), [...document.querySelectorAll('#modeMenu .mmCard')].map(b => b.dataset.m).join(',') === 'tdm,hill,dm,gun') && (__game.modeMenu(false), true)));
     await pg.evaluate(() => __game.openBriefing());
     check('rebrand: LOADOUT opens on the loadout step (no mode/mission steps)', await pg.isVisible('#stepLoadout') && !(await pg.isVisible('#stepMode')) && !(await pg.isVisible('#stepMission')));
     check('level-locked weapons are disabled and show their level', (await pg.locator('#primaries button:disabled').count()) === 5 && /LV \d/.test(await pg.textContent('#primaries')));
@@ -404,7 +404,7 @@ const WIN = async (pg, i) => pg.evaluate((i) => {
       for (let i = 1; i < L.length - 1; i++) { if (!g.enemies.some(e => e.alive)) g.step(3); g.fragOne(); g.step(0.05); }
       out.last = g.weapon === L[L.length - 1] && !g.state.end;
       if (!g.enemies.some(e => e.alive)) g.step(3); g.fragOne(); g.step(0.3); out.end = g.state.end || '';
-      out.modes = [...document.querySelectorAll('#lmsList [data-m]')].map(b => b.dataset.m).join(',');
+      __game.modeMenu(true); out.modes = [...document.querySelectorAll('#modeMenu .mmCard')].map(b => b.dataset.m).join(','); __game.modeMenu(false);
       return out;
     });
     check('Gun Run: starts on gun 1, each kill gives the next gun, HUD says GUN RUN', r.w0 && r.w1 && r.hud, JSON.stringify(r));
