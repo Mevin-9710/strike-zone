@@ -681,3 +681,9 @@ From telemetry (v17-v20): 7 errors "Cannot read properties of null" at the Death
 - Service worker: game code (js/css/json/html) is now network-first (cache fallback offline). Before, a returning visitor ran the old cached build on the first load after a deploy.
 - Landing page copy mentions online play.
 - New `tests/live.cjs`: desktop + phone clients against the public build with no `?mp=` (lobby UI -> BR, online TDM/Hill/BR in the same room, single-player Gun Run/TDM/FFA/Hill). 35/35 against the local site build + Render; `tests/run.cjs` 118/121 (the 3 known failures).
+
+## Online Free For All + Gun Run (30 Nov 2026)
+- Server modes `ffa` (8 players, first to 20 kills or most after 5 min) and `gun` (8 players, Gun Run: a kill with gun 10 of the ladder wins). Both are "solo" rooms: every player and bot is its own team (`p<id>`), bots keep the room at 8 the whole round, everyone respawns. The round winner is the top killer (ties on kills and deaths: no winner). Gun Run hits are checked against the shooter's ladder gun (or the one before while the kill message travels), sidearms and blasts.
+- Client: lobby/pause list ONLINE FREE FOR ALL (`odm`) and ONLINE GUN RUN (`ogun`). `netSoloSetup` sets up the round (red puppets, host runs the bots, gun ladder from kill confirms). The server ends the round (no local win check online); the end screen shows the server's winner and counts down to the next round in the same room.
+- Fallback: server asleep/down -> the same mode vs bots, as for TDM/Hill/BR. An older server that does not know the mode (it would put the player in TDM) -> also vs bots.
+- New `tests/mp_solo.cjs` (local server, desktop + phone): 17/17. mp 16/16, br unchanged.

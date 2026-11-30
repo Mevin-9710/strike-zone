@@ -11,12 +11,15 @@ import http from 'node:http';
 import { losOk as losMap } from './los.mjs';
 
 const PORT = Number(process.env.PORT || 8787);
+const GUN_LADDER = ['ar7_lance', 'kestrel_bp', 'grinder_lmg', 'warden_br', 'hailstorm_mg', 'bulldog_r6', 'longshot_bolt', 'javelin_amr', 'harrow_45', 'vex_p9'];   // mirrors game.js GUN_LADDER
 const VERSION = 2;                                     // protocol version: clients with another version are refused
 const TICK = Number(process.env.SNAP_HZ || 15);         // ticks (and snapshots) per second
 const MODES = {
   tdm: { size: 8, time: 300, target: 40 },             // 4 v 4, first team to 40 kills or most kills after 5 min
   hill: { size: 8, time: 300, target: 100 },           // 4 v 4, first team to 100 hill points
   br: { size: Number(process.env.BR_SIZE || 50), time: 600, target: 0, br: true },   // battle royale on Island Ring: everyone for themselves, no respawns, last one standing
+  ffa: { size: 8, time: 300, target: 20, solo: true },  // free for all: 8 players, everyone for themselves, first to 20 kills or most kills after 5 min
+  gun: { size: 8, time: 300, target: GUN_LADDER.length, solo: true },   // Gun Run: free for all, every kill moves you to the next gun, a kill with the last gun wins
 };
 // battle royale zone: starts over the whole island, each phase waits, then shrinks to a smaller circle inside the last one
 const BR_C = 116, BR_R0 = 175, BR_DROP = Number(process.env.BR_DROP || 40);   // island centre/radius; humans can still join for BR_DROP s
@@ -88,6 +91,7 @@ const teamOf = (r, t) => [...r.ents.values()].filter(e => e.team === t);
 const per = r => r.cfg.size / 2;
 function broadcast(r, m, except = 0) { const s = JSON.stringify(m); for (const e of r.ents.values()) if (!e.bot && e.id !== except) send(e.ws, s); }
 const isBr = r => r.mode === 'br';
+const solo = r => isBr(r) || !!r.cfg.solo;                                          // everyone for themselves: each player is their own team
 const brOpen = r => isBr(r) && r.state === 'play' && now() - r.t0 < BR_DROP;        // the drop window: humans may still join, bots still fill
 const aliveN = r => [...r.ents.values()].filter(e => e.alive || (!e.bot && !e.spawned && r.state === 'play')).length;
 function brReset(r) {                                                                  // new BR round: zone over the whole island, loot untaken, fresh seed
@@ -117,7 +121,7 @@ function brZone(r, t, dt) {
 function addBot(r, team, like) {
   const used = new Set([...r.ents.values()].map(e => e.name)); let name = BOT_NAMES[r.botSeq++ % BOT_NAMES.length] + ' [BOT]';
   if (used.has(name)) name = BOT_NAMES[(Math.random() * BOT_NAMES.length) | 0] + (r.botSeq % 10) + ' [BOT]';
-  if (isBr(r)) team = 'p' + nextId;                                                 // battle royale: everyone is their own team
+  if (solo(r)) team = 'p' + nextId;                                                 // battle royale / free for all / Gun Run: everyone is their own team
   const e = { id: nextId++, bot: true, team, name, alive: true, hp: 100, ar: 0, k: 0, d: 0, p: [0, -50, 0], yaw: 0, sp: 0, pi: 0, spawnT: now(), hitLog: [], lastHit: 0 };
   if (like) { e.p = like.p; e.hp = like.hp; e.ar = like.ar; e.k = like.k || 0; }
   e.sl = takeSlot(r); r.ents.set(e.id, e); broadcast(r, { t: 'add', e: pub(e) }); return e;
@@ -130,6 +134,12 @@ function fill(r) {
     const bots = [...r.ents.values()].filter(e => e.bot); let need = r.cfg.size - humans(r).length - bots.length;
     while (need > 0) { addBot(r, ''); need--; }
     while (need < 0 && bots.length) { removeEnt(r, bots.pop()); need++; }
+    return;
+  }
+  if (solo(r)) {                                                                       // free for all / Gun Run: humans + bots = size, all the time
+    const bots = [...r.ents.values()].filter(e => e.bot); let need = r.cfg.size - humans(r).length - bots.length;
+    while (need > 0) { addBot(r, ''); need--; }
+    while (need < 0 && bots.length) { const b = bots.find(x => !x.alive) || bots[bots.length - 1]; bots.splice(bots.indexOf(b), 1); removeEnt(r, b); need++; }
     return;
   }
   for (const t of ['A', 'B']) {
@@ -206,7 +216,7 @@ function join(ws, m) {
   const r = pk.r, mode = r.mode, bot = pk.bot;
   if (pk.note) stats.toTdm = (stats.toTdm || 0) + 1;
   const a = teamOf(r, 'A').filter(e => !e.bot).length, b = teamOf(r, 'B').filter(e => !e.bot).length;
-  const id = nextId++, team = isBr(r) ? 'p' + id : a <= b ? 'A' : 'B';
+  const id = nextId++, team = solo(r) ? 'p' + id : a <= b ? 'A' : 'B';
   const e = { id, bot: false, ws, team, name: clean(m.name) || 'Player' + ((Math.random() * 9000 + 1000) | 0), alive: false, hp: 100, ar: 0, k: 0, d: 0, spawned: false,
     p: [0, -50, 0], yaw: 0, sp: 0, pi: 0, w: 'ar7_lance', spawnT: 0, hitLog: [], lastHit: 0, joinT: now(), lastMsg: now(), desk: m.dev === 'm' ? 0 : 1,
     canMove: m.mv === 1, wantBr: pk.note ? now() : 0 };                              // wantBr: sent to TDM because the BRs were full; waits for a BR slot (clients with mv:1 can be moved)
@@ -284,6 +294,7 @@ function hit(r, from, m) {
     if (Math.min(dist(s.p, v.p), vp ? dist(s.p, vp) : 1e9) > range * RANGE_SLACK + 4) return reject(s, 'range');
     s.hitLog = s.hitLog.filter(x => t - x < 1); s.hitLog.push(t);                  // fire rate: hits in the last second vs the gun's rpm
     if (s.hitLog.length > rpm / 60 * 1.5 + 2) return reject(s, 'rate');
+    if (r.mode === 'gun' && m.w && !gunOk(s, m.w)) return reject(s, 'gun');          // Gun Run: only your ladder gun (or the one before, while the kill message travels), sidearms, blasts
   }
   if (m.w !== 'blast' && !losMap(r.map, s.p, v.p) && !(vp && losMap(r.map, s.p, vp))) return reject(s, 'wall');   // splash damage goes round corners; the victim may be where the shooter saw them
   s.lastHit = t; stats.hits++;
@@ -293,6 +304,7 @@ function hit(r, from, m) {
   sendDmg(r, { t: 'dmg', s: s.id, v: v.id, d: Math.round(d), hp: Math.round(v.hp), hd: head, ar: Math.round(v.ar || 0) }, v, s);
   if (v.hp <= 0) kill(r, s, v, head);
 }
+const gunOk = (s, w) => w === 'blast' || w === 'vex_p9' || w === 'harrow_45' || w === GUN_LADDER[Math.min(s.k, GUN_LADDER.length - 1)] || w === GUN_LADDER[Math.max(0, s.k - 1)];
 // damage, binary: u8 7, u8 shooter slot (255: the zone), u8 victim slot, u8 damage, u8 hp, u8 armor, u8 flags (1 headshot, 2 zone)
 const DMG = Buffer.alloc(7);
 function sendDmg(r, m, v, s) {                                                          // BR: only the two players involved, the host (bots) and anyone nearby
@@ -307,6 +319,7 @@ function kill(r, s, v, head) {                                                  
   const place = isBr(r) ? aliveN(r) + 1 : 0;
   broadcast(r, { t: 'kill', s: s ? s.id : 0, v: v.id, hd: head, score: r.score, sk: s ? s.k : 0, vd: v.d, pl: place, alive: isBr(r) ? aliveN(r) : 0 });
   if (r.mode === 'tdm' && s && r.score[s.team] >= r.cfg.target) endRound(r);
+  if (r.cfg.solo && s && s.k >= r.cfg.target) endRound(r);                           // free for all: first to the target; Gun Run: a kill with the last gun
   if (isBr(r)) brCheckEnd(r);
 }
 function brCheckEnd(r) {                                                               // last one standing, or no human left in it (then the room is free for the next drop sooner)
@@ -319,9 +332,13 @@ function endRound(r) {
   if (r.state !== 'play') return;
   r.state = 'end'; r.endT = now();
   const last = isBr(r) ? [...r.ents.values()].find(e => e.alive) : null;
-  const win = isBr(r) ? (last ? last.id : 0) : r.score.A > r.score.B ? 'A' : r.score.B > r.score.A ? 'B' : 'draw';
+  const win = isBr(r) ? (last ? last.id : 0) : r.cfg.solo ? soloWinner(r) : r.score.A > r.score.B ? 'A' : r.score.B > r.score.A ? 'B' : 'draw';
   broadcast(r, { t: 'end', win, score: r.score, next: END_PAUSE, board: [...r.ents.values()].map(e => ({ id: e.id, name: e.name, team: e.team, k: e.k, d: e.d, bot: e.bot })) });
   log(`room ${r.id} round ${r.round} over: A ${r.score.A} - B ${r.score.B}`);
+}
+function soloWinner(r) {                                                               // free for all / Gun Run: most kills (ties: fewer deaths); 0 when nobody scored or the top is tied
+  const l = [...r.ents.values()].sort((a, b) => b.k - a.k || a.d - b.d);
+  return !l.length || !l[0].k || (l[1] && l[1].k === l[0].k && l[1].d === l[0].d) ? 0 : l[0].id;
 }
 function newRound(r) {
   let m = (Math.random() * MAPS) | 0; if (MAPS > 1 && m === r.map) m = (m + 1) % MAPS; if (isBr(r)) m = BR_MAP;

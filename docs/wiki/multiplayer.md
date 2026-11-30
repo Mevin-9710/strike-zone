@@ -19,5 +19,8 @@ Phase 1 (28 Nov 2026): online Team Deathmatch + Hold the Hill, 4 v 4, real playe
 ## Capacity matchmaking (29 Nov 2026)
 - Load budget (`LOAD_MAX`, 90 on Render free): new BRs open while they fit; past that a BR player takes over a bot in a running BR (spot, health, armor, a rifle), else goes to TDM with a note, else "servers full". BR quitters' slots go first to the longest-waiting player sent to TDM (moved over at the quitter's spot/health/armor), only then to a bot; waiting players also join the next drop; a BR with no human left ends at once. Details and measured numbers: `server/README.md` "Matchmaking under load". Tests: `tools/net/match_check.mjs`, `tests/br_late.cjs`.
 
+## Free For All + Gun Run (30 Nov 2026)
+- Modes `odm` / `ogun` (server `ffa` / `gun`): 8-player solo rooms (each entity its own team), respawns, bots keep the room full, the server ends the round (FFA first to 20, Gun Run a kill with gun 10) and names the winner. Gun Run hits are checked against the shooter's ladder gun. Client: `netSoloSetup` in game.js. Test: `tests/mp_solo.cjs`.
+
 ## Next
 - Reconnect after a dropped connection, invite links tested on CrazyGames, 16-player rooms.
