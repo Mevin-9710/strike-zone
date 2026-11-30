@@ -256,11 +256,11 @@ const G = {                                         // services handed to enemie
   get player() { return player; }, get world() { return world; },
   get ffaRival() { return mode === 'dm' ? ffaRival : null; },
   botBoost(e) {                                                                // v28 team DM: +4% every 5 total kills (cap +16%), +8% for the team 5+ kills behind
-    if (mode !== 'dm' || !DM.tdm || !DM.score || NET.on) return 1;                   // online: no side gets a boost
+    if (mode !== 'dm' || !DM.tdm || !DM.score) return 1;
     const A = DM.score.A, B = DM.score.B, mine = e.ally ? A : B, theirs = e.ally ? B : A;
-    return 1 + (e.ally ? 0 : RC.tdmRedBoost) + Math.min(RC.tdmRampMax, RC.tdmRamp * Math.floor((A + B) / 5)) + (theirs - mine >= RC.tdmComebackGap ? RC.tdmComeback : 0);   // v29.4: red bots a touch stronger
+    return 1 + (e.ally || NET.on ? 0 : RC.tdmRedBoost) + Math.min(RC.tdmRampMax, RC.tdmRamp * Math.floor((A + B) / 5)) + (theirs - mine >= RC.tdmComebackGap ? RC.tdmComeback : 0);   // v29.4: red bots a touch stronger
   }, get tdm() { return mode === 'dm' && !!DM.tdm; },
-  get dmParity() { return mode === 'dm'; }, get dmPower() { if (NET.on) return Math.min(1, RC.dmPower + RC.dmPowerStep * 4); const base = DM.grace ? RC.dmGracePower + RC.dmGraceStep * (DM.graceN || 0) : Math.min(1, RC.dmPower + RC.dmPowerStep * (dmLevel - 1)); return Math.max(RC.dmEaseFloor, base - (DM.ease || 0)); },   // v29.7: grace 0.55 -> 0.6, minus a loss-streak ease
+  get dmParity() { return mode === 'dm'; }, get dmPower() { if (NET.on) return Math.min(1, RC.dmPower + RC.dmPowerStep * Math.max(4, dmLevel - 1)); const base = DM.grace ? RC.dmGracePower + RC.dmGraceStep * (DM.graceN || 0) : Math.min(1, RC.dmPower + RC.dmPowerStep * (dmLevel - 1)); return Math.max(RC.dmEaseFloor, base - (DM.ease || 0)); },   // v29.7: grace 0.55 -> 0.6, minus a loss-streak ease
   get ignorePlayer() { return mode === 'dm' && DM.grace && elapsed < RC.dmGraceCalm; }, get rampage() { return mode === 'dm' && DM.rampage; },
   get difficulty() { return RC.adaptive ? director.difficulty() : 0.8 + Math.min(11, missionIdx) * 0.035; },   // v14: adaptive threat owns difficulty   // gentle first missions, ramps through the campaign
   playerHead: () => player.pos.clone().add(V(0, 1.55, 0)),   // v46: eye 1.6 -> 1.75
@@ -1952,10 +1952,10 @@ document.addEventListener('pointerlockchange', () => { if (!document.pointerLock
 document.addEventListener('visibilitychange', () => { if ($('clickGo').classList.contains('show')) track('lock', { k: 'vis', h: document.hidden ? 1 : 0 }); });   // v38: do gate leavers tab away?
 document.addEventListener('pointerlockerror', () => { track('lock', { k: 'err' }); setTimeout(lockHint, 50); });
 $('clickGo').addEventListener('mousedown', e => { track('lock', { k: 'click' }); if (controlsCard.pending) { controlsCard.pending = false; controlsCard(); } if (startAnn?.pending) { startAnn.pending = false; FX.announce(startAnn.txt, 'start'); } e.preventDefault(); $('clickGo').classList.remove('show'); unlockAudio(); paused = false; running = true; last = performance.now(); crazy.gameplay(true); lockMouse(); });
-$('start').onclick = () => { unlockAudio(); dmStart(false); };   // rebrand: the loadout screen deploys into an arena match
+$('start').onclick = () => { unlockAudio(); playMatch(false); };   // rebrand: the loadout screen deploys into an arena match
 $('resume').onclick = () => { music.pause(false); $('pause').classList.remove('show'); paused = false; running = true; if (touch) touch.show(true); else lockMouse(); crazy.gameplay(true); };
 $('trySurv').onclick = () => { unlockAudio(); clearInterval(autoNextT); const i = (Math.random() * Math.min(progress, MISSIONS.length)) | 0; startMission(i, { route: MISSIONS[i].routes ? 'assault' : 'default', abilities: [], mode: 'survival' }); };
-$('again').onclick = () => { unlockAudio(); if (NET.on) { if (DM.br && !NET.wantRoom) { clearInterval(autoNextT); netLeave(); netStart(); } return; } clearInterval(autoNextT); if (lastStart.opts.mode === 'dm') { dmStart(false); return; } startMission(lastStart.idx, lastStart.opts); };
+$('again').onclick = () => { unlockAudio(); if (NET.on) { if (DM.br && !NET.wantRoom) { clearInterval(autoNextT); netLeave(); netStart(); } return; } clearInterval(autoNextT); if (lastStart.opts.mode === 'dm') { playMatch(false); return; } startMission(lastStart.idx, lastStart.opts); };
 $('menuBtn').onclick = openLobby; $('pauseMenu').onclick = () => quitAsk();
 // v29: "leave the match?" confirm with an optional feedback box (stored in Supabase as a 'feedback' event)
 function quitAsk() {
@@ -2061,7 +2061,7 @@ function startOnboarding(force) {
       else if (panel === 'profile') openProfile(); else if (panel === 'settings') { openLobby(); settingsUI(); }
       else if (!$('brief').classList.contains('show') || flow.cur() !== panel) openBriefing(panel);
     },
-    onFinish(played) { $('settings').classList.remove('show'); if (played) { unlockAudio(); if (onlineOn()) netStart(); else dmStart(false); } else openLobby(); },
+    onFinish(played) { $('settings').classList.remove('show'); if (played) { unlockAudio(); playMatch(false); } else openLobby(); },
   });
   return onboard.start({ force });
 }
@@ -2148,7 +2148,7 @@ function openPick() {
   $('pStorySub').textContent = `MISSION ${i + 1}` + (pt ? ` · PART ${pt + 1}` : '') + ` · ${MISSIONS[i].title.toUpperCase()}`;
 }
 $('pStory').onclick = () => { unlockAudio(); selected = Math.min(progress, MISSIONS.length - 1); const m = MISSIONS[selected]; startMission(selected, { route: !m.routes ? 'default' : m.routes[selRoute] ? selRoute : 'stealth', abilities: [] }); };
-$('pDm').onclick = () => { unlockAudio(); dmStart(false); };
+$('pDm').onclick = () => { unlockAudio(); playMatch(false); };
 function openQuick() {
   selected = Math.min(progress, MISSIONS.length - 1); const m = MISSIONS[selected];
   only('quick'); setPreview(); at('deploy');
@@ -2182,7 +2182,7 @@ function lobbyDaylight() {                                                      
 }
 const WICON = { pistol: 'pistol', revolver: 'pistol', assault: 'assault-rifle', 'machine gun': 'assault-rifle', sniper: 'sniper-rifle' };
 function lobbyV14() {
-  $('lMission').textContent = onlineOn() ? `${MODE_NAME[modeKey()]} · REAL PLAYERS + BOTS${netOnlineN ? ` · ${netOnlineN} ONLINE` : ''}` : hillOn() ? `HOLD THE HILL · LEVEL ${dmLevel} · FIRST TO ${RC.hillScore}` : gunOn() ? `GUN RUN · LEVEL ${dmLevel} · ${GUN_LADDER.length} GUNS` : `${MODE_NAME[modeKey()]} · LEVEL ${dmLevel} · FIRST TO ${dmGoal(dmLevel, teamsOn())}`;
+  $('lMission').textContent = onlineOn() ? '' : hillOn() ? `HOLD THE HILL · LEVEL ${dmLevel} · FIRST TO ${RC.hillScore}` : gunOn() ? `GUN RUN · LEVEL ${dmLevel} · ${GUN_LADDER.length} GUNS` : `${MODE_NAME[modeKey()]} · LEVEL ${dmLevel} · FIRST TO ${dmGoal(dmLevel, teamsOn())}`;
   $('lPlay').innerHTML = `<span>${icon('play')} PLAY</span>`;
   { const b = store.get('sz_dm_best', 0); $('mStory').innerHTML = `${icon('flag')} STORY<small></small>`; $('mDm').innerHTML = `${icon('skull')} DEATHMATCH<small>${b ? 'BEST ' + b : ''}</small>`; }
   $('mStory').classList.toggle('on', playMode !== 'dm'); $('mDm').classList.toggle('on', playMode === 'dm'); lobbyModes();
@@ -2258,8 +2258,7 @@ function openProfile() {
 $('lPlay').onclick = () => {                                                       // first launch: PLAY drops straight into the mission-1 drill (tour stays in Settings)
   unlockAudio();
   track('lobby', { k: 'play', m: playMode, o: onlineOn() ? 1 : 0 });
-  if (onlineOn()) { netStart(); return; }
-  dmStart(!store.get('sz_mode', null));
+  playMatch(!store.get('sz_mode', null));
 }; $('mDm').onclick = () => { playMode = 'dm'; store.set('sz_mode', playMode); lobbyV14(); };
 $('lCrate').onclick = () => { if (!startMissionNow.n) { unlockAudio(); $('lPlay').click(); } };
 { const R = { lShop: ['cart', 'SHOP'], lLoadout: ['backpack', 'LOADOUT'], lPass: ['star', 'PASS'], lProfile: ['rank', 'PROFILE'] };
@@ -2342,29 +2341,48 @@ function netMsgBox(txt) {                                                       
   let el = $('dmLoad'); if (!txt) { el?.remove(); return; }
   if (!el) { el = document.createElement('div'); el.id = 'dmLoad'; document.body.append(el); } el.textContent = txt;
 }
-async function netStart() {
-  unlockAudio(); if (NET.on) { netRound(); return; }
-  if (netStart.busy) return; netStart.busy = true;
+async function netStart(def = false, direct = false) {   // direct (tests): join the room at once, no search                                               // PLAY: find real players for this mode; bots only when nobody is found
+  if (netStart.busy) return;
+  unlockAudio(); if (NET.on && NET.ready) { netRound(); return; }
+  netStart.busy = true;
   netMsgBox('FINDING PLAYERS…');
+  const want = brOn() ? 'br' : hillOn() ? 'hill' : teamsOn() ? 'tdm' : gunOn() ? 'gun' : 'ffa';
+  const vsBots = why => { NET.close(); dmStart(def); setTimeout(() => FX.announce(why, 'objective'), 1200); };   // the original single-player match, original bots
   try {
     const name = (await crazy.username()) || store.get('sz_name', '');
-    const want = brOn() ? 'br' : hillOn() ? 'hill' : teamsOn() ? 'tdm' : gunOn() ? 'gun' : 'ffa';
     const go = () => NET.connect(mpUrl(), { mode: want, name, room: crazy.inviteRoom(), dev: IS_TOUCH ? 'm' : 'd' }).then(m => { if ((want === 'ffa' || want === 'gun') && NET.mode !== want) throw new Error('mode'); return m; });   // an older server without this mode puts us in TDM: play it vs bots instead
     try { await go(); } catch (e) {                                                // a free-plan server that slept takes up to ~1 min to wake: wait for it once
       if ((e?.message !== 'timeout' && e?.message !== 'closed') || navigator.onLine === false) throw e;
       if (!(await netWake())) throw e;
       netMsgBox('FINDING PLAYERS…'); await go();
     }
+    NET.handler = () => {};
+    if (NET.mode !== 'br' && !direct && !(await netFindPlayers())) {                            // nobody else searching or playing this mode: bots instead
+      netMsgBox(null); track('net', { k: 'nobody', m: NET.mode }); vsBots('NO PLAYERS FOUND · PLAYING VS BOTS'); return;
+    }
     NET.handler = netOnMsg; netMsgBox(null);
-    track('net', { k: 'join', m: NET.mode, n: [...NET.ents.values()].filter(e => !e.bot).length, host: NET.host ? 1 : 0 });
+    track('net', { k: 'join', m: NET.mode, n: netHumans(), host: NET.host ? 1 : 0 });
     crazy.room(NET.room, true);
     netRound();
     if (NET.note) setTimeout(() => NET.on && FX.announce(NET.note, 'objective'), 2600);   // the server sent us elsewhere (both battle royales full)
   } catch (e) {                                                                   // server down: play the same mode against bots instead of a dead end
     netMsgBox(null); track('net', { k: 'fail', m: String(e?.message || e).slice(0, 40) });
-    const full = e?.message === 'full';
-    NET.close(); dmStart(false); setTimeout(() => FX.announce(full ? 'SERVERS FULL · PLAYING VS BOTS' : 'ONLINE UNAVAILABLE · PLAYING VS BOTS', 'objective'), 1200);
+    vsBots(e?.message === 'full' ? 'SERVERS FULL · PLAYING VS BOTS' : 'ONLINE UNAVAILABLE · PLAYING VS BOTS');
   } finally { netStart.busy = false; }
+}
+const netHumans = () => { let n = 0; for (const e of NET.ents.values()) if (!e.bot && e.id !== NET.me) n++; return n; };
+function netFindPlayers() {                                                        // wait up to RC.mmWait s in the room for another real player
+  const t0 = performance.now(), wait = (RC.mmWait ?? 8) * 1000;
+  return new Promise(res => {
+    const tick = () => {
+      if (!NET.ws) { res(false); return; }
+      if (netHumans()) { res(true); return; }
+      const left = Math.ceil((wait - (performance.now() - t0)) / 1000);
+      if (left <= 0) { res(false); return; }
+      netMsgBox(`FINDING PLAYERS… ${left}`); setTimeout(tick, 250);
+    };
+    tick();
+  });
 }
 async function netWake() {                                                         // poll the server's GET / until it answers (max ~60 s)
   const http = mpUrl().replace(/^ws/, 'http'), t0 = performance.now();
@@ -2713,7 +2731,7 @@ window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return D
   brReach() { const T = new THREE.Vector3(116, 0.1, 128); return (map.regions || []).map(r => { const d = DM_MAPS.find(q => q.id === r.id), out = []; for (const [fx, fz] of [[0.5, 0.5], [0.3, 0.5], [0.7, 0.5]]) { const p = new THREE.Vector3(r.x0 + d.w * fx, 0.5, r.z0 + d.d * fz), path = world.findPath(p, T); let ex = null; if (path) for (const q of path) if (q.x < r.x0 || q.x > r.x0 + d.w || q.z < r.z0 || q.z > r.z0 + d.d) { ex = [Math.round(q.x), Math.round(q.z)]; break; } out.push(path ? { n: path.length, ex, end: [Math.round(path.at(-1).x), Math.round(path.at(-1).z)] } : null); } return [r.id, out]; }); },
   get mapInfo() { return map && { br: !!map.br, pois: map.pois, regions: map.regions?.map(r => { let n = 0, g = 0; r.objs[0].traverse(o => { if (o.isMesh) { n++; if (o.geometry.attributes.position) g++; } }); return [r.id, r.x0, r.z0, r.objs[0].visible, r.objs[0].parent === scene, n, g, r.objs[0].position.toArray()]; }) }; },
   get net() { const pz = [...enemies, ...allies].filter(e => e.net); return { on: NET.on, ready: !!NET.ready, host: NET.host, team: NET.team, me: NET.me, room: NET.room, mode: NET.mode, map: NET.map, ents: NET.ents.size, puppets: pz.length, livePuppets: pz.filter(e => e.alive && e.netOk).length, stuck: pz.filter(e => e.alive && !e.netOk && NET.ents.get(e.nid)?.buf.length).length, stuckInfo: pz.filter(e => e.alive && !e.netOk && NET.ents.get(e.nid)?.buf.length).map(e => { const n = NET.ents.get(e.nid); return [e.nid, n.bot, n.alive, n.buf[n.buf.length - 1]?.slice(1, 4)]; }), roster: DM.roster?.length || 0, aiBots: DM.roster?.filter(r => r.e?.alive).length || 0, score: { ...NET.score }, clock: NET.clock, ping: NET.ping, hill: DM.hillPos?.toArray(), hillOwn: NET.hillOwn }; },
-  netStart: (k = 'otdm') => { setModeKey(k); netStart(); }, get br() { return { on: !!DM.br, loot: BR.loot.length, taken: BR.loot.filter(o => o.taken).length, ar: BR.ar, place: BR.place, zone: NET.zone, alive: NET.alive, slots: W.slots.slice(), out: document.body.classList.contains('brOut') }; }, brLoot: () => BR.loot.map(o => [o.i, o.kind, +o.p.x.toFixed(1), +o.p.y.toFixed(1), +o.p.z.toFixed(1), o.taken]), netLeave: () => { netLeave(); openLobby(); }, netObj: id => { const e = netObj(id); return e && { pos: e.pos.toArray(), alive: e.alive, hp: e.hp, net: !!e.net, visible: e.root.visible }; }, NET,
+  netStart: (k = 'tdm') => { setModeKey(k); netStart(false, true); }, play: k => { setModeKey(k); playMatch(false); }, modeMenu, get modeKey() { return modeKey(); }, get br() { return { on: !!DM.br, loot: BR.loot.length, taken: BR.loot.filter(o => o.taken).length, ar: BR.ar, place: BR.place, zone: NET.zone, alive: NET.alive, slots: W.slots.slice(), out: document.body.classList.contains('brOut') }; }, brLoot: () => BR.loot.map(o => [o.i, o.kind, +o.p.x.toFixed(1), +o.p.y.toFixed(1), +o.p.z.toFixed(1), o.taken]), netLeave: () => { netLeave(); openLobby(); }, netObj: id => { const e = netObj(id); return e && { pos: e.pos.toArray(), alive: e.alive, hp: e.hp, net: !!e.net, visible: e.root.visible }; }, NET,
   get state() { return { running, matchOver, clock, mission: mission?.id, hp: player.hp, shield: player.shield, pos: player.pos.toArray(), onGround: player.onGround, weapon: cur(), ammo: st() && { ...st() }, reloading: W.reloadT > 0, enemies: enemies.map(e => ({ type: e.type, alive: e.alive, hp: e.hp, state: e.state, pos: e.pos.toArray(), blind: e.blindT, revealed: e.revealT > 0 })), objective: { ...objective, charge: undefined }, zones: Object.fromEntries(Object.entries(zones).map(([k, v]) => [k, v.length])), picks, abilityCD: [...abilityCD], stats: { ...stats }, fps, end: $('end').classList.contains('show') ? $('endTitle').textContent : null }; },
   start: (i, o = {}) => startMission(i, o), openBriefing, openLobby, openShop, openPass, openProfile, META, doSpray, detonateBarrel, revive,
   get charm() { return charm; }, get sprays() { return sprays; },
@@ -2740,14 +2758,19 @@ window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return D
 
 
 // ---------- v26 UI: score strip, weapon slots, Tab scoreboard, death recap, pause menu, lobby mode picker ----------
-const onlineOn = () => !!mpUrl() && !!store.get('sz_online', 0);
+// Blastline: ONE entry per mode, and every mode is online PvP. Bots only fill in: the server's bot slots (run by the host with the
+// original single-player AI) and, when nobody else is searching, the original single-player match against the original bots.
+const onlineOn = () => !!mpUrl();
 const teamsOn = () => { const v = store.get('sz_teams', null); return v === null ? !!RC.dmTeams : !!v; };
-const gunOn = () => !teamsOn() && !!store.get('sz_gun', 0);
-const hillOn = () => teamsOn() && !!store.get('sz_hill', 0);                     // Blastline Hold the Hill: teams score by standing in the zone                       // Blastline Gun Run: free-for-all with a weapon ladder
+const gunOn = () => !teamsOn() && !!store.get('sz_gun', 0);                       // Gun Run: free-for-all with a weapon ladder
+const hillOn = () => teamsOn() && !!store.get('sz_hill', 0);                     // Hold the Hill: teams score by standing in the zone
 const brOn = () => onlineOn() && !!store.get('sz_br', 0);
-const modeKey = () => (onlineOn() ? 'o' : '') + (brOn() ? 'br' : hillOn() ? 'hill' : teamsOn() ? 'tdm' : gunOn() ? 'gun' : 'dm');
-const MODE_NAME = { tdm: 'TEAM DEATHMATCH', dm: 'FREE FOR ALL', gun: 'GUN RUN', hill: 'HOLD THE HILL', otdm: 'ONLINE TEAM DEATHMATCH', ohill: 'ONLINE HOLD THE HILL', obr: 'BATTLE ROYALE', odm: 'ONLINE FREE FOR ALL', ogun: 'ONLINE GUN RUN' };
-function setModeKey(k) { const on = k === 'otdm' || k === 'ohill' || k === 'obr' || k === 'odm' || k === 'ogun'; store.set('sz_online', on ? 1 : 0); if (on) k = k.slice(1); store.set('sz_br', k === 'br' ? 1 : 0); playMode = 'dm'; store.set('sz_mode', 'dm'); store.set('sz_teams', k === 'tdm' || k === 'hill' ? 1 : 0); store.set('sz_gun', k === 'gun' ? 1 : 0); store.set('sz_hill', k === 'hill' ? 1 : 0); }
+const modeKey = () => brOn() ? 'br' : hillOn() ? 'hill' : teamsOn() ? 'tdm' : gunOn() ? 'gun' : 'dm';
+const MODE_NAME = { br: 'BATTLE ROYALE', tdm: 'TEAM DEATHMATCH', hill: 'HOLD THE HILL', dm: 'FREE FOR ALL', gun: 'GUN RUN' };
+const PVP_MODES = [['br', 'BATTLE ROYALE', 'skull', 'UP TO 50 · LAST ONE STANDING'], ['tdm', 'TEAM DEATHMATCH', 'squad', 'TEAM VS TEAM · MOST KILLS'], ['hill', 'HOLD THE HILL', 'flag', 'TEAM VS TEAM · STAND IN THE ZONE'], ['dm', 'FREE FOR ALL', 'skull', 'EVERY KILL COUNTS'], ['gun', 'GUN RUN', 'assault-rifle', 'EVERY KILL, A NEW GUN']];
+const modeList = () => onlineOn() ? PVP_MODES : PVP_MODES.filter(m => m[0] !== 'br');   // battle royale needs the server (offline builds: the other four)
+function setModeKey(k) { k = String(k).replace(/^o(br|tdm|hill|dm|gun)$/, '$1'); store.set('sz_br', k === 'br' ? 1 : 0); playMode = 'dm'; store.set('sz_mode', 'dm'); store.set('sz_teams', k === 'tdm' || k === 'hill' ? 1 : 0); store.set('sz_gun', k === 'gun' ? 1 : 0); store.set('sz_hill', k === 'hill' ? 1 : 0); }
+function playMatch(def = false) { if (onlineOn()) netStart(def); else dmStart(def); }   // every PLAY / rematch / mode switch: look for real players first
 const SS = {}, mmss = s => { s = Math.max(0, Math.ceil(s)); return `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}`; };
 const BOT_W = { pistol: 'vex_p9', assault: 'ar7_lance', 'machine gun': 'hailstorm_mg', sniper: 'longshot_bolt' };
 function stripSetup() {
@@ -2806,16 +2829,14 @@ function killCam(dt) {                                                          
   const ex = e.pos.x - player.pos.x, ez = e.pos.z - player.pos.z, ty = Math.atan2(-ex, -ez), tp = Math.atan2(e.pos.y + 1.2 - player.pos.y - CFG.eye, Math.hypot(ex, ez));
   let d = ty - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.yaw += d * Math.min(1, dt * 4); player.pitch += (tp - player.pitch) * Math.min(1, dt * 4);
 }
-const pzModes = () => mpUrl() ? [['obr', 'BATTLE ROYALE', 'skull', 'ISLAND RING · 50 PLAYERS · LAST ONE STANDING'], ['otdm', 'ONLINE TEAM DM', 'squad', 'REAL PLAYERS + BOTS · 4 V 4'], ['ohill', 'ONLINE HOLD THE HILL', 'flag', 'REAL PLAYERS + BOTS · 4 V 4'], ['odm', 'ONLINE FREE FOR ALL', 'skull', 'REAL PLAYERS + BOTS · 8 PLAYERS'], ['ogun', 'ONLINE GUN RUN', 'assault-rifle', 'REAL PLAYERS + BOTS · EVERY KILL, A NEW GUN'], ...PZ_MODES] : PZ_MODES;
-const PZ_MODES = [['tdm', 'TEAM DEATHMATCH', 'squad', '5 V 5 · BOTS'], ['dm', 'FREE FOR ALL', 'skull', 'EVERY BOT FOR ITSELF'], ['gun', 'GUN RUN', 'assault-rifle', 'EVERY KILL, A NEW GUN'], ['hill', 'HOLD THE HILL', 'flag', 'STAND IN THE ZONE']];   // rebrand: story campaign cut
 function pauseFill() {
   const dm = mode === 'dm';
   $('pzMap').textContent = (mission?.title || '').toUpperCase(); $('pzIc').innerHTML = icon(dm ? 'skull' : 'flag');
-  $('pzMode').textContent = dm ? MODE_NAME[(NET.on ? 'o' : '') + (DM.hill ? 'hill' : DM.tdm ? 'tdm' : DM.gun ? 'gun' : 'dm')] : mode === 'survival' ? 'SURVIVAL' : mode === 'daily' ? 'DAILY' : 'STORY';
+  $('pzMode').textContent = dm ? MODE_NAME[(DM.br ? 'br' : DM.hill ? 'hill' : DM.tdm ? 'tdm' : DM.gun ? 'gun' : 'dm')] : mode === 'survival' ? 'SURVIVAL' : mode === 'daily' ? 'DAILY' : 'STORY';
   $('pzTime').textContent = mmss(mode === 'survival' ? elapsed : clock);
   $('pzList').innerHTML = dm ? boardHTML(true) : `<div class="bcol"><div class="bt">${(mission?.title || '').toUpperCase()}</div><div class="br me">${icon('user')}<span>YOU</span><b>${stats.kills}</b><i></i></div></div>`;
-  const cur = dm ? (NET.on ? 'o' : '') + (DM.hill ? 'hill' : DM.tdm ? 'tdm' : DM.gun ? 'gun' : 'dm') : 'story';
-  $('pzModes').innerHTML = pzModes().map(([k, n, ic, sub]) => `<div class="pzm m-${k}${k === cur ? ' cur' : ''}"><div class="art">${icon(ic)}</div><div class="nm">${icon(ic)}<span>${n}<small>${sub}</small></span><button data-m="${k}">${k === cur ? 'RESTART' : 'PLAY'}</button></div></div>`).join('');
+  const cur = dm ? (DM.br ? 'br' : DM.hill ? 'hill' : DM.tdm ? 'tdm' : DM.gun ? 'gun' : 'dm') : 'story';
+  $('pzModes').innerHTML = modeList().map(([k, n, ic, sub]) => `<div class="pzm m-${k}${k === cur ? ' cur' : ''}"><div class="art">${icon(ic)}</div><div class="nm">${icon(ic)}<span>${n}<small>${sub}</small></span><button data-m="${k}">${k === cur ? 'RESTART' : 'PLAY'}</button></div></div>`).join('');
   $('pzModes').querySelectorAll('button[data-m]').forEach(b => b.onclick = () => {   // v30.1: restart / mode switch needs a second tap (players lost running matches to one stray click)
     if (b.dataset.arm) { pzPlay(b.dataset.m); return; }
     const t0 = b.textContent; b.dataset.arm = 1; b.textContent = 'SURE? TAP AGAIN'; b.classList.add('arm'); track('ui', { k: 'pzArm', m: b.dataset.m });
@@ -2827,20 +2848,32 @@ function pauseFill() {
 }
 function pzPlay(k) {
   track('ui', { k: 'pzMode', m: k }); $('pause').classList.remove('show'); paused = false; unlockAudio();
-  setModeKey(k); endMatch(); if (NET.ws) netLeave(); if (onlineOn()) netStart(); else dmStart(false);
+  setModeKey(k); endMatch(); if (NET.ws) netLeave(); playMatch(false);
 }
-function lobbyModes() {                                                            // lobby: one SELECT MODE button + a pop-up list, giant PLAY
-  const cur = modeKey(), M = MODE_NAME;
+function lobbyModes() {                                                            // lobby: SELECT MODE button above PLAY opens the mode menu (one card per mode, all online)
+  const cur = modeKey();
   let el = $('lModeSel'); if (!el) { el = document.createElement('div'); el.id = 'lModeSel'; $('lMain').insertBefore(el, $('lPlay')); }
-  el.innerHTML = `<button id="lmsBtn" class="lms"><span class="ar">▾</span><span>SELECT MODE<small>${M[cur]}</small></span></button><div id="lmsList">${pzModes().map(([k, n, ic, sub]) => `<button data-m="${k}" class="${k === cur ? 'on' : ''}">${icon(ic)}<span>${n}<small>${sub}</small></span></button>`).join('')}</div>`;
-  $('lmsBtn').onclick = () => el.classList.toggle('open');
-  el.querySelectorAll('#lmsList button').forEach(b => b.onclick = () => { const k = b.dataset.m; setModeKey(k); el.classList.remove('open'); track('ui', { k: 'mode', m: k }); lobbyV14(); });
+  el.innerHTML = `<button id="lmsBtn" class="lms"><span class="ar">${icon(PVP_MODES.find(m => m[0] === cur)?.[2] || 'skull')}</span><span>${MODE_NAME[cur]}<small>${onlineOn() ? `ONLINE PVP${netOnlineN ? ` · ${netOnlineN} ONLINE` : ''}` : 'SELECT MODE'}</small></span><span class="ch">CHANGE</span></button>`;
+  $('lmsBtn').onclick = () => { track('ui', { k: 'modeMenu' }); modeMenu(true); };
   let nav = $('lNav'); if (!nav) {
     nav = document.createElement('div'); nav.id = 'lNav';
     nav.innerHTML = [['PLAY', null], ['LOADOUT', 'lLoadout'], ['SHOP', 'lShop'], ['PASS', 'lPass'], ['PROFILE', 'lProfile']].map(([n, id], i) => `<button class="${i ? '' : 'on'}" data-id="${id || ''}">${n}</button>`).join('');
     nav.querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.id) $(b.dataset.id).click(); });
     $('lobbyTop').insertBefore(nav, $('lobbyTop').querySelector('.sp'));
   }
+}
+
+function modeMenu(on) {                                                            // full-screen mode picker (Blastline design system: skewed ink-outlined cards, yellow = selected)
+  let el = $('modeMenu');
+  if (!on) { el?.classList.remove('show'); return; }
+  if (!el) { el = document.createElement('div'); el.id = 'modeMenu'; document.body.append(el); el.addEventListener('pointerdown', e => { if (e.target === el) modeMenu(false); }); }
+  const cur = modeKey();
+  el.innerHTML = `<div class="mmBox"><div class="mmHead"><h2>SELECT MODE</h2>${onlineOn() ? `<span class="mmTag"><i></i>ONLINE PVP${netOnlineN ? ` · ${netOnlineN} ONLINE` : ''}</span>` : ''}<button class="mmX">BACK</button></div>`
+    + `<div class="mmGrid">${modeList().map(([k, n, ic, sub]) => `<button class="mmCard m-${k}${k === cur ? ' on' : ''}" data-m="${k}"><span class="mmIc">${icon(ic)}</span><b>${n}</b><small>${sub}</small><em>${k === cur ? 'SELECTED' : 'SELECT'}</em></button>`).join('')}</div>`
+    + `<p class="mmNote">${onlineOn() ? 'Real players first. Bots only fill in when nobody is found.' : 'Play against bots.'}</p></div>`;
+  el.querySelector('.mmX').onclick = () => modeMenu(false);
+  el.querySelectorAll('.mmCard').forEach(b => b.onclick = () => { const k = b.dataset.m; setModeKey(k); track('ui', { k: 'mode', m: k }); modeMenu(false); lobbyV14(); });
+  el.classList.add('show');
 }
 
 // ---------- boot ----------
@@ -2873,7 +2906,8 @@ function lobbyModes() {                                                         
   else if (firstRun) {                                                            // first launch: straight into the mission-1 drill, no menus (CG load time = page open -> gameplayStart)
     try { localStorage.setItem('sz_onboard_done', '1'); } catch { /* blocked */ }
     selected = 0;                                                                // first click on the canvas grabs the mouse + unlocks audio
-    dmStart(true);                                                               // first launch = a match
+    if (onlineOn() && !$('lobby').classList.contains('show')) openLobby();      // online: the search box shows over the lobby
+    playMatch(true);                                                             // first launch = a match (real players first, else bots)
   }
   requestAnimationFrame(frame);
 })();

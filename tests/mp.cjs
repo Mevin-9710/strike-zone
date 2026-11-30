@@ -34,7 +34,7 @@ const until = (pg, fn, arg, ms = 30000) => pg.waitForFunction(fn, arg, { timeout
   try {
     // 1. lobby lists the online modes when a server is configured
     const A = await client(browser, { name: 'Alpha' });
-    check('lobby lists ONLINE TEAM DM + ONLINE HOLD THE HILL', await A.pg.evaluate(() => { document.getElementById('lmsBtn').click(); return ['otdm', 'ohill'].every(k => document.querySelector(`#lmsList [data-m=${k}]`)); }));
+    check('mode menu lists TEAM DEATHMATCH + HOLD THE HILL once each', await A.pg.evaluate(() => { document.getElementById('lmsBtn').click(); const ok = ['tdm', 'hill'].every(k => document.querySelectorAll(`#modeMenu .mmCard[data-m=${k}]`).length === 1); __game.modeMenu(false); return ok; }));
 
     // 2. first player: instant match, is the host, 7 bots fill the room
     await A.pg.evaluate(() => __game.netStart('otdm'));

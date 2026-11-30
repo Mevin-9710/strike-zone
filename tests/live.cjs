@@ -50,12 +50,12 @@ async function pair(browser, key, label) {                          // desktop +
   try {
     // ---- a plain visitor: no test flag, no ?mp= ----
     const P = await client(browser, { name: 'Plain', test: false });
-    const info = await P.pg.evaluate(() => ({ mp: window.BLASTLINE_MP, modes: [...document.querySelectorAll('#lmsList button')].map(b => b.dataset.m) }));
+    const info = await P.pg.evaluate(() => ({ mp: window.BLASTLINE_MP, modes: (document.getElementById('lmsBtn').click(), [...document.querySelectorAll('#modeMenu .mmCard')].map(b => b.dataset.m)) }));
     check('plain link: server URL built in', /^wss:\/\//.test(info.mp || ''), info.mp);
-    check('plain link: lobby lists BR, online TDM, online Hill, Gun Run', ['obr', 'otdm', 'ohill', 'gun', 'tdm'].every(k => info.modes.includes(k)), info.modes.join(','));
+    check('plain link: mode menu is BR, TDM, Hill, FFA, Gun Run (once each, all online)', info.modes.join() === 'br,tdm,hill,dm,gun', info.modes.join(','));
     // pick Battle Royale through the real lobby UI and press PLAY
-    await P.pg.click('#lmsBtn').catch(() => {}); await sleep(300);
-    await P.pg.click('#lmsList button[data-m="obr"]').catch(e => console.log('click mode:', e.message)); await sleep(500);
+    await P.pg.evaluate(() => document.getElementById('modeMenu')?.classList.contains('show') || document.getElementById('lmsBtn').click()); await sleep(300);
+    await P.pg.click('#modeMenu .mmCard[data-m="br"]').catch(e => console.log('click mode:', e.message)); await sleep(500);
     const playSel = await P.pg.evaluate(() => { const b = document.getElementById('lPlay') || document.querySelector('#lobby .play, #lobby button.play'); return b ? '#' + b.id : null; });
     if (playSel) await P.pg.click(playSel).catch(e => console.log('click play:', e.message));
     let ok = await until(P.pg, () => __game.net.ready && __game.state.running, null, 120000);
@@ -97,14 +97,14 @@ async function pair(browser, key, label) {                          // desktop +
       const S = await client(browser, { phone, name: 'Solo' });
       for (const k of ['gun', 'tdm', 'dm', 'hill']) {
         await S.pg.evaluate(k => { __game.netLeave?.(); }, k).catch(() => {});
-        await S.pg.evaluate(k => __game.netStart && (localStorage.setItem('sz_online', '0'), true), k);
-        await S.pg.evaluate(k => { document.querySelector(`#lmsList button[data-m="${k}"]`)?.click(); }, k); await sleep(300);
+        await S.pg.evaluate(() => { __game.RC.mmWait = 4; document.getElementById('lmsBtn').click(); });
+        await S.pg.evaluate(k => { document.querySelector(`#modeMenu .mmCard[data-m="${k}"]`)?.click(); }, k); await sleep(300);
         await S.pg.evaluate(() => document.getElementById('lPlay')?.click());
         const ok2 = await until(S.pg, () => __game.state.running && !__game.net.on, null, 60000);
         const st = await S.pg.evaluate(() => ({ en: __game.state.enemies.length, gun: __game.gunI, hill: !!__game.hill, net: __game.net.on }));
         let extra = true;
         if (k === 'gun') { const w0 = await S.pg.evaluate(() => __game.weapon); await S.pg.evaluate(() => __game.fragOne()); await sleep(800); const w1 = await S.pg.evaluate(() => __game.weapon); extra = w0 !== w1; st.w = [w0, w1]; }
-        check(`${phone ? 'phone' : 'desktop'} single-player ${k}: starts vs bots`, ok2 && st.en > 0 && !st.net && extra, JSON.stringify(st));
+        check(`${phone ? 'phone' : 'desktop'} alone in ${k}: searches, then plays vs bots`, ok2 && st.en > 0 && !st.net && extra, JSON.stringify(st));
         await S.pg.evaluate(() => __game.netLeave()).catch(() => {}); await sleep(500);
       }
       noErr(`${phone ? 'phone' : 'desktop'} single-player`, S); await S.ctx.close();

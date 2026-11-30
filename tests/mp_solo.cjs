@@ -44,7 +44,7 @@ async function shootAt(A, B) {                                                  
   try {
     // 1. the lobby lists the two new online modes
     const A = await client(browser, { name: 'Alpha' });
-    check('lobby lists ONLINE FREE FOR ALL + ONLINE GUN RUN', await A.pg.evaluate(() => { document.getElementById('lmsBtn').click(); return ['odm', 'ogun'].every(k => document.querySelector(`#lmsList [data-m=${k}]`)); }));
+    check('mode menu lists FREE FOR ALL + GUN RUN once each', await A.pg.evaluate(() => { document.getElementById('lmsBtn').click(); const ok = ['dm', 'gun'].every(k => document.querySelectorAll(`#modeMenu .mmCard[data-m=${k}]`).length === 1); __game.modeMenu(false); return ok; }));
 
     // 2. Free For All: desktop hosts, 7 bots; the phone joins the same room and everyone is on their own team
     await A.pg.evaluate(() => __game.netStart('odm'));
