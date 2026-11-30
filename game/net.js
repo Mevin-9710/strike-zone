@@ -134,7 +134,7 @@ export function createNet() {
   let clk0 = 0, clkT = 0;
   const Z = { from: null, to: null, t0: 0, t1: 0, next: 0 };
   function zoneFrom(br) {                                                             // welcome / round: where the zone is right now
-    const t = performance.now() / 1000; if (!br) { Z.to = null; return; }
+    const t = performance.now() / 1000; if (!br) { Z.to = null; return; } br.at = t;   // when it came (the drop ship's clock: br.el + now - br.at)
     Z.from = br.from.slice(); Z.to = br.to.slice(); Z.t1 = t + br.sh; Z.t0 = br.sh > 0 && br.k < 1 ? Z.t1 - br.sh / (1 - br.k) : t - 1; Z.next = t + br.next;
   }
   const ent = e => ({ ...e, buf: [], q: new Int32Array(8), has: false, del: TICK + JITTER, gap: TICK, lat: 0, latM: 0, latV: 0, latC: 0, latP: 0, latT: 0, shotT: -1 });

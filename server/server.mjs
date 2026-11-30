@@ -256,7 +256,7 @@ function moveToBr(r, e, take) {                                                 
 function brInfo(r) {
   if (!isBr(r)) return {};
   const z = r.zone, t = now();
-  return { br: { seed: r.seed, taken: [...r.taken], ph: z.ph, from: z.from, to: z.to, k: z.t1 > z.t0 ? Math.min(1, (t - z.t0) / (z.t1 - z.t0)) : 1, sh: Math.max(0, z.t1 - t), next: Math.max(0, z.next - t), dps: z.dps, drop: Math.max(0, BR_DROP - (t - r.t0)), alive: aliveN(r) } };
+  return { br: { seed: r.seed, taken: [...r.taken], ph: z.ph, from: z.from, to: z.to, k: z.t1 > z.t0 ? Math.min(1, (t - z.t0) / (z.t1 - z.t0)) : 1, sh: Math.max(0, z.t1 - t), next: Math.max(0, z.next - t), dps: z.dps, drop: Math.max(0, BR_DROP - (t - r.t0)), el: +(t - r.t0).toFixed(2), alive: aliveN(r) } };   // el: the round's age (the drop ship's clock)
 }
 function leave(ws) {
   const e = ws.ent, r = ws.room; if (!e || !r) return; ws.ent = null;
@@ -539,7 +539,7 @@ const LOS_EVERY = 15, LOS_BUDGET = 60;
 // Dead: everyone at full rate while the kill cam runs; in BR the player is then on the end screen until the round ends
 // (minutes), so after BR_OUT_AFTER s they get no records at all (scores, kills and the alive count still come).
 const BR_OUT_AFTER = 4;
-const watching = (r, o, t) => !o.alive && !(isBr(r) && t - (o.deadT || 0) > BR_OUT_AFTER);
+const watching = (r, o, t) => !o.alive && !(isBr(r) && o.spawned && t - (o.deadT || 0) > BR_OUT_AFTER);   // BR: still on the drop ship (not spawned yet) = sees everyone, like a fresh spectator
 function seesMid(r, a, b) {
   const i = a.sl < b.sl ? a.sl * 256 + b.sl : b.sl * 256 + a.sl;
   if (!r.vis) { r.vis = new Uint8Array(65536); r.visT = new Int32Array(65536).fill(-1e6); r.visM = new Int32Array(65536); r.visN = 0; }
