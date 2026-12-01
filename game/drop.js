@@ -97,7 +97,29 @@ export function buildShip() {
   const tsw = Math.tan(0.5);
   for (const s of [-1, 1]) add(panel([[0, 0], [7, -tsw * 7], [7, -tsw * 7 - 1.6], [0, -3.6]].map(([x, z]) => [x * s, z]), 0.4), H, 0, 9.0, -13.3);
   g.userData.props = [];                                                                   // jets: nothing spins
+  g.userData.trails = [];                                                                  // wingtip vapour trails (fun effect)
+  for (const s of [-1, 1]) { const t = vaporTrail(); t.position.set(s * 16.95, 1.25, -7.6); g.add(t); g.userData.trails.push(t); }
   return g;
+}
+// a wingtip vapour trail: two crossed tapering ribbons streaming back 45 m, white, fading out along the length and at the edges
+let _trailTex = null;
+function vaporTrail(len = 45) {
+  if (!_trailTex && typeof document !== 'undefined') {
+    const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d');
+    const gl = x.createLinearGradient(0, 0, 0, 256); gl.addColorStop(0, 'rgba(255,255,255,1)'); gl.addColorStop(0.25, 'rgba(255,255,255,.75)'); gl.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = gl; x.fillRect(0, 0, 64, 256);
+    x.globalCompositeOperation = 'destination-in'; const ge = x.createLinearGradient(0, 0, 64, 0); ge.addColorStop(0, 'rgba(0,0,0,0)'); ge.addColorStop(0.5, 'rgba(0,0,0,1)'); ge.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = ge; x.fillRect(0, 0, 64, 256); _trailTex = new THREE.CanvasTexture(c);
+  }
+  const pos = [], uv = [], idx = [], n = 12;
+  for (const vert of [0, 1]) for (let i = 0; i <= n; i++) {                              // ribbons 0.25 m wide at the tip, 2.4 m at the end
+    const k = i / n, z = -k * len, w = 0.25 + 2.2 * k * k, b = pos.length / 3;
+    if (vert) pos.push(0, -w, z, 0, w, z); else pos.push(-w, 0, z, w, 0, z);
+    uv.push(0, 1 - k, 1, 1 - k);
+    if (i) idx.push(b - 2, b - 1, b, b - 1, b + 1, b);
+  }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
+  return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: _trailTex, color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, fog: true }));
 }
 // a glider wing: a bright arched canopy on lines; origin at the rider's hands, wing ~2.6 m above
 export function buildGlider(c1 = 0xff4fa3, c2 = 0xffd23b) {

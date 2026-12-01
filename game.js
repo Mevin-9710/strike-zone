@@ -2600,7 +2600,7 @@ function dropTick(dt) {                                                         
   const el = dropEl();
   if (DR.ship) {
     if (shipS(el) > DROP.to) { disposeObj(DR.ship); DR.ship = null; }
-    else { shipAt(DR.path, el, DR.ship.position); DR.ship.rotation.set(0, DR.path.yaw, Math.sin(el * 0.7) * 0.04); for (const p of DR.ship.userData.props) p.rotation.z += dt * 30; }
+    else { shipAt(DR.path, el, DR.ship.position); DR.ship.rotation.set(0, DR.path.yaw, Math.sin(el * 0.7) * 0.04); for (const p of DR.ship.userData.props) p.rotation.z += dt * 30; DR.ship.userData.trails.forEach((t, i) => { t.material.opacity = 0.5 + 0.12 * Math.sin(el * 11 + i * 2); t.scale.y = 1 + 0.15 * Math.sin(el * 7 + i); }); }
   }
   if (DR.st && (!player.alive || matchOver)) DR.st = '';
   if (DR.cls !== DR.st) { DR.cls = DR.st; document.body.classList.toggle('brDrop', !!DR.st); }   // CSS: no crosshair / gun HUD while dropping
