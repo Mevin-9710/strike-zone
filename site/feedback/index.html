@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blastline · Playtest feedback</title>
+<meta name="description" content="Round 1 playtest feedback for Blastline. Takes about 2 minutes.">
+<meta name="theme-color" content="#0e141e">
+<meta property="og:title" content="Blastline playtest feedback">
+<meta property="og:image" content="/og.png">
+<link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/feedback/feedback.css">
+<script src="/env.js"></script>
+<script type="module" src="/feedback/feedback.js"></script>
+</head>
+<body>
+<header class="top">
+  <a href="/" aria-label="Blastline home"><img src="/brand/blastline-wordmark.svg" alt="Blastline" height="28"></a>
+  <a class="play" href="/play/" target="_blank" rel="noopener">▶ Play</a>
+</header>
+<main>
+  <section class="intro">
+    <p class="kicker">PLAYTEST · ROUND 1</p>
+    <h1>How was it?</h1>
+    <p>Thanks for trying Blastline! It's a fun take on games that already exist, made solo to learn and explore. About <b>2 minutes</b>, mostly taps.</p>
+    <ul class="notes">
+      <li><b>It's multiplayer</b>, but this is round 1, so you'll probably meet <b>bots</b>. There may be no other players online yet.</li>
+      <li><b>Nothing is polished.</b> The UI may look generic or AI-made. That's known.</li>
+      <li><b>Gameplay feedback matters most</b> (shooting, movement, fun). UI feedback is welcome too.</li>
+    </ul>
+    <p class="muted small">Haven't played yet? <a href="/play/" target="_blank" rel="noopener">Play first</a>, then come back.</p>
+  </section>
+
+  <form id="fb" novalidate>
+    <fieldset class="q"><legend>What did you play on?</legend>
+      <div class="chips" data-name="device" data-single>
+        <button type="button" value="desktop">💻 Computer</button><button type="button" value="phone">📱 Phone</button><button type="button" value="tablet">Tablet</button>
+      </div></fieldset>
+
+    <fieldset class="q"><legend>How long did you play?</legend>
+      <div class="chips" data-name="time" data-single>
+        <button type="button" value="<5">Under 5 min</button><button type="button" value="5-15">5–15 min</button><button type="button" value="15-30">15–30 min</button><button type="button" value="30+">30+ min</button>
+      </div></fieldset>
+
+    <fieldset class="q"><legend>Which modes did you try? <span>pick any</span></legend>
+      <div class="chips" data-name="modes">
+        <button type="button" value="br">Battle Royale</button><button type="button" value="tdm">Team Deathmatch</button><button type="button" value="hill">Hold the Hill</button><button type="button" value="ffa">Free for All</button><button type="button" value="gun">Gun Run</button>
+      </div></fieldset>
+
+    <fieldset class="q"><legend>Rate it <span>1 = bad, 5 = great</span></legend>
+      <div class="rates">
+        <div class="rate" data-name="fun"><span>Fun overall</span><div></div></div>
+        <div class="rate" data-name="shoot"><span>Shooting feel</span><div></div></div>
+        <div class="rate" data-name="move"><span>Movement</span><div></div></div>
+        <div class="rate" data-name="perf"><span>Smoothness / lag</span><div></div></div>
+        <div class="rate" data-name="controls"><span>Controls</span><div></div></div>
+        <div class="rate" data-name="ui"><span>Menus / UI</span><div></div></div>
+      </div></fieldset>
+
+    <fieldset class="q"><legend>What got in the way? <span>pick any</span></legend>
+      <div class="chips" data-name="issues">
+        <button type="button" value="lag">Lag</button><button type="button" value="fps">Low FPS</button><button type="button" value="controls">Hard controls</button><button type="button" value="confusing">Didn't know what to do</button><button type="button" value="bots_hard">Bots too hard</button><button type="button" value="bots_easy">Bots too easy</button><button type="button" value="bugs">Bugs</button><button type="button" value="boring">Got boring</button><button type="button" value="none">Nothing really</button>
+      </div></fieldset>
+
+    <fieldset class="q"><legend>Would you play again?</legend>
+      <div class="chips" data-name="again" data-single>
+        <button type="button" value="yes">👍 Yes</button><button type="button" value="maybe">🤷 Maybe</button><button type="button" value="no">👎 No</button>
+      </div></fieldset>
+
+    <fieldset class="q"><legend>Best part? <span>optional</span></legend>
+      <input name="best" maxlength="200" placeholder="e.g. the gun feel, the drop ship…"></fieldset>
+
+    <fieldset class="q"><legend>What should be fixed first? <span>optional</span></legend>
+      <textarea name="fix" maxlength="300" rows="3" placeholder="The one thing that bugged you most"></textarea></fieldset>
+
+    <fieldset class="q"><legend>Anything else? Bugs, UI, ideas <span>optional</span></legend>
+      <textarea name="other" maxlength="300" rows="3"></textarea></fieldset>
+
+    <section class="poll">
+      <p class="kicker">PLAY NIGHT POLL</p>
+      <h2>Want to play with real people?</h2>
+      <p class="muted">We'll pick a time that suits most testers and run real player matches. Pick every slot that works for you.</p>
+      <fieldset class="q"><legend>Which days?</legend>
+        <div class="chips" data-name="days">
+          <button type="button" value="mon">Mon</button><button type="button" value="tue">Tue</button><button type="button" value="wed">Wed</button><button type="button" value="thu">Thu</button><button type="button" value="fri">Fri</button><button type="button" value="sat">Sat</button><button type="button" value="sun">Sun</button>
+        </div></fieldset>
+      <fieldset class="q"><legend>What time? <span>your local time</span></legend>
+        <div class="chips" data-name="slots">
+          <button type="button" value="morning">Morning 9–12</button><button type="button" value="afternoon">Afternoon 12–5</button><button type="button" value="evening">Evening 5–9</button><button type="button" value="night">Night 9–12</button><button type="button" value="late">Late night 12–3</button>
+        </div></fieldset>
+      <fieldset class="q"><legend>Your timezone</legend>
+        <select name="tz" id="tz"></select>
+        <p class="muted small" id="tznow"></p></fieldset>
+      <fieldset class="q"><legend>Discord name, so we can ping you <span>optional</span></legend>
+        <input name="contact" maxlength="40" placeholder="yourname" autocomplete="off"></fieldset>
+      <div class="chips" data-name="nonight" data-single>
+        <button type="button" value="1">Can't make a play night</button>
+      </div>
+    </section>
+
+    <div class="send">
+      <button class="btn" type="submit" id="sendBtn">Send feedback</button>
+      <p class="muted small" id="status" role="status" aria-live="polite"></p>
+    </div>
+  </form>
+
+  <section class="done" id="done" hidden>
+    <p class="kicker">GOT IT</p>
+    <h1>Thank you!</h1>
+    <p>Your feedback shapes round 2. Watch the Discord for the play night time.</p>
+    <p><a class="btn" href="/play/">▶ Play again</a> <button class="btn ghost" id="again" type="button">Send another</button></p>
+  </section>
+</main>
+</body>
+</html>

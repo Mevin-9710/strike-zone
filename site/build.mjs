@@ -24,7 +24,7 @@ const cp = (src, dst) => {
 };
 
 // 1. landing page
-for (const f of ['index.html', 'style.css', 'app.js', 'site.config.js', 'manifest.webmanifest', 'icons']) {
+for (const f of ['index.html', 'style.css', 'app.js', 'site.config.js', 'manifest.webmanifest', 'icons', 'feedback']) {
   cp(path.join(SITE, f), path.join(OUT, f));
 }
 cp(path.join(ROOT, 'brand'), path.join(OUT, 'brand'));                                  // Blastline logo for the landing page
