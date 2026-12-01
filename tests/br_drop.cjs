@@ -86,10 +86,10 @@ const shot = (pg, n) => SHOTS ? pg.screenshot({ path: path.join(SHOTS, n + '.png
     check('phone glides down and lands on the island', ok && bp[1] < 25, JSON.stringify(bp));
     // host bots: all landed, spread out
     ok = await until(A.pg, () => __game.drop.bots.every(b => b[0] === 3), null, 30000);
-    const bots = await A.pg.evaluate(() => __game.drop.bots);
+    const all = await A.pg.evaluate(() => __game.drop.bots), bots = all.filter(b => b[4]);   // live bots (some get shot down)
     const nn = bots.map((b, i) => Math.min(...bots.filter((_, j) => j !== i).map(c => Math.hypot(b[1] - c[1], b[3] - c[3]))));
     const avg = nn.reduce((s, v) => s + v, 0) / Math.max(1, nn.length);
-    check('every bot landed on the island', ok && bots.length >= 8 && bots.every(b => b[2] < 25 && b[1] > 0 && b[1] < 232 && b[3] > 0 && b[3] < 232), JSON.stringify(bots.slice(0, 4)));
+    check('every bot landed on the island', ok && bots.length >= 8 && bots.every(b => b[2] < 25 && b[1] > 0 && b[1] < 232 && b[3] > 0 && b[3] < 232), JSON.stringify({ n: bots.length, dead: all.length - bots.length, landedAll: ok, bad: bots.filter(b => !(b[2] < 25 && b[1] > 0 && b[1] < 232 && b[3] > 0 && b[3] < 232)) }));
     check('bots landed spread out (average nearest bot > 25 m)', avg > 25, `avg=${avg.toFixed(1)} min=${Math.min(...nn).toFixed(1)}`);
     await shot(B.pg, 'drop_phone_landed');
     for (const [n, c] of [['desktop', A], ['phone', B]]) { const e = c.pg.errors.filter(x => !/favicon|404/.test(x)); check(`${n}: no page errors`, !e.length, e.slice(0, 3).join(' | ')); }

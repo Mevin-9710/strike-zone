@@ -1324,7 +1324,7 @@ function update(dt) {
   const brLod = DM.br && NET.host; if (brLod) brHumans();
   for (const e of enemies) {
     if (e.net) { if (e.alive) netPuppetTick(e, dt); else e.update(dt, G); continue; }
-    if (e.drop) { if (e.alive) { dropBot(e, dt); continue; } e.drop = null; dropLook(e, false, false); }                                      // BR host bot still on the ship / in the air
+    if (e.drop) { if (e.alive) { dropBot(e, dt); continue; } e.drop = null; dropLook(e, false, false); if (e.pos.y > -40) { const g = world.groundHeight(e.pos.x, e.pos.z, 0.3, e.pos.y, 0); e.pos.y = g > -1e9 ? g : 0; } }   // shot down in the air: the body drops to the ground                                      // BR host bot still on the ship / in the air
     if (tutHold) { e.tickAnim(dt); e.sync(); continue; }
     const per = !e.alive ? 1 : brLod ? brLodPer(e) : e.state === 'patrol' && e.pos.distanceToSquared(player.pos) > 1600 ? 3 : 1;   // AI level of detail: far bots think less often
     if (per === 1) { if (e._lodAcc) { e.update(e._lodAcc, G); e._lodAcc = 0; } e.update(dt, G); continue; }
@@ -2556,7 +2556,7 @@ function dropInit() {                                                           
   DR.glider = buildGlider(...GLIDER_COL[0]); DR.glider.visible = false; scene.add(DR.glider);
 }
 function dropBoard() {                                                             // brSetup: put me on the ship (or straight into the skydive when it has passed)
-  if (DR.st === 'ride') { shipAt(DR.path, dropEl(), player.pos); player.yaw = DR.path.yaw + Math.PI; player.pitch = -0.3; }
+  if (DR.st === 'ride') { shipAt(DR.path, dropEl(), player.pos); player.yaw = DR.path.yaw + Math.PI; player.pitch = -0.12; }
   else if (DR.st === 'fall') { player.pos.y = DROP.alt; dropJumped(); }
 }
 function dropJump() {                                                              // out of the back of the ship
@@ -2590,7 +2590,7 @@ function dropPlayer(dt) {                                                       
 }
 function dropCamera() {                                                            // on the ship: orbit camera behind it (mouse / drag looks around)
   const cp = Math.cos(player.pitch), fx = -Math.sin(player.yaw) * cp, fy = Math.sin(player.pitch), fz = -Math.cos(player.yaw) * cp;
-  camera.position.set(player.pos.x - fx * 26, player.pos.y + 4 - fy * 26, player.pos.z - fz * 26);
+  camera.position.set(player.pos.x - fx * 32, player.pos.y + 4 - fy * 32, player.pos.z - fz * 32);   // the ship is ~31 m long
   camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
   if (sun) { sun.position.copy(player.pos).add(sun.userData.off); sun.target.position.copy(player.pos); }
 }
@@ -2880,7 +2880,7 @@ window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return D
   lookAt(x, y, z) { const e = player.pos.clone().add(V(0, CFG.eye, 0)); player.yaw = Math.atan2(-(x - e.x), -(z - e.z)); player.pitch = Math.atan2(y - e.y, Math.hypot(x - e.x, z - e.z)); },
   teleport(x, y, z) { const ride = DR.st === 'ride'; if (DR.st) { DR.st = ''; if (DR.glider) DR.glider.visible = false; } player.pos.set(x, y, z); player.vel.set(0, 0, 0); if (ride && NET.on) netSpawned(); },   // tests: a teleport ends the drop
   get drop() { const sh = DR.ship?.position; return { st: DR.st, on: !!DR.path, el: DR.path ? +dropEl().toFixed(2) : -1, ride: +rideEnd().toFixed(2), open: +openAt().toFixed(2), ship: sh ? [+sh.x.toFixed(1), +sh.y.toFixed(1), +sh.z.toFixed(1)] : null, path: DR.path, pos: player.pos.toArray().map(v => +v.toFixed(1)), agl: DR.path && world ? +dropAgl(player.pos).toFixed(1) : 0, glider: !!DR.glider?.visible, prompt: DR.st ? dropPrompt() : '',
-    bots: DM.roster?.map(r => r.e && [r.e.drop ? r.e.drop.ph : 3, +r.e.pos.x.toFixed(1), +r.e.pos.y.toFixed(1), +r.e.pos.z.toFixed(1)]).filter(Boolean) || [],
+    bots: DM.roster?.map(r => r.e && [r.e.drop ? r.e.drop.ph : 3, +r.e.pos.x.toFixed(1), +r.e.pos.y.toFixed(1), +r.e.pos.z.toFixed(1), r.e.alive ? 1 : 0]).filter(Boolean) || [],
     air: [...enemies, ...allies].filter(e => e.net && e.alive && (e._gl?.visible || e.root.rotation.x > 0.5)).map(e => [e.nid, e.human ? 1 : 0, e._gl?.visible ? 'glide' : 'fall', +e.pos.y.toFixed(1)]) }; },
   key(code, down = true) { keys[code] = down; }, mouse(btn, down = true) { mouse[btn] = down; },
   equip, reload: startReload, ability: useAbility, fire: () => { W.cd = 0; W.firedSemi = false; fire(); },

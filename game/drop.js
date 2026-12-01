@@ -35,26 +35,58 @@ export function shipAt(P, el, out) { const s = shipS(el); return out.set(P.cx + 
 export const alongPath = (P, x, z) => (x - P.cx) * P.dx + (z - P.cz) * P.dz;
 
 const lam = c => new THREE.MeshLambertMaterial({ color: c, flatShading: true });
-// the drop ship: a chunky cargo plane in Blastline colours (yellow body, blue stripe, red nose, twin props), nose toward +z
+// fuselage: rings along z (centre height, half width, half height), flat belly, joined into one mesh
+function loft(sec, n = 20) {
+  const pos = [], idx = [];
+  for (const [z, cy, rx, ry, flat = 0.82] of sec) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; pos.push(Math.cos(a) * rx, Math.max(cy + Math.sin(a) * ry, cy - ry * flat), z); }
+  for (let s = 0; s < sec.length - 1; s++) for (let i = 0; i < n; i++) { const a = s * n + i, b = s * n + (i + 1) % n, c = a + n, d = b + n; idx.push(a, c, b, b, c, d); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// a flat swept panel (wing, tailplane): planform points [x, z] in the x-z plane, `t` thick, top at y = 0
+function panel(pts, t) {
+  const sh = new THREE.Shape(); pts.forEach(([x, z], i) => i ? sh.lineTo(x, z) : sh.moveTo(x, z));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false }); g.rotateX(Math.PI / 2); return g;   // shape y -> world z, thickness downward
+}
+// a fin: profile points [z, y] in the z-y plane, `t` thick, centred on x = 0
+function fin(pts, t) {
+  const sh = new THREE.Shape(); pts.forEach(([z, y], i) => i ? sh.lineTo(z, y) : sh.moveTo(z, y));
+  const g = new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false }); g.rotateY(-Math.PI / 2); g.translate(t / 2, 0, 0); return g;   // shape x -> world z
+}
+// the drop ship: a heavy-lift jet transport (high swept wings with drooping tips and winglets, four podded engines,
+// T-tail, upswept tail with the ramp open). Light grey with Blastline yellow/blue trim. ~30 m long, nose toward +z.
 export function buildShip() {
-  const g = new THREE.Group(), Y = lam(0xffd23b), B = lam(0x2f5bff), R = lam(0xe3141b), D = lam(0x2a3142), W = lam(0xf7f4ee), C = lam(0x36d6f0);
-  const add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
-  add(new THREE.BoxGeometry(4.2, 3.8, 13), Y, 0, 0, 0);                                    // fuselage
-  add(new THREE.BoxGeometry(4.3, 0.7, 13.1), B, 0, -0.6, 0);                               // stripe
-  add(new THREE.CylinderGeometry(1.2, 2.1, 3.2, 8), R, 0, -0.1, 8.1, Math.PI / 2);         // nose
-  add(new THREE.BoxGeometry(3.4, 1.1, 1.2), C, 0, 1.0, 7.0, -0.5);                         // cockpit glass
-  add(new THREE.BoxGeometry(3.4, 2.6, 4.5), Y, 0, 0.6, -8.4, 0.28);                        // tail boom
-  add(new THREE.BoxGeometry(0.5, 4.2, 3), R, 0, 3.4, -9.6, 0.2);                           // fin
-  add(new THREE.BoxGeometry(9, 0.35, 2.2), Y, 0, 1.8, -9.8);                              // tailplane
-  add(new THREE.BoxGeometry(26, 0.6, 4.2), W, 0, 1.4, 1.2);                               // wings
-  add(new THREE.BoxGeometry(3, 0.62, 4.25), R, 11.6, 1.4, 1.2); add(new THREE.BoxGeometry(3, 0.62, 4.25), R, -11.6, 1.4, 1.2);   // wing tips
-  add(new THREE.BoxGeometry(3.6, 0.3, 4), D, 0, -1.6, -6.3, -0.35);                        // open ramp at the back
-  g.userData.props = [];
-  for (const x of [-6.5, 6.5]) {
-    add(new THREE.CylinderGeometry(1, 1.1, 4.5, 8), B, x, 0.9, 2.2, Math.PI / 2);           // engines
-    const p = new THREE.Group(); p.position.set(x, 0.9, 4.6); g.add(p); g.userData.props.push(p);
-    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.6, 0.15), D); b.rotation.z = i * Math.PI / 3 * 2; p.add(b); }
+  const g = new THREE.Group(), H = lam(0xa9b2bd), U = lam(0x7f8996), D = lam(0x2a3142), Y = lam(0xffd23b), B = lam(0x2f5bff), G = lam(0x1d2b4a), E = lam(0x7d8794);
+  const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); g.add(o); return o; };
+  // fuselage: rounded nose, long straight body, tail sweeping up to the fin
+  add(loft([[15.6, -0.5, 0.05, 0.05], [15.3, -0.4, 0.9, 0.8], [14.6, -0.25, 1.6, 1.5], [13.4, -0.05, 2.15, 2.05], [11.8, 0.05, 2.45, 2.4], [9, 0.1, 2.55, 2.5],
+    [-5, 0.1, 2.55, 2.5], [-7.5, 0.45, 2.35, 2.15, 0.6], [-10, 1.1, 1.85, 1.6, 0.5], [-12.5, 1.8, 1.2, 1.05, 0.5], [-14.4, 2.3, 0.6, 0.55, 0.5], [-15.1, 2.45, 0.1, 0.1]]), H);
+  add(new THREE.BoxGeometry(5.12, 0.45, 20), B, 0, -0.55, 1.5);                           // blue cheat line along the side
+  add(new THREE.BoxGeometry(2.1, 0.14, 1.25), G, 0, 1.66, 14.0, 0.56);                     // cockpit windows, flush on the sloping nose
+  for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.14, 0.45, 1.1), G, s * 1.78, 0.95, 13.85, 0, s * 0.45);
+  for (const s of [-1, 1]) add(new THREE.BoxGeometry(1.1, 1.5, 9), U, s * 2.55, -1.35, -0.5);   // main gear pods on the belly sides
+  add(new THREE.BoxGeometry(3, 0.15, 4.5), U, 0, -1.1, -10.6, -0.35);                     // cargo ramp, lowered
+  add(new THREE.BoxGeometry(3, 1.6, 0.2), D, 0, 0.2, -8.6);                                // dark hold behind it
+  // wings: high-mounted on top of the body, swept back, drooping toward the tips, upturned winglets
+  const sw = Math.tan(0.45), span = 17, root = 7.5, tip = 2.4;
+  for (const s of [-1, 1]) {
+    const w = new THREE.Group(); w.position.set(0, 2.35, 3.2); w.rotation.z = s * -0.07; g.add(w);   // anhedral
+    const pts = [[1, 0], [span, -sw * span], [span, -sw * span - tip], [1, -root]].map(([x, z]) => [x * s, z]);
+    const wm = new THREE.Mesh(panel(pts, 0.55), H); w.add(wm);
+    const tz = -sw * span; const wl = new THREE.Mesh(fin([[tz, 0], [tz - tip * 0.9, 0], [tz - tip * 1.1, 2.2], [tz - tip * 0.55, 2.2]], 0.25), Y); wl.position.x = s * span; w.add(wl);   // winglet
+    for (const f of [0.33, 0.62]) {                                                        // two engines under each wing
+      const x = span * f, le = -sw * x, ny = -1.6, nz = le + 1.2;
+      const nac = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.7, 4.2, 14), E); nac.rotation.x = Math.PI / 2; nac.position.set(s * x, ny, nz - 1.4); w.add(nac);
+      const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 0.45, 14), Y); lip.rotation.x = Math.PI / 2; lip.position.set(s * x, ny, nz + 0.75); w.add(lip);
+      const fan = new THREE.Mesh(new THREE.CircleGeometry(0.78, 14), D); fan.position.set(s * x, ny, nz + 0.99); w.add(fan);
+      const py = new THREE.Mesh(new THREE.BoxGeometry(0.3, 1.2, 3.2), H); py.position.set(s * x, -0.75, nz - 1.6); w.add(py);   // pylon
+    }
   }
+  // T-tail: swept fin on the upswept tail, tailplane across its top
+  add(fin([[-9.6, 1.6], [-15, 1.6], [-16.6, 8.6], [-13.4, 8.6]], 0.55), H);
+  add(fin([[-13.6, 7.3], [-16.25, 7.3], [-16.6, 8.6], [-13.4, 8.6]], 0.6), Y);            // yellow fin cap
+  const tsw = Math.tan(0.5);
+  for (const s of [-1, 1]) add(panel([[0, 0], [7, -tsw * 7], [7, -tsw * 7 - 1.6], [0, -3.6]].map(([x, z]) => [x * s, z]), 0.4), H, 0, 9.0, -13.3);
+  g.userData.props = [];                                                                   // jets: nothing spins
   return g;
 }
 // a glider wing: a bright arched canopy on lines; origin at the rider's hands, wing ~2.6 m above
