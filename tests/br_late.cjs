@@ -78,6 +78,7 @@ const annText = pg => pg.evaluate(() => [...document.querySelectorAll('*')].filt
     await X.pg.evaluate(() => __game.netStart('obr')); await Y.pg.evaluate(() => __game.netStart('obr'));
     ok = await until(X.pg, () => __game.net.ready && __game.br.on, null, 90000) && await until(Y.pg, () => __game.net.ready && __game.br.on, null, 90000);
     await sleep(6000);                                                              // drop over
+    ok = ok && await until(Y.pg, () => __game.drop.st === '' && __game.player.onGround, null, 80000);   // Yankee rides the drop ship and lands first (auto-jump)
     const W = await client(browser, { name: 'Whiskey' });
     await W.pg.evaluate(() => __game.netStart('obr'));
     ok = ok && await until(W.pg, () => __game.net.ready && __game.state.running && __game.net.mode === 'tdm', null, 90000);

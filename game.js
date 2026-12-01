@@ -9,7 +9,7 @@ import { loadArch } from './world/kenney-arch.js';
 import { crazy } from './game/crazy.js';
 import { buildM1, buildM2, buildM3, LIGHTING } from './world/maps.js';
 import { DM_MAPS, loadDmMap, dmMapReady, buildDmMap } from './world/dm-maps.js';
-import { buildBrIsland, BR_MAP_IDS } from './world/br-map.js';
+import { buildBrIsland, BR_MAP_IDS, BR_SIZE, BR_C } from './world/br-map.js';
 import { makeLoader } from './world/gltf.js';
 import { buildLobbyRoom } from './world/lobby-room.js';
 import { AbilityFX } from './fx/abilities.js';
@@ -35,6 +35,7 @@ import { director } from './game/director.js';
 import * as QUESTS from './game/quests.js';
 import { icon } from './game/icons.js';
 import { createNet, serverUrl } from './game/net.js';
+import { DROP, rideEnd, openAt, shipPath, shipAt, shipS, alongPath, buildShip, buildGlider, disposeObj } from './game/drop.js';
 const TUT = { dt: 0, look: 0, moved: false, walked: false, jumped: false, slid: false, fired: false, aiming: false, reloaded: false, swapped: false, ab0: false, ab1: false, kills: 0, interacting: false };
 
 const Q = new URLSearchParams(location.search);
@@ -261,7 +262,7 @@ const G = {                                         // services handed to enemie
     return 1 + (e.ally || NET.on ? 0 : RC.tdmRedBoost) + Math.min(RC.tdmRampMax, RC.tdmRamp * Math.floor((A + B) / 5)) + (theirs - mine >= RC.tdmComebackGap ? RC.tdmComeback : 0);   // v29.4: red bots a touch stronger
   }, get tdm() { return mode === 'dm' && !!DM.tdm; },
   get dmParity() { return mode === 'dm'; }, get dmPower() { if (NET.on) return Math.min(1, RC.dmPower + RC.dmPowerStep * Math.max(4, dmLevel - 1)); const base = DM.grace ? RC.dmGracePower + RC.dmGraceStep * (DM.graceN || 0) : Math.min(1, RC.dmPower + RC.dmPowerStep * (dmLevel - 1)); return Math.max(RC.dmEaseFloor, base - (DM.ease || 0)); },   // v29.7: grace 0.55 -> 0.6, minus a loss-streak ease
-  get ignorePlayer() { return mode === 'dm' && DM.grace && elapsed < RC.dmGraceCalm; }, get rampage() { return mode === 'dm' && DM.rampage; },
+  get ignorePlayer() { return (mode === 'dm' && DM.grace && elapsed < RC.dmGraceCalm) || DR.st === 'ride'; }, get rampage() { return mode === 'dm' && DM.rampage; },
   get difficulty() { return RC.adaptive ? director.difficulty() : 0.8 + Math.min(11, missionIdx) * 0.035; },   // v14: adaptive threat owns difficulty   // gentle first missions, ramps through the campaign
   playerHead: () => player.pos.clone().add(V(0, 1.55, 0)),   // v46: eye 1.6 -> 1.75
   losClear: (a, b) => world.lineClear(a, b) && !smokeBlocks(a, b),
@@ -550,7 +551,7 @@ function nearMiss(from, to) {                                                   
 }
 function enemyFired(e, from, to, dmg, victim) {
   if (NET.on) {                                                                    // online: bot damage goes through the server; only the visuals run here
-    if (NET.host && e.nid && !e.net) { NET.shot(e.nid, from, to, ''); if (dmg > 0 && !matchOver) { const v = victim ? victim.nid : player.alive ? NET.me : 0; if (v) NET.hit(e.nid, v, dmg, false); } }
+    if (NET.host && e.nid && !e.net) { NET.shot(e.nid, from, to, ''); if (dmg > 0 && !matchOver) { const v = victim ? victim.nid : player.alive ? NET.me : 0; if (v) NET.hit(e.nid, v, DM.br && victim && !victim.human ? dmg * (RC.brBotVsBot ?? 0.6) : dmg, false); } }   // BR: bot-vs-bot fights last longer
     if (victim && !victim.net) victim.alert(e.pos, 1); dmg = 0; victim = null;
   }
   addTracer(from, to, e.ally ? 0x7cc8ff : e.S.laser ? 0xff8080 : 0xff6b4a);
@@ -735,6 +736,7 @@ function dmBot(ident) {
   else e.callsign = CALLSIGNS[DM.nameI % CALLSIGNS.length];
   toonify(e.root, { rim: ally ? 0x6ab8ff : 0xff6a5a }); outline(e.root, { thick: 0.025, color: ally ? 0x2f9bff : 0xff2a3a, force: true }); nameTag(e);   // v27.1: clean team outline (the additive glow hull looked blobby)
   if (ally) { const f = ffaRival(e); if (f) { e.alert(f.pos, 1); if (!e.T.static) e.goTo(spreadGoal(e, f.pos), G); } return; }
+  if (DM.br && NET.on && dropBotStart(e)) return;                                // BR: rides the drop ship like everyone else
   if (NET.on) { const f = ffaRival(e); if (f) { e.alert(f.pos, 1); if (!e.T.static) e.goTo(spreadGoal(e, f.pos), G); } return; }
   const r = G.ignorePlayer || Math.random() >= 0.5 || (DM.tdm && Math.random() < 0.3) ? ffaRival(e) : null; e.alert(r ? r.pos : player.pos, 1); if (!e.T.static) e.goTo(r ? r.pos : player.pos, G);
 }
@@ -870,8 +872,10 @@ function dmTick(dt) {
     if (enemies.length > RC.dmBots * 3) { const dead = enemies.filter(e => !e.alive).slice(0, enemies.length - RC.dmBots * 2); for (const e of dead) { scene.remove(e.root); if (e.tag) { e.tag.material.map.dispose(); e.tag.material.dispose(); } } enemies = enemies.filter(e => !dead.includes(e)); }
   }
   for (const e of allies) if (e.alive && !e.net && e.state !== 'combat' && Math.random() < dt * 0.35 && !e.T.static) { if (DM.hill && Math.random() < RC.hillBotBias) { e.goTo(spreadGoal(e, DM.hillPos), G); continue; } const f = ffaRival(e); if (f) { e.alert(f.pos, 0.5); e.goTo(spreadGoal(e, f.pos), G); } }   // allies push toward the nearest enemy
-  for (const e of enemies) if (e.alive && !e.net && e.state !== 'combat' && !(e.loot && !e.loot.taken) && Math.random() < dt * 0.25 && !e.T.static) { if (DM.hill && Math.random() < RC.hillBotBias) { e.alert(DM.hillPos, 0.5); e.goTo(spreadGoal(e, DM.hillPos), G); continue; } const calm = G.ignorePlayer, r = calm || NET.on || Math.random() < 0.5 ? ffaRival(e) : null, to = r ? r.pos : player.pos; if (calm && !r) continue; e.alert(to, 0.5); e.goTo(DM.tdm ? spreadGoal(e, to) : to, G); }   // bots hunt the player or a rival
-  return '';
+  for (const e of enemies) if (e.alive && !e.net && e.state !== 'combat' && !(e.loot && !e.loot.taken) && Math.random() < dt * 0.25 && !e.T.static) { if (DM.hill && Math.random() < RC.hillBotBias) { e.alert(DM.hillPos, 0.5); e.goTo(spreadGoal(e, DM.hillPos), G); continue; } if (e.drop) continue;
+    if (DM.br) { const r = Math.random() < (RC.brBotHunt ?? 0.3) ? brRival(e) : null; if (r) { e.alert(r.pos, 0.5); e.goTo(r.pos, G); } continue; }   // BR: the original bots: loot, follow the zone, fight who they meet (no cross-map hunts)
+    const calm = G.ignorePlayer, r = calm || NET.on || Math.random() < 0.5 ? ffaRival(e) : null, to = r ? r.pos : player.pos; if (calm && !r) continue; e.alert(to, 0.5); e.goTo(DM.tdm ? spreadGoal(e, to) : to, G); }   // bots hunt the player or a rival
+  return DR.st ? dropPrompt() : '';
 }
 function dmDeath() { DM.deathPos = player.pos.clone(); DM.deathT = elapsed; DM.d++; DM.streak = 0; DM.deadT = RC.deathCard ? Math.max(RC.dmRespawn, 1.5) : RC.dmRespawn; player.alive = false; if (RC.deathCard) deathCard(); else FX.announce('ELIMINATED', 'objective'); }
 // Gun Run ladder: every kill moves you to the next gun; a kill with the last one wins
@@ -986,7 +990,7 @@ function enemyEffect(kind, d) {
 // ---------- abilities ----------
 function chosenAbilities() { const saved = loadout.abilities[mission?.id]; return saved && saved.length === 2 ? saved : mission.pool.slice(0, 2); }
 function useAbility(slot) {
-  const kind = picks[slot]; if (!kind || !running || abilityCD[slot] > 0 || !player.alive) return false;
+  const kind = picks[slot]; if (!kind || !running || abilityCD[slot] > 0 || !player.alive || DR.st) return false;
   abilityCD[slot] = ABILITIES[kind].cd; sfx.ability(kind); LS.ab++;
   const fwd = V(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
   const look = V(); camera.getWorldDirection(look);
@@ -1175,6 +1179,7 @@ function detonateBarrel(b) {
 
 // ---------- player ----------
 function updatePlayer(dt) {
+  if (DR.st) { dropPlayer(dt); return; }                                         // BR drop: riding the ship, skydiving or gliding
   let mx = 0, mz = 0;
   if (keys.KeyW) mz -= 1; if (keys.KeyS) mz += 1; if (keys.KeyA) mx -= 1; if (keys.KeyD) mx += 1;
   let mag = 1;
@@ -1211,7 +1216,7 @@ function updateWeapon(dt) {
     if (W.reloadT <= 0) { const s = st(), n = Math.min(cs().mag - s.mag, s.reserve); s.mag += n; s.reserve -= n; W.reloadT = 0; }
   }
   const w = cs();
-  if (mouse.l && player.alive && objective.active < 0) {
+  if (mouse.l && player.alive && objective.active < 0 && !DR.st) {
     if (w.auto) fire(); else if (!W.firedSemi) { fire(); W.firedSemi = true; }
   } else W.firedSemi = false;
   const adsT = mouse.r && W.reloadT <= 0 && W.drawT <= 0 && objective.active < 0 ? 1 : 0;
@@ -1319,6 +1324,7 @@ function update(dt) {
   const brLod = DM.br && NET.host; if (brLod) brHumans();
   for (const e of enemies) {
     if (e.net) { if (e.alive) netPuppetTick(e, dt); else e.update(dt, G); continue; }
+    if (e.drop) { if (e.alive) { dropBot(e, dt); continue; } e.drop = null; dropLook(e, false, false); if (e.pos.y > -40) { const g = world.groundHeight(e.pos.x, e.pos.z, 0.3, e.pos.y, 0); e.pos.y = g > -1e9 ? g : 0; } }   // shot down in the air: the body drops to the ground                                      // BR host bot still on the ship / in the air
     if (tutHold) { e.tickAnim(dt); e.sync(); continue; }
     const per = !e.alive ? 1 : brLod ? brLodPer(e) : e.state === 'patrol' && e.pos.distanceToSquared(player.pos) > 1600 ? 3 : 1;   // AI level of detail: far bots think less often
     if (per === 1) { if (e._lodAcc) { e.update(e._lodAcc, G); e._lodAcc = 0; } e.update(dt, G); continue; }
@@ -1458,6 +1464,7 @@ function guideTo(tgt, dt) {
   GUIDE.wp = wp || tgt; GUIDE.len = len;
 }
 function updateCamera() {
+  if (DR.st === 'ride') { dropCamera(); return; }
   camera.position.set(player.pos.x, player.pos.y + CFG.eye - (FEEL.slideT > 0 ? 0.55 : 0), player.pos.z);
   camera.rotation.set(player.pitch + FEEL.punchP + (shakeK ? rand(-1, 1) * shakeK * 0.03 : 0), player.yaw + FEEL.punchY + (shakeK ? rand(-1, 1) * shakeK * 0.03 : 0), FEEL.slideT > 0 ? 0.04 : 0, 'YXZ');
   if (sun) { sun.position.copy(player.pos).add(sun.userData.off); sun.target.position.copy(player.pos); }
@@ -1475,10 +1482,10 @@ function render() {
     for (const e of enemies) { _sp.center.set(e.pos.x, e.pos.y + 1, e.pos.z); const d2 = e.pos.distanceToSquared(camera.position), lod = qLevel === 0 ? 3025 : 4900; e.root.visible = (e.alive || e.deadT < 7) && d2 < far2 && (d2 < lod || e.revealT > 0 || e.state === 'combat' || e.netShow === true) && _fr.intersectsSphere(_sp);
       if (e.root.visible) { if (e._hand === undefined) e._hand = e.root.getObjectByName('handR') || null; if (e._hand) e._hand.visible = d2 < 900; } }   // guns are a few pixels past 30 m
     if (preview) preview.root.visible = true;
-    if (map?.cull && !render.noCull) map.cull(camera.position);                    // BR island: far arenas are not drawn
+    if (map?.cull && !render.noCull) { if (DR.st === 'ride' || DR.st === 'fall' && !IS_TOUCH) dropShowAll(); else map.cull(camera.position); }   // drop: the whole island in view (phones keep the cull)                    // BR island: far arenas are not drawn
     renderer.render(scene, camera);
   }
-  if (running || paused) { renderer.clearDepth(); renderer.render(vm.scene, vm.camera); }
+  if ((running || paused) && !DR.st) { renderer.clearDepth(); renderer.render(vm.scene, vm.camera); }   // no gun in hand during the drop
 }
 
 // ---------- HUD ----------
@@ -2447,7 +2454,7 @@ const _brM = new THREE.Matrix4(), _brQ = new THREE.Quaternion(), _brS = V(), _br
 function brRng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function brClear() {
   for (const o of [BR.crates, BR.beams, BR.zone, BR.ring]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
-  BR.crates = BR.beams = BR.zone = BR.ring = null; BR.loot = []; document.body.classList.remove('brOut');
+  BR.crates = BR.beams = BR.zone = BR.ring = null; BR.loot = []; document.body.classList.remove('brOut'); dropReset();
 }
 function brSetup() {
   DM.tdm = false; document.body.classList.remove('teams'); DM.gun = false; DM.hill = false;
@@ -2457,19 +2464,21 @@ function brSetup() {
   DM.side = null; DM.home = null; DM.roster = [];
   Object.assign(BR, { ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1 });
   const late = NET.lateJoin; NET.lateJoin = null;                                          // late join: we take a bot's place (its spot, health and armor) in a running match
+  dropReset(); if (!late) dropInit();                                              // the drop ship's flight for this round (bots made below ride it too)
   if (late) { player.pos.set(late.p[0], late.p[1], late.p[2]); player.hp = late.hp; BR.ar = late.ar; } else player.pos.copy(brSpot());
   player.vel.set(0, 0, 0); faceFoe();
+  if (!late) dropBoard();
   W.slots = late ? ['ar7_lance', 'vex_p9'] : ['vex_p9', 'harrow_45']; for (const id of W.slots) W.state[id] = { mag: WEAPONS[id].mag, reserve: META.reserveFor(id, WEAPONS[id].reserve) }; equip(0, true);   // everyone drops in with pistols (guns are loot); a late joiner gets the rifle the bot had
   for (const ne of NET.ents.values()) { if (ne.id === NET.me) continue; if (ne.bot && NET.host) netHostBot(ne); else if (ne.alive) netPuppet(ne); }
   brLootBuild(); brZoneFx();
-  NET.ready = true; netSpawned(); DM.boardDirty = true;
-  FX.announce('DROP IN · FIND A GUN · STAY IN THE ZONE', 'start');
+  NET.ready = true; if (!DR.st) netSpawned(); DM.boardDirty = true;                  // on the ship: we spawn (server side) when we jump
+  FX.announce(DR.st === 'ride' ? 'JUMP WHEN YOU WANT · FIND A GUN · STAY IN THE ZONE' : 'DROP IN · FIND A GUN · STAY IN THE ZONE', 'start');
   if (late) setTimeout(() => DM.br && NET.on && FX.announce('JOINED A MATCH IN PROGRESS · STAY IN THE ZONE', 'objective'), 2600);   // after the match-start banner
 }
 function brSpot() {                                                                // a ground spot far from everyone already on the island
   const others = []; for (const e of [...enemies, ...allies]) if (e.alive) others.push(e.pos);
   let best = null, bd = -1;
-  for (let i = 0; i < 40; i++) { const p = DM.pool[(Math.random() * DM.pool.length) | 0]; if (!p) continue; let d = 1e9; for (const o of others) d = Math.min(d, o.distanceToSquared(p)); if (d > bd) { bd = d; best = p; } if (d > 900) break; }
+  for (let i = 0; i < 60; i++) { const p = DM.pool[(Math.random() * DM.pool.length) | 0]; if (!p) continue; let d = 1e9; for (const o of others) d = Math.min(d, o.distanceToSquared(p)); if (d > bd) { bd = d; best = p; } if (d > 1600) break; }   // 40 m+ from everyone when there is room
   return (best || DM.pool[0] || V(116, 0, 116)).clone();
 }
 function brLootBuild() {                                                           // same list on every client: the map's nav grid + the round's seed
@@ -2506,6 +2515,7 @@ function brZoneTick() {
   return z;
 }
 function brTick(dt) {                                                              // every frame of a BR round
+  dropTick(dt);
   const z = brZoneTick(), out = player.alive && (player.pos.x - z[0]) ** 2 + (player.pos.z - z[1]) ** 2 > z[2] * z[2];
   document.body.classList.toggle('brOut', !!out);
   if (out && (BR.warnT -= dt) <= 0) { BR.warnT = 4; FX.announce('OUTSIDE THE ZONE · GET IN', 'objective'); }
@@ -2522,10 +2532,136 @@ function brTick(dt) {                                                           
   }
   if (NET.host && (BR.botT -= dt) <= 0 && NET.br?.to) {                            // host bots: move into the next circle in time
     BR.botT = 1; const to = NET.br.to;
-    for (const r of DM.roster) { const e = r.e; if (!e?.alive || e.T.static) continue; const dx = e.pos.x - to[0], dz = e.pos.z - to[1], lim = to[2] * 0.8;
+    for (const r of DM.roster) { const e = r.e; if (!e?.alive || e.T.static || e.drop) continue; const dx = e.pos.x - to[0], dz = e.pos.z - to[1], lim = to[2] * 0.8;
       if (dx * dx + dz * dz > lim * lim && (e.state !== 'combat' || Math.random() < 0.3)) { const a = Math.random() * 6.283, rr = Math.random() * to[2] * 0.6; e.goTo(V(to[0] + Math.cos(a) * rr, 0, to[1] + Math.sin(a) * rr), G); }
       else if (e.state !== 'combat') brBotLoot(r, e, to); }
   }
+}
+// ---------- BR drop (game/drop.js): ride the drop ship, jump, skydive, glider, land ----------
+// The ship's flight comes from the round seed and the round's age (server br.el), so every client sees it in the same place.
+// You spawn on the server when you jump (until then you upload the "hidden" spot, like a dead player). Host bots ride it too.
+const DR = { st: '', path: null, base: 0, ship: null, glider: null, freeT: 0, shown: false, tgts: [] };   // st: '' | 'ride' | 'fall' | 'glide'
+const GLIDER_COL = [[0xff4fa3, 0xffd23b], [0x36d6f0, 0xf7f4ee], [0x33c46a, 0xffd23b], [0xf08a24, 0x2f5bff], [0xe3141b, 0xf7f4ee]];
+const dropEl = () => performance.now() / 1000 - DR.base;                           // s since the round started
+function dropReset() {
+  if (DR.ship) disposeObj(DR.ship); if (DR.glider) disposeObj(DR.glider);
+  document.body.classList.remove('brDrop'); Object.assign(DR, { cls: '', st: '', path: null, ship: null, glider: null, freeT: 0, shown: false, tgts: [] });
+}
+function dropInit() {                                                              // this round's ship (null when we are past the drop)
+  const b = NET.br; if (!b || !NET.on || !scene) return;
+  const now = performance.now() / 1000, el = (b.el ?? Math.max(0, 40 - (b.drop ?? 40))) + (now - (b.at ?? now));   // older server: its 40 s drop window
+  if (el > rideEnd() + 15) return;
+  DR.base = now - el; DR.path = shipPath(b.seed | 0, BR_C); DR.st = el < rideEnd() ? 'ride' : 'fall';
+  DR.ship = buildShip(); scene.add(DR.ship); dropTick(0);
+  DR.glider = buildGlider(...GLIDER_COL[0]); DR.glider.visible = false; scene.add(DR.glider);
+}
+function dropBoard() {                                                             // brSetup: put me on the ship (or straight into the skydive when it has passed)
+  if (DR.st === 'ride') { shipAt(DR.path, dropEl(), player.pos); player.yaw = DR.path.yaw + Math.PI; player.pitch = -0.12; }
+  else if (DR.st === 'fall') { player.pos.y = DROP.alt; dropJumped(); }
+}
+function dropJump() {                                                              // out of the back of the ship
+  shipAt(DR.path, dropEl(), player.pos); player.pos.x -= DR.path.dx * 8; player.pos.z -= DR.path.dz * 8; player.pos.y -= 3;
+  player.vel.set(DR.path.dx * DROP.speed * 0.6, 0, DR.path.dz * DROP.speed * 0.6);
+  DR.st = 'fall'; dropJumped(); sfx.respawn?.();
+}
+function dropJumped() { DR.freeT = 0; player.onGround = false; netSpawned(); track('br', { k: 'jump', t: Math.round(dropEl()) }); }
+function dropAgl(p) { const g = world.groundHeight(p.x, p.z, 0.3, p.y, 0); return p.y - (g > -1e9 ? g : 0); }
+function dropPlayer(dt) {                                                          // updatePlayer while riding / skydiving / gliding
+  proxy.position.copy(player.pos); player.moving = false;
+  if (DR.st === 'ride') {
+    const el = dropEl(); shipAt(DR.path, el, player.pos); player.vel.set(0, 0, 0);
+    if (el >= rideEnd() || (keys.Space && el >= openAt())) dropJump();              // SPACE / JUMP button, or the auto-jump at the end of the line
+    return;
+  }
+  let mx = 0, mz = 0, mag = 1;
+  if (keys.KeyW) mz -= 1; if (keys.KeyS) mz += 1; if (keys.KeyA) mx -= 1; if (keys.KeyD) mx += 1;
+  if (touch && (touch.move.x || touch.move.y)) { mx = touch.move.x; mz = touch.move.y; mag = Math.min(1, Math.hypot(mx, mz)); if (mag < 0.12) mx = mz = 0; }
+  const s = Math.sin(player.yaw), c = Math.cos(player.yaw); let wx = mx * c + mz * s, wz = -mx * s + mz * c; const wl = Math.hypot(wx, wz); if (wl) { wx /= wl; wz /= wl; }
+  DR.freeT += dt;
+  const agl = dropAgl(player.pos);
+  if (DR.st === 'fall' && (agl <= DROP.glideAGL || (keys.Space && DR.freeT > DROP.minFree))) { DR.st = 'glide'; sfx.pickup?.(); }   // the glider opens
+  const gl = DR.st === 'glide', hs = (gl ? DROP.glideH : DROP.fallH) * mag, vy = gl ? -DROP.glide : player.pitch < -0.5 ? -DROP.dive : -DROP.fall;
+  const k = Math.min(1, dt * (gl ? 2 : 1.5));
+  player.vel.x += (wx * hs - player.vel.x) * k; player.vel.z += (wz * hs - player.vel.z) * k; player.vel.y += (vy - player.vel.y) * Math.min(1, dt * (gl ? 3 : 2));
+  world.move(player, dt, { step: 0.45, gravity: 0 });
+  player.pos.x = clamp(player.pos.x, 6, BR_SIZE - 6); player.pos.z = clamp(player.pos.z, 6, BR_SIZE - 6);   // land on the island, never in the sea
+  proxy.position.copy(player.pos);
+  if (player.onGround) { DR.st = ''; DR.glider.visible = false; player.vel.set(0, 0, 0); sfx.land(8); equip(W.cur, true); track('br', { k: 'land', t: Math.round(dropEl()) }); }
+}
+function dropCamera() {                                                            // on the ship: orbit camera behind it (mouse / drag looks around)
+  const cp = Math.cos(player.pitch), fx = -Math.sin(player.yaw) * cp, fy = Math.sin(player.pitch), fz = -Math.cos(player.yaw) * cp;
+  camera.position.set(player.pos.x - fx * 32, player.pos.y + 4 - fy * 32, player.pos.z - fz * 32);   // the ship is ~31 m long
+  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  if (sun) { sun.position.copy(player.pos).add(sun.userData.off); sun.target.position.copy(player.pos); }
+}
+function dropShowAll() { if (DR.shown) return; DR.shown = true; for (const r of map.regions || []) for (const o of r.objs) o.visible = true; }
+function dropTick(dt) {                                                            // every frame of a BR round: the ship, my glider
+  if (!DR.path) return;
+  const el = dropEl();
+  if (DR.ship) {
+    if (shipS(el) > DROP.to) { disposeObj(DR.ship); DR.ship = null; }
+    else { shipAt(DR.path, el, DR.ship.position); DR.ship.rotation.set(0, DR.path.yaw, Math.sin(el * 0.7) * 0.04); for (const p of DR.ship.userData.props) p.rotation.z += dt * 30; DR.ship.userData.trails.forEach((t, i) => { t.material.opacity = 0.5 + 0.12 * Math.sin(el * 11 + i * 2); t.scale.y = 1 + 0.15 * Math.sin(el * 7 + i); }); }
+  }
+  if (DR.st && (!player.alive || matchOver)) DR.st = '';
+  if (DR.cls !== DR.st) { DR.cls = DR.st; document.body.classList.toggle('brDrop', !!DR.st); }   // CSS: no crosshair / gun HUD while dropping
+  if (DR.glider) { DR.glider.visible = DR.st === 'glide'; if (DR.glider.visible) { DR.glider.position.set(player.pos.x, player.pos.y + 1.4, player.pos.z); DR.glider.rotation.y = player.yaw; } }
+}
+function dropPrompt() {
+  const el = dropEl(), J = touch ? 'TAP JUMP' : 'SPACE';
+  if (DR.st === 'ride') return el < openAt() ? `DOORS OPEN IN ${Math.ceil(openAt() - el)}` : `${J} · JUMP OUT · AUTO-JUMP IN ${Math.max(0, Math.ceil(rideEnd() - el))}`;
+  const a = Math.max(0, Math.round(dropAgl(player.pos)));
+  return DR.st === 'fall' ? `${a} M · LOOK DOWN TO DIVE · ${J} · GLIDER` : `${a} M · STEER TO YOUR LANDING SPOT`;
+}
+function dropSpot() {                                                              // a bot's landing spot: as far as possible from the other bots' spots (40 m+ when there is room)
+  let best = null, bd = -1;
+  for (let i = 0; i < 40; i++) { const p = DM.pool[(Math.random() * DM.pool.length) | 0]; if (!p) continue; let d = 1e9; for (const o of DR.tgts) d = Math.min(d, (o.x - p.x) ** 2 + (o.z - p.z) ** 2); if (d > bd) { bd = d; best = p; } if (d > 1600) break; }
+  return (best || DM.pool[0] || V(BR_C, 0, BR_C)).clone();
+}
+function dropBotStart(e) {                                                         // host: this bot rides the ship and jumps near its landing spot
+  if (!DR.path) return false; const el = dropEl(); if (el > rideEnd() + 15) return false;
+  const tgt = dropSpot(); DR.tgts.push(tgt);
+  const jt = clamp(DROP.wait + (alongPath(DR.path, tgt.x, tgt.z) - 15 - DROP.from) / DROP.speed + rand(-1.5, 1.5), openAt() + 0.3, rideEnd());   // when the ship passes the spot
+  e.drop = { ph: 0, jt, tgt }; e.state = 'patrol'; e.path = null; e.vel.set(0, 0, 0);
+  if (el >= jt) { e.drop.ph = 1; e.pos.set(clamp(tgt.x + rand(-25, 25), 6, BR_SIZE - 6), DROP.alt, clamp(tgt.z + rand(-25, 25), 6, BR_SIZE - 6)); }   // the ship has passed: straight into the skydive
+  else { shipAt(DR.path, el, e.pos); e.pos.y = -50; }
+  e.sync(); return true;
+}
+function dropLook(e, fall, glide) {                                                // belly-down skydive or hanging under a glider
+  e.root.rotation.order = 'YXZ'; e.root.rotation.x = fall ? 1.25 : 0;
+  if (glide && !e._gl) { const c = GLIDER_COL[(e.nid || e.id || 0) % GLIDER_COL.length]; e._gl = buildGlider(c[0], c[1]); e._gl.position.y = 1.4; e.root.add(e._gl); }
+  if (e._gl) e._gl.visible = glide;
+}
+function dropBot(e, dt) {                                                          // host: a bot on the ship / in the air
+  const D = e.drop; e.tickAnim(dt);
+  if (D.ph === 0) {
+    if (DR.path && dropEl() < D.jt) { shipAt(DR.path, dropEl(), e.pos); e.pos.y = -50; e.sync(); return; }
+    if (DR.path) { shipAt(DR.path, dropEl(), e.pos); e.pos.y -= 3; } D.ph = 1;
+  }
+  const dx = D.tgt.x - e.pos.x, dz = D.tgt.z - e.pos.z, dist = Math.hypot(dx, dz), agl = dropAgl(e.pos);
+  const tFall = Math.max(0, agl - DROP.glideAGL) / DROP.fall + Math.min(agl, DROP.glideAGL) / DROP.glide;
+  if (D.ph === 1 && (agl <= DROP.glideAGL || dist > 22 * tFall)) D.ph = 2;         // glider at 30 m, or early when the spot is far
+  const gl = D.ph === 2, vy = gl ? DROP.glide : DROP.fall, hs = Math.min(gl ? 16 : 22, dist / Math.max(0.4, gl ? agl / vy : tFall));
+  if (dist > 0.05) { const m = Math.min(dist, hs * dt); e.pos.x += dx / dist * m; e.pos.z += dz / dist * m; e.yaw = Math.atan2(dx, dz); }
+  e.vel.set(dist > 0.05 ? dx / dist * hs : 0, -vy, dist > 0.05 ? dz / dist * hs : 0); e.pos.y -= vy * dt;
+  const g = world.groundHeight(e.pos.x, e.pos.z, 0.3, e.pos.y + vy * dt, 0);
+  if (g > -1e9 && e.pos.y <= g) {                                                  // landed: the original bot AI takes over from here
+    e.pos.y = g; if (Math.abs(g - D.tgt.y) > 1.5 || dist > 4) { const n = world.nearestNode?.(e.pos); if (n) e.pos.copy(n.pos); }
+    e.drop = null; e.vel.set(0, 0, 0); e.post?.copy(e.pos); e.netShow = false; dropLook(e, false, false); e.play(e.cn('idle')); e.sync(); return;
+  }
+  e.netShow = true; e.play(e.cn('idle')); e.sync(); dropLook(e, !gl, gl);
+}
+function dropPose(e, dt) {                                                         // a remote player / bot (snapshots): skydive or glider pose; true while in the air
+  const vy = (e.pos.y - (e._dpy ?? e.pos.y)) / Math.max(dt, 1e-3); e._dpy = e.pos.y; e._dvy = (e._dvy || 0) + (vy - (e._dvy || 0)) * Math.min(1, dt * 6);
+  const air = (e.pos.y > 3 || e._gl?.visible || e.root.rotation.x) && dropAgl(e.pos) > 2.5;
+  dropLook(e, air && e._dvy < -14, air && e._dvy >= -14);
+  if (air) { e.netShow = true; e.play(e.cn('idle')); }
+  return air;
+}
+function brRival(e) {                                                             // BR: the nearest live rival within 40 m (other bots, players, me); null = keep looting
+  let best = null, bd = 1600;
+  for (const o of enemies) { if (o === e || !o.alive || o.drop) continue; const d = o.pos.distanceToSquared(e.pos); if (d < bd) { bd = d; best = o; } }
+  if (player.alive && !DR.st && player.pos.distanceToSquared(e.pos) < bd) best = player;
+  return best;
 }
 function brBotWants(r, o) { return o.kind === 'med' ? r.e.hp < 100 : o.kind === 'armor' ? (r.ar || 0) < 100 : !r.gun; }
 function brBotLoot(r, e, to) {                                                    // a calm bot walks to the nearest loot it wants (within 30 m, inside the next circle)
@@ -2606,7 +2742,8 @@ function netPuppetTick(e, dt) {
     _netB.set(_netA.x + Math.sin(_np.shotYaw) * c * _np.shotD, _netA.y + Math.sin(_np.shotPitch) * _np.shotD, _netA.z + Math.cos(_np.shotYaw) * c * _np.shotD);
     e.shotK = 0.35; for (let i = Math.min(3, _np.shot); i > 0; i--) enemyFired(e, _netA, _netB, 0, null);
   }
-  e.shotK -= dt; e.netShow = e.shotK > -1.5; const sp = _np.sp;   // render(): a player who fired in the last ~2 s stays drawn past the LOD range
+  e.shotK -= dt; e.netShow = e.shotK > -1.5; const sp = _np.sp;
+  if (DM.br && DR.path && dropPose(e, dt)) { e.sync(); return; }                  // in the air: skydive / glider pose   // render(): a player who fired in the last ~2 s stays drawn past the LOD range
   e.play(e.shotK > 0 && sp < 2.6 ? e.cn('shoot') : sp > 2.6 ? e.cn('run') : sp > 0.2 ? e.cn('walk') : e.cn('idle'));
   const a = e.actions[e.clip]; if (a && /walk|run/.test(e.clip)) a.timeScale = clamp(sp / (e.clip.startsWith('run') ? 3.6 : 1.6), 0.5, 1.6);
   e.sync();
@@ -2616,7 +2753,7 @@ function netPump() {                                                            
   NET.frame();
   const t = performance.now() / 1000, sp = Math.hypot(player.vel.x, player.vel.z);
   if (TEST && window.__walkFn) window.__walkFn(player.pos, t);                      // tests: a scripted walk, sampled right when the state goes out
-  NET.sendState(t, player.alive ? player.pos : _netDead, player.yaw + Math.PI, player.pitch, sp, cur(), player.alive);
+  NET.sendState(t, player.alive && DR.st !== 'ride' ? player.pos : _netDead, player.yaw + Math.PI, player.pitch, sp, cur(), player.alive);
   if (NET.host && NET.botsBegin(t)) {
     const lod = DM.br; NET.botN = (NET.botN || 0) + 1;
     for (const r of DM.roster) {
@@ -2651,7 +2788,7 @@ function netOnMsg(m) {
       if (a !== DM.score.A || b !== DM.score.B) { DM.score.A = a; DM.score.B = b; DM.boardDirty = true; }
       break;
     }
-    case 'add': if (m.e.bot && NET.host) { const ne = NET.ents.get(m.e.id), r = netHostBot(ne); if (r.e && ne.p && ne.p[1] > -40) { r.e.pos.set(ne.p[0], ne.p[1], ne.p[2]); r.e.hp = ne.hp; r.e.sync(); } }   // a bot that took over for a quitter starts where they were
+    case 'add': if (m.e.bot && NET.host) { const ne = NET.ents.get(m.e.id), r = netHostBot(ne); if (r.e && ne.p && ne.p[1] > -40) { r.e.pos.set(ne.p[0], ne.p[1], ne.p[2]); r.e.hp = ne.hp; if (r.e.drop) r.e.drop.ph = Math.max(1, r.e.drop.ph); r.e.sync(); } }   // a bot that took over for a quitter starts where they were
     else if (m.e.alive) netPuppet(NET.ents.get(m.e.id)); DM.boardDirty = true; if (!m.e.bot) feed(`${m.e.name} JOINED`); break;
     case 'del': {
       const ri = DM.roster.findIndex(r => r.nid === m.id); if (ri >= 0) { const r = DM.roster[ri]; if (r.e) netDrop(r.e); DM.roster.splice(ri, 1); }
@@ -2741,7 +2878,10 @@ window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return D
   auto() { manual = false; last = performance.now(); },
   render, look(yaw, pitch = 0) { player.yaw = yaw; player.pitch = pitch; },
   lookAt(x, y, z) { const e = player.pos.clone().add(V(0, CFG.eye, 0)); player.yaw = Math.atan2(-(x - e.x), -(z - e.z)); player.pitch = Math.atan2(y - e.y, Math.hypot(x - e.x, z - e.z)); },
-  teleport(x, y, z) { player.pos.set(x, y, z); player.vel.set(0, 0, 0); },
+  teleport(x, y, z) { const ride = DR.st === 'ride'; if (DR.st) { DR.st = ''; if (DR.glider) DR.glider.visible = false; } player.pos.set(x, y, z); player.vel.set(0, 0, 0); if (ride && NET.on) netSpawned(); },   // tests: a teleport ends the drop
+  get drop() { const sh = DR.ship?.position; return { st: DR.st, on: !!DR.path, el: DR.path ? +dropEl().toFixed(2) : -1, ride: +rideEnd().toFixed(2), open: +openAt().toFixed(2), ship: sh ? [+sh.x.toFixed(1), +sh.y.toFixed(1), +sh.z.toFixed(1)] : null, path: DR.path, pos: player.pos.toArray().map(v => +v.toFixed(1)), agl: DR.path && world ? +dropAgl(player.pos).toFixed(1) : 0, glider: !!DR.glider?.visible, prompt: DR.st ? dropPrompt() : '',
+    bots: DM.roster?.map(r => r.e && [r.e.drop ? r.e.drop.ph : 3, +r.e.pos.x.toFixed(1), +r.e.pos.y.toFixed(1), +r.e.pos.z.toFixed(1), r.e.alive ? 1 : 0]).filter(Boolean) || [],
+    air: [...enemies, ...allies].filter(e => e.net && e.alive && (e._gl?.visible || e.root.rotation.x > 0.5)).map(e => [e.nid, e.human ? 1 : 0, e._gl?.visible ? 'glide' : 'fall', +e.pos.y.toFixed(1)]) }; },
   key(code, down = true) { keys[code] = down; }, mouse(btn, down = true) { mouse[btn] = down; },
   equip, reload: startReload, ability: useAbility, fire: () => { W.cd = 0; W.firedSemi = false; fire(); },
   addKills(n) { stats.kills += n; }, fragOne() { const e = enemies.find(x => x.alive); if (!e) return false; e.damage(9999); stats.kills++; killTick(false, e); return true; }, get gunI() { return DM.gunI; }, GUN_LADDER, get weapon() { return W.slots[0]; }, get hill() { return DM.hill ? { pos: DM.hillPos, owner: DM.hillOwner, A: DM.score.A, B: DM.score.B, inHill: DM.inHill } : null; }, get ignorePlayer() { return G.ignorePlayer; }, get dmPower() { return G.dmPower; },
