@@ -56,17 +56,17 @@ export function createNet() {
         const onBin = ab => { if (snapBin(ab)) N.handler(SNAP); else if (dmgBin(ab)) { track(DM); N.handler(DM); } };
         const onText = str => {
           let m; try { m = JSON.parse(str); } catch { return; }
-          if (m.t === 'welcome') { welcome(m); if (!done) { done = true; clearTimeout(to); res(m); } }
+          if (m.t === 'welcome') { welcome(m); if (!done) { done = true; clearTimeout(to); res(m); } if (!ws.ka) ws.ka = setInterval(() => { if (ws.readyState === 1) ws.send('{"t":"ka"}'); }, 4000); }   // keep-alive off the frame loop: a stalled / hidden tab is not timed out
           else if (m.t === 'err') { if (!done) { done = true; clearTimeout(to); rej(new Error(m.why)); } return; }
           else if (m.t === 'pong') N.ping = Math.round(performance.now() - m.c);
           else track(m);
           N.handler(m);
         };
-        ws.onclose = () => { const was = N.ws === ws; if (was) { N.ws = null; if (N.on) N.handler({ t: 'closed' }); N.on = false; } if (!done) { done = true; clearTimeout(to); rej(new Error('closed')); } };
+        ws.onclose = () => { clearInterval(ws.ka); const was = N.ws === ws; if (was) { N.ws = null; if (N.on) N.handler({ t: 'closed' }); N.on = false; } if (!done) { done = true; clearTimeout(to); rej(new Error('closed')); } };
         ws.onerror = () => {};
       });
     },
-    close() { N.on = false; if (N.ws) { const w = N.ws; N.ws = null; try { w.close(); } catch { /* already closed */ } } N.ents.clear(); N.slots.length = 0; },
+    close() { N.on = false; if (N.ws) { const w = N.ws; N.ws = null; clearInterval(w.ka); try { w.close(); } catch { /* already closed */ } } N.ents.clear(); N.slots.length = 0; },
     send(m) { if (N.ws && N.ws.readyState === 1) N.ws.send(JSON.stringify(m)); },
     // my state, 20 Hz, binary (layout: server/server.mjs "binary uploads"); also remembers where I am for the interpolation delay
     sendState(t, p, yaw, pitch, speed, w, alive) {
@@ -210,6 +210,7 @@ export function createNet() {
     else if (m.t === 'dmg') { const v = N.ents.get(m.v); if (v) v.hp = m.hp; }
     else if (m.t === 'kill') { N.score = m.score; const s = N.ents.get(m.s), v = N.ents.get(m.v); if (s) s.k = m.sk; if (v) { v.d = m.vd; v.alive = false; v.hp = 0; } if (m.alive) N.alive = m.alive; }
     else if (m.t === 'zone') { if (N.br) { Object.assign(N.br, { ph: m.ph, to: m.to, dps: m.dps }); const t = performance.now() / 1000; Object.assign(Z, { from: m.from, to: m.to, t0: t, t1: t + m.sh, next: t + m.nx }); } }
+    else if (m.t === 'drop') { if (N.br) (N.br.drops ||= []).push(m.d); }   // BR death box
     else if (m.t === 'took') { if (N.br) N.br.taken.push(m.i); const e = N.ents.get(m.by); if (e) { e.hp = m.hp; e.ar = m.ar; } }
     else if (m.t === 'sp') { const e = N.ents.get(m.id); if (e) { e.alive = true; e.hp = 100; e.buf.length = 0; e.shotT = -1; e.p = m.p; } }
     else if (m.t === 'hill') N.hillOwn = m.own;
