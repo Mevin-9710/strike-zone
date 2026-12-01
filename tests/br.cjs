@@ -71,7 +71,8 @@ const until = (pg, fn, arg, ms = 30000) => pg.waitForFunction(fn, arg, { timeout
     check('round ends with a last one standing', ok, ok ? await A.pg.textContent('#rankBadge') : 'timeout');
     // server: line-of-sight checks on hits pass real fights (few "through a wall" refusals) + slim binary snapshots
     const st = await (await fetch(`http://localhost:${PORT}/stats`)).json(), wall = st.rej_wall || 0;
-    check('line-of-sight check refuses few real hits (< 25%)', st.hits > 5 && wall / (st.hits + wall) < 0.25, JSON.stringify({ hits: st.hits, wall }));
+    check('line-of-sight check refuses few real hits (< 25%)', st.hits > 0 && wall / (st.hits + wall) < 0.25,   // BR bots fight less since 1 Dec (no cross-map hunts)
+      JSON.stringify({ hits: st.hits, wall }));
     check('snapshots are binary and small (< 260 B avg for 12 players)', st.snaps > 100 && st.snapBytes / st.snaps < 260, `avg=${(st.snapBytes / st.snaps).toFixed(0)} B`);
     for (const [n, c] of [['desktop', A], ['phone', B]]) { const e = c.pg.errors.filter(x => !/favicon|404/.test(x)); check(`${n}: no page errors`, !e.length, e.slice(0, 3).join(' | ')); }
     await A.ctx.close(); await B.ctx.close(); await sleep(500);

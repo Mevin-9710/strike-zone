@@ -464,9 +464,9 @@ function fire() {
   if (best) {
     const head = best.h.part === 'head';
     const mult = head ? (best.h.mult || w.head) : best.h.mult;
-    const amount = w.dmg * mult * META.dmgMult(cur()) * (mode === 'dm' && DM.odT > 0 ? 1.6 : 1);
+    const amount = w.dmg * mult * META.dmgMult(cur()) * (mode === 'dm' && DM.odT > 0 ? 1.6 : 1) * (DM.br && cur() === W.slots[0] ? BR_RAR[BR.rr | 0].m : 1);   // BR: loot rarity
     const killed = NET.on ? (best.e.nid && NET.hit(NET.me, best.e.nid, amount, head, cur()), false) : best.e.damage(amount, player.pos.clone(), best.h.part);   // online: the server applies damage + confirms the kill
-    { const sp = toScreen(end); if (sp.on) FX.damageNumber(sp.x, sp.y, Math.round(amount), { head, kill: killed }); FX.hitPunch(head ? 1 : 0.5); }
+    { const sp = toScreen(end); if (sp.on) FX.damageNumber(sp.x, sp.y, Math.round(amount * (DM.br && NET.on ? RC.brDmg ?? 0.5 : 1)), { head, kill: killed }); FX.hitPunch(head ? 1 : 0.5); }
     if (killed) { const n = FX.streakTick(performance.now()); FX.killBanner(head ? 'HEADSHOT' : 'ELIMINATED', { head, streak: n }); FX.xpPop(META.XP.kill + (head ? META.XP.head : 0), head ? 'HEADSHOT' : 'KILL'); }
     stats.hits++; if (head) stats.heads++;
     hitMarker(killed, head); sfx.hit(head); addImpact(end, dir.clone().negate(), true);
@@ -551,7 +551,7 @@ function nearMiss(from, to) {                                                   
 }
 function enemyFired(e, from, to, dmg, victim) {
   if (NET.on) {                                                                    // online: bot damage goes through the server; only the visuals run here
-    if (NET.host && e.nid && !e.net) { NET.shot(e.nid, from, to, ''); if (dmg > 0 && !matchOver) { const v = victim ? victim.nid : player.alive ? NET.me : 0; if (v) NET.hit(e.nid, v, DM.br && victim && !victim.human ? dmg * (RC.brBotVsBot ?? 0.6) : dmg, false); } }   // BR: bot-vs-bot fights last longer
+    if (NET.host && e.nid && !e.net) { NET.shot(e.nid, from, to, ''); if (dmg > 0 && !matchOver) { const v = victim ? victim.nid : player.alive ? NET.me : 0; if (v) NET.hit(e.nid, v, DM.br && victim && !victim.human ? dmg * (RC.brBotVsBot ?? 0.8) : dmg, false); } }   // BR: bot-vs-bot fights last longer
     if (victim && !victim.net) victim.alert(e.pos, 1); dmg = 0; victim = null;
   }
   addTracer(from, to, e.ally ? 0x7cc8ff : e.S.laser ? 0xff8080 : 0xff6b4a);
@@ -875,7 +875,7 @@ function dmTick(dt) {
   for (const e of enemies) if (e.alive && !e.net && e.state !== 'combat' && !(e.loot && !e.loot.taken) && Math.random() < dt * 0.25 && !e.T.static) { if (DM.hill && Math.random() < RC.hillBotBias) { e.alert(DM.hillPos, 0.5); e.goTo(spreadGoal(e, DM.hillPos), G); continue; } if (e.drop) continue;
     if (DM.br) { const r = Math.random() < (RC.brBotHunt ?? 0.3) ? brRival(e) : null; if (r) { e.alert(r.pos, 0.5); e.goTo(r.pos, G); } continue; }   // BR: the original bots: loot, follow the zone, fight who they meet (no cross-map hunts)
     const calm = G.ignorePlayer, r = calm || NET.on || Math.random() < 0.5 ? ffaRival(e) : null, to = r ? r.pos : player.pos; if (calm && !r) continue; e.alert(to, 0.5); e.goTo(DM.tdm ? spreadGoal(e, to) : to, G); }   // bots hunt the player or a rival
-  return DR.st ? dropPrompt() : '';
+  return DR.st ? dropPrompt() : DM.br ? BR.prompt || '' : '';
 }
 function dmDeath() { DM.deathPos = player.pos.clone(); DM.deathT = elapsed; DM.d++; DM.streak = 0; DM.deadT = RC.deathCard ? Math.max(RC.dmRespawn, 1.5) : RC.dmRespawn; player.alive = false; if (RC.deathCard) deathCard(); else FX.announce('ELIMINATED', 'objective'); }
 // Gun Run ladder: every kill moves you to the next gun; a kill with the last one wins
@@ -1549,8 +1549,8 @@ function updateHud(prompt) {
   else if (breachRing >= 0) { ringK = breachRing; ringL = 'BREACHING'; }
   sC(H.ringw, 'on', ringK >= 0);
   if (ringK >= 0) { const rk = clamp(ringK, 0, 1), off = 251.3 * (1 - rk); if (H.ringp._o !== off) { H.ringp._o = off; H.ringp.setAttribute('stroke-dashoffset', off); } sT(H.ringt, `${Math.round(rk * 100)}%`); sT(H.ringl, ringL); }
-  sC(H.prompt, 'on', !!prompt && ringK < 0); sT(H.promptt, touch ? prompt.replace('HOLD E · ', 'HOLD ') : prompt);
-  if (touch) touch.setUse(/HOLD E/.test(prompt) || ringK >= 0 ? (/BREACH/.test(prompt) || ringL === 'BREACHING' ? 'BREACH' : mission.objective === 'plant_hold' ? 'PLANT' : mission.objective === 'retrieve' ? 'GRAB' : 'DEFUSE') : null);
+  sC(H.prompt, 'on', !!prompt && ringK < 0); sT(H.promptt, touch ? prompt.replace('HOLD E · ', 'HOLD ').replace('PRESS E · ', '') : prompt);
+  if (touch) touch.setUse(/HOLD E|PRESS E/.test(prompt) || ringK >= 0 ? /PRESS E/.test(prompt) ? 'TAKE' : (/BREACH/.test(prompt) || ringL === 'BREACHING' ? 'BREACH' : mission.objective === 'plant_hold' ? 'PLANT' : mission.objective === 'retrieve' ? 'GRAB' : 'DEFUSE') : null);
   sC(H.spot, 'on', spotted > 0 && mode !== 'dm'); sT(H.spot, `SPOTTED BY ${spotted}`);
   // overlays
   sS(H.whiteout, 'opacity', clamp(flashK * 1.4, 0, 1).toFixed(3)); sS(H.hurt, 'opacity', hurtK.toFixed(3)); sS(H.laser, 'opacity', laserK.toFixed(3));
@@ -2448,9 +2448,14 @@ function netSoloSetup() {                                                       
 }
 // ---------- battle royale (Island Ring): one life, shrinking zone, loot ----------
 const BR = { loot: [], crates: null, beams: null, zone: null, ring: null, ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1 };
-const BR_GUNS = ['ar7_lance', 'kestrel_bp', 'grinder_lmg', 'warden_br', 'hailstorm_mg', 'bulldog_r6', 'longshot_bolt', 'harrow_45'];
-const BR_COL = { med: 0x33c46a, armor: 0x2f5bff, gun: 0xffd23b };
+const BR_GUNS = ['ar7_lance', 'kestrel_bp', 'warden_br', 'grinder_lmg', 'hailstorm_mg', 'bulldog_r6', 'longshot_bolt', 'javelin_amr'];
+// loot rarity (Blastline colours): each step +8% damage on that gun
+const BR_RAR = [{ n: 'COMMON', c: 0xc9d0d8, m: 1 }, { n: 'UNCOMMON', c: 0x33c46a, m: 1.08 }, { n: 'RARE', c: 0x2f8bff, m: 1.16 }, { n: 'EPIC', c: 0xa24bff, m: 1.24 }, { n: 'LEGENDARY', c: 0xffb020, m: 1.34 }];
+const BR_COL = { med: 0xff4d6d, armor: 0x36d6f0, chest: 0xffd23b, box: 0xffffff };
+const BR_FLOOR = 240, BR_CHESTS = 36, BR_BOXES = 120, BR_I0 = 1000;              // floor items, chests (seeded, same on every client), death-box slots (server index BR_I0+)
 const _brM = new THREE.Matrix4(), _brQ = new THREE.Quaternion(), _brS = V(), _brP = V(), _brC = new THREE.Color();
+const brRoll = (R, w) => { let x = R() * w.reduce((a, b) => a + b, 0), i = 0; while (x >= w[i]) x -= w[i++]; return i; };
+const brName = o => `${BR_RAR[o.rr | 0].n} ${WEAPONS[o.w]?.name.toUpperCase() || ''}`;
 function brRng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function brClear() {
   for (const o of [BR.crates, BR.beams, BR.zone, BR.ring]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
@@ -2462,7 +2467,7 @@ function brSetup() {
   Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: true });
   DM.pool = dmPool(); DM.recent = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: -99 })); DM.recentI = 0; DM.pool = DM.pool.length ? DM.pool : map.guards.map(g => g.clone());
   DM.side = null; DM.home = null; DM.roster = [];
-  Object.assign(BR, { ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1 });
+  Object.assign(BR, { ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1, rr: 0, near: null, prompt: '' });
   const late = NET.lateJoin; NET.lateJoin = null;                                          // late join: we take a bot's place (its spot, health and armor) in a running match
   dropReset(); if (!late) dropInit();                                              // the drop ship's flight for this round (bots made below ride it too)
   if (late) { player.pos.set(late.p[0], late.p[1], late.p[2]); player.hp = late.hp; BR.ar = late.ar; } else player.pos.copy(brSpot());
@@ -2481,27 +2486,46 @@ function brSpot() {                                                             
   for (let i = 0; i < 60; i++) { const p = DM.pool[(Math.random() * DM.pool.length) | 0]; if (!p) continue; let d = 1e9; for (const o of others) d = Math.min(d, o.distanceToSquared(p)); if (d > bd) { bd = d; best = p; } if (d > 1600) break; }   // 40 m+ from everyone when there is room
   return (best || DM.pool[0] || V(116, 0, 116)).clone();
 }
-function brLootBuild() {                                                           // same list on every client: the map's nav grid + the round's seed
+function brLootBuild() {                                                           // same list on every client: the map's nav grid + the round's seed (+ death boxes from the server)
   const b = NET.br; if (!b) return;
   const R = brRng(b.seed), nodes = world.nav?.nodes || [], out = [];
-  for (let tries = 0; out.length < 150 && tries < 8000 && nodes.length; tries++) {
-    const n = nodes[(R() * nodes.length) | 0], r = R(), g = BR_GUNS[(R() * BR_GUNS.length) | 0];
-    if (!n || n.links.length < 6 || n.pos.y > 6) continue;
-    if (out.some(o => (o.p.x - n.pos.x) ** 2 + (o.p.z - n.pos.z) ** 2 < 64)) continue;
-    out.push({ i: out.length, p: n.pos.clone(), kind: r < 0.55 ? g : r < 0.8 ? 'med' : 'armor', taken: false, pend: -9 });
+  const free = (p, d2) => !out.some(o => (o.p.x - p.x) ** 2 + (o.p.z - p.z) ** 2 < d2);
+  for (let tries = 0; out.length < BR_CHESTS && tries < 6000 && nodes.length; tries++) {   // chests first: spread 18 m+ apart, a rare+ gun inside
+    const n = nodes[(R() * nodes.length) | 0]; if (!n || n.links.length < 4 || n.pos.y > 6 || !free(n.pos, 324)) continue;
+    out.push({ i: out.length, p: n.pos.clone(), kind: 'chest', w: BR_GUNS[(R() * BR_GUNS.length) | 0], rr: 2 + brRoll(R, [50, 35, 15]), taken: false, pend: -9 });
   }
-  for (const i of b.taken || []) if (out[i]) out[i].taken = true;
-  BR.loot = out; const n = out.length; if (!n) return;
-  BR.crates = new THREE.InstancedMesh(new THREE.BoxGeometry(0.8, 0.5, 0.8), new THREE.MeshLambertMaterial({ color: 0xffffff }), n);
-  BR.beams = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 2.6, 0.1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }), n);
-  out.forEach(o => { _brC.setHex(BR_COL[WEAPONS[o.kind] ? 'gun' : o.kind]); BR.crates.setColorAt(o.i, _brC); BR.beams.setColorAt(o.i, _brC); brLootSet(o); });
+  for (let tries = 0; out.length < BR_CHESTS + BR_FLOOR && tries < 12000 && nodes.length; tries++) {   // floor loot: guns (rarity), meds, shields
+    const n = nodes[(R() * nodes.length) | 0], r = R(); if (!n || n.links.length < 6 || n.pos.y > 6 || !free(n.pos, 36)) continue;
+    const o = { i: out.length, p: n.pos.clone(), kind: r < 0.5 ? 'gun' : r < 0.75 ? 'med' : 'armor', taken: false, pend: -9, rr: 0 };
+    if (o.kind === 'gun') { o.w = BR_GUNS[(R() * BR_GUNS.length) | 0]; o.rr = brRoll(R, [40, 30, 18, 9, 3]); }
+    out.push(o);
+  }
+  BR.n0 = out.length; BR.loot = out;
+  const cap = out.length + BR_BOXES;
+  BR.crates = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x222222 }), cap);
+  BR.beams = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.3, 1, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), cap);
+  BR.crates.count = BR.beams.count = cap; BR.crates.frustumCulled = BR.beams.frustumCulled = false;
+  for (let k = 0; k < cap; k++) { _brM.makeScale(0, 0, 0); BR.crates.setMatrixAt(k, _brM); BR.beams.setMatrixAt(k, _brM); _brC.setHex(0xffffff); BR.crates.setColorAt(k, _brC); BR.beams.setColorAt(k, _brC); }
+  for (const o of out) brLootSet(o);
+  for (const d of b.drops || []) brDrop(d, true);
+  for (const i of b.taken || []) { const o = brLootAt(i); if (o) { o.taken = true; brLootSet(o); } }
   scene.add(BR.crates, BR.beams);
 }
-function brLootSet(o) {
-  const k = o.taken ? 0 : 1;
-  _brM.compose(_brP.set(o.p.x, o.p.y + 0.25, o.p.z), _brQ.identity(), _brS.set(k, k, k)); BR.crates.setMatrixAt(o.i, _brM);
-  _brM.compose(_brP.set(o.p.x, o.p.y + 1.6, o.p.z), _brQ, _brS); BR.beams.setMatrixAt(o.i, _brM);
-  BR.crates.instanceMatrix.needsUpdate = BR.beams.instanceMatrix.needsUpdate = true;
+const brLootAt = i => i >= BR_I0 ? BR.loot.find(o => o.i === i) : BR.loot[i];
+function brSlot(o) { return o.i >= BR_I0 ? BR.n0 + (o.i - BR_I0) % BR_BOXES : o.i; }
+function brDrop(d, quiet) {                                                        // a death box: [i, x, y, z, gun, rarity]
+  if (!BR.crates || BR.loot.some(o => o.i === d[0])) return;
+  const o = { i: d[0], p: V(d[1], d[2], d[3]), kind: 'box', w: d[4], rr: d[5] | 0, taken: false, pend: -9 };
+  BR.loot.push(o); brLootSet(o); if (!quiet && o.p.distanceToSquared(player.pos) < 900) sfx.coin?.();
+}
+function brLootSet(o) {                                                            // instance: crate (size + colour by kind / rarity) and a light beam you can see from the sky
+  const k = o.taken ? 0 : 1, sl = brSlot(o), col = o.kind === 'gun' ? BR_RAR[o.rr].c : o.kind === 'box' ? BR_RAR[o.rr].c : BR_COL[o.kind];
+  const sz = o.kind === 'chest' ? [1.3, 0.9, 0.9] : o.kind === 'box' ? [1.1, 0.8, 1.1] : o.kind === 'gun' ? [1.1, 0.35, 0.5] : [0.6, 0.6, 0.6];
+  const tall = o.kind === 'chest' ? 9 : o.kind === 'box' ? 7 : o.kind === 'gun' ? 3 + o.rr * 1.5 : 2.5;
+  _brM.compose(_brP.set(o.p.x, o.p.y + sz[1] / 2 + (o.kind === 'gun' || o.kind === 'med' || o.kind === 'armor' ? 0.35 : 0), o.p.z), _brQ.setFromAxisAngle(_brS.set(0, 1, 0), (o.i * 1.7) % 6.28), _brS.set(sz[0] * k, sz[1] * k, sz[2] * k)); BR.crates.setMatrixAt(sl, _brM);
+  _brM.compose(_brP.set(o.p.x, o.p.y + tall / 2, o.p.z), _brQ.identity(), _brS.set(k, tall * k, k)); BR.beams.setMatrixAt(sl, _brM);
+  _brC.setHex(col); BR.crates.setColorAt(sl, _brC); BR.beams.setColorAt(sl, _brC);
+  BR.crates.instanceMatrix.needsUpdate = BR.beams.instanceMatrix.needsUpdate = true; BR.crates.instanceColor.needsUpdate = BR.beams.instanceColor.needsUpdate = true;
 }
 function brZoneFx() {                                                              // the storm wall (current circle) + a white ring on the ground (next circle)
   BR.zone = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 72, 1, true), new THREE.MeshBasicMaterial({ color: 0xff2a6a, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, fog: false }));
@@ -2521,15 +2545,22 @@ function brTick(dt) {                                                           
   if (out && (BR.warnT -= dt) <= 0) { BR.warnT = 4; FX.announce('OUTSIDE THE ZONE · GET IN', 'objective'); }
   const zt = Math.ceil(NET.zoneShrink > 0 ? NET.zoneShrink : NET.zoneNext); if (zt !== BR.zoneT) { BR.zoneT = zt; DM.boardDirty = true; }
   if ((BR.pickT -= dt) <= 0) {                                                     // loot: walk over it (you), host bots grab what they pass
-    BR.pickT = 0.15;
+    BR.pickT = 0.15; BR.near = null; let nd = 6.25;
+    const mine = BR_GUNS.includes(W.slots[0]), better = o => !mine || (o.rr | 0) > (BR.rr | 0);
     for (const o of BR.loot) {
       if (o.taken || elapsed - o.pend < 1.2) continue;
-      if (player.alive && Math.abs(player.pos.y - o.p.y) < 1.6 && (player.pos.x - o.p.x) ** 2 + (player.pos.z - o.p.z) ** 2 < 2.4 && o.kind !== W.slots[0] && !(o.kind === 'med' && player.hp >= 100) && !(o.kind === 'armor' && BR.ar >= 100)) {
-        o.pend = elapsed; NET.send({ t: 'pick', i: o.i, k: WEAPONS[o.kind] ? 'gun' : o.kind }); continue;
+      const d2 = (player.pos.x - o.p.x) ** 2 + (player.pos.z - o.p.z) ** 2;
+      if (player.alive && !DR.st && Math.abs(player.pos.y - o.p.y) < 1.6 && d2 < 6.25) {
+        const auto = o.kind === 'chest' || o.kind === 'box' ? true : o.kind === 'med' ? player.hp < 100 : o.kind === 'armor' ? BR.ar < 100 : better(o);
+        if (auto) { brPick(o, null); continue; }
+        if (o.kind === 'gun' && d2 < nd) { nd = d2; BR.near = o; }                    // not better than mine: E swaps
       }
-      if (NET.host) for (const r of DM.roster) { const e = r.e; if (e?.alive && Math.abs(e.pos.y - o.p.y) < 1.6 && (e.pos.x - o.p.x) ** 2 + (e.pos.z - o.p.z) ** 2 < 2.4 && brBotWants(r, o)) { o.pend = elapsed; NET.send({ t: 'pick', i: o.i, k: WEAPONS[o.kind] ? 'gun' : o.kind, s: r.nid }); break; } }
+      if (NET.host) for (const r of DM.roster) { const e = r.e; if (e?.alive && !e.drop && Math.abs(e.pos.y - o.p.y) < 1.6 && (e.pos.x - o.p.x) ** 2 + (e.pos.z - o.p.z) ** 2 < 2.4 && brBotWants(r, o)) { brPick(o, r); break; } }
     }
   }
+  if (BR.near && !BR.near.taken && keys.KeyE && !BR.eHeld) brPick(BR.near, null);
+  BR.eHeld = !!keys.KeyE;
+  BR.prompt = BR.near && !BR.near.taken ? `PRESS E · TAKE ${brName(BR.near)}` : '';
   if (NET.host && (BR.botT -= dt) <= 0 && NET.br?.to) {                            // host bots: move into the next circle in time
     BR.botT = 1; const to = NET.br.to;
     for (const r of DM.roster) { const e = r.e; if (!e?.alive || e.T.static || e.drop) continue; const dx = e.pos.x - to[0], dz = e.pos.z - to[1], lim = to[2] * 0.8;
@@ -2663,7 +2694,11 @@ function brRival(e) {                                                           
   if (player.alive && !DR.st && player.pos.distanceToSquared(e.pos) < bd) best = player;
   return best;
 }
-function brBotWants(r, o) { return o.kind === 'med' ? r.e.hp < 100 : o.kind === 'armor' ? (r.ar || 0) < 100 : !r.gun; }
+function brBotWants(r, o) { return o.kind === 'med' ? r.e.hp < 100 : o.kind === 'armor' ? (r.ar || 0) < 100 : o.kind === 'chest' || o.kind === 'box' ? true : !r.gun || (o.rr | 0) > (r.rr | 0); }
+function brPick(o, r) {                                                            // ask the server for it (first come first served); r = one of my bots
+  o.pend = elapsed; const k = o.kind === 'gun' ? 'gun' : o.kind;
+  NET.send({ t: 'pick', i: o.i, k, ...(o.w ? { w: o.w, rr: o.rr | 0 } : {}), ...(r ? { s: r.nid } : {}) });
+}
 function brBotLoot(r, e, to) {                                                    // a calm bot walks to the nearest loot it wants (within 30 m, inside the next circle)
   let best = null, bd = 900;
   for (const o of BR.loot) {
@@ -2692,20 +2727,22 @@ function brLodPer(e) {
   return d < 3600 ? 1 : d < 16900 ? (c ? 2 : 3) : (c ? 3 : 6);
 }
 function brTook(m) {
-  const o = BR.loot[m.i]; if (o) { o.taken = true; brLootSet(o); }
+  const o = brLootAt(m.i); if (o) { o.taken = true; brLootSet(o); }
   if (m.by === NET.me && o) {
-    if (WEAPONS[o.kind]) { const id = o.kind; W.slots = [id, W.slots[1] || 'vex_p9']; W.state[id] = { mag: WEAPONS[id].mag, reserve: META.reserveFor(id, WEAPONS[id].reserve) }; equip(0, true); FX.announce(WEAPONS[id].name.toUpperCase(), 'start'); }
-    else if (o.kind === 'med') { player.hp = m.hp; FX.announce('+50 HEALTH', 'start'); }
-    else { BR.ar = m.ar; FX.announce(`ARMOR ${m.ar}`, 'start'); }
+    if (o.w && (o.kind === 'gun' || !BR_GUNS.includes(W.slots[0]) || (o.rr | 0) >= (BR.rr | 0))) {   // a gun (or a chest / box gun that beats mine) -> primary
+      const id = o.w; W.slots = [id, W.slots[1] || 'vex_p9']; W.state[id] = { mag: WEAPONS[id].mag, reserve: META.reserveFor(id, WEAPONS[id].reserve) }; BR.rr = o.rr | 0; equip(0, true);
+    }
+    player.hp = m.hp; BR.ar = m.ar;
+    FX.announce(o.kind === 'gun' ? brName(o) : o.kind === 'med' ? '+50 HEALTH' : o.kind === 'armor' ? `SHIELD ${m.ar}` : o.kind === 'chest' ? `CHEST · ${brName(o)} · +25 SHIELD` : `LOOTED · ${brName(o)} · +30 HEALTH`, 'start');
     sfx.coin?.(); DM.boardDirty = true;
   } else if (o && NET.host) {                                                     // one of my bots took it
     const r = DM.roster.find(q => q.nid === m.by); if (!r) return;
-    r.ar = m.ar; if (r.e) r.e.hp = m.hp; if (WEAPONS[o.kind]) r.gun = o.kind;
+    r.ar = m.ar; if (r.e) r.e.hp = m.hp; if (o.w && (!r.gun || (o.rr | 0) >= (r.rr | 0))) { r.gun = o.w; r.rr = o.rr | 0; }
   }
 }
 function brBoard(el) {
   const zs = NET.zoneShrink > 0, t = Math.max(0, Math.ceil(zs ? NET.zoneShrink : NET.zoneNext)), mm = `${(t / 60) | 0}:${String(t % 60).padStart(2, '0')}`;
-  el.innerHTML = `<div class="tA"><span>ALIVE</span><b>${NET.alive || NET.ents.size}</b></div><div class="me"><span>KILLS</span><b>${stats.kills - DM.k0}</b></div><div class="tg"><span>${zs ? 'ZONE CLOSING' : NET.br?.ph >= 4 && !zs ? 'FINAL ZONE' : 'ZONE MOVES IN'}</span><b>${mm}</b></div>${BR.ar > 0 ? `<div class="tB"><span>ARMOR</span><b>${BR.ar}</b></div>` : ''}`;
+  el.innerHTML = `<div class="tA"><span>ALIVE</span><b>${NET.alive || NET.ents.size}</b></div><div class="me"><span>KILLS</span><b>${stats.kills - DM.k0}</b></div><div class="tg"><span>${zs ? 'ZONE CLOSING' : NET.br?.ph >= 4 && !zs ? 'FINAL ZONE' : 'ZONE MOVES IN'}</span><b>${mm}</b></div>${BR.ar > 0 ? `<div class="tB"><span>SHIELD</span><b>${BR.ar}</b></div>` : ''}`;
 }
 function netSpawned() { NET.send({ t: 'r', p: [+player.pos.x.toFixed(2), +player.pos.y.toFixed(2), +player.pos.z.toFixed(2)] }); }
 function netHillPos(p) { if (!DM.hillPos) return; DM.hillPos.set(p[0], p[1], p[2]); DM.hillFx?.g.position.copy(DM.hillPos); }
@@ -2776,7 +2813,14 @@ function netMyKill(v, head) {                                                   
   killTick(head, null); matchXP.kills += META.XP.kill; if (head) matchXP.heads += META.XP.head; sfx.kill(stats.kills, head);
 }
 function netOnMsg(m) {
-  if (m.t === 'closed') { if (running || paused || matchOver) netQuit('CONNECTION LOST'); return; }
+  if (m.t === 'closed') {                                                           // dropped: rejoin a match of the same mode once (not back to the menu), else the menu
+    if (!(running || paused || matchOver)) return;
+    const t = performance.now(); track('net', { k: 'lost', m: NET.mode, br: DM.br ? DR.st || 'ground' : '' });
+    if (t - (netOnMsg.lostT || -1e9) < 60000) { netQuit('CONNECTION LOST'); return; }
+    netOnMsg.lostT = t; netLeave(); endMatch(); paused = false; $('pause').classList.remove('show');
+    netStart(false, true).then(() => FX.announce('CONNECTION LOST · REJOINED A MATCH', 'objective'));
+    return;
+  }
   if (m.t === 'round') { if (matchOver && $('end').classList.contains('show')) { clearInterval(autoNextT); netRound(); } return; }
   if (m.t === 'host') { if (NET.ready) m.on === false ? netLoseHost() : netBecomeHost(); return; }
   if (m.t === 'welcome') { if (m.moved) netMoved(m); return; }                    // the server moved us (a BR slot opened while we waited in TDM)
@@ -2823,6 +2867,7 @@ function netOnMsg(m) {
     }
     case 'hillpos': netHillPos(m.p); break;
     case 'took': if (DM.br) brTook(m); break;
+    case 'drop': if (DM.br) brDrop(m.d); break;
     case 'zone': if (DM.br) { FX.announce(`ZONE ${m.ph + 1} CLOSING · ${Math.round(m.sh)} S`, 'objective'); DM.boardDirty = true; } break;
     case 'end': {
       if (DM.br) { if (m.win === NET.me) BR.place = 1; dmEnd(m.win === NET.me); break; }
@@ -2868,7 +2913,7 @@ window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return D
   brReach() { const T = new THREE.Vector3(116, 0.1, 128); return (map.regions || []).map(r => { const d = DM_MAPS.find(q => q.id === r.id), out = []; for (const [fx, fz] of [[0.5, 0.5], [0.3, 0.5], [0.7, 0.5]]) { const p = new THREE.Vector3(r.x0 + d.w * fx, 0.5, r.z0 + d.d * fz), path = world.findPath(p, T); let ex = null; if (path) for (const q of path) if (q.x < r.x0 || q.x > r.x0 + d.w || q.z < r.z0 || q.z > r.z0 + d.d) { ex = [Math.round(q.x), Math.round(q.z)]; break; } out.push(path ? { n: path.length, ex, end: [Math.round(path.at(-1).x), Math.round(path.at(-1).z)] } : null); } return [r.id, out]; }); },
   get mapInfo() { return map && { br: !!map.br, pois: map.pois, regions: map.regions?.map(r => { let n = 0, g = 0; r.objs[0].traverse(o => { if (o.isMesh) { n++; if (o.geometry.attributes.position) g++; } }); return [r.id, r.x0, r.z0, r.objs[0].visible, r.objs[0].parent === scene, n, g, r.objs[0].position.toArray()]; }) }; },
   get net() { const pz = [...enemies, ...allies].filter(e => e.net); return { on: NET.on, ready: !!NET.ready, host: NET.host, team: NET.team, me: NET.me, room: NET.room, mode: NET.mode, map: NET.map, ents: NET.ents.size, puppets: pz.length, livePuppets: pz.filter(e => e.alive && e.netOk).length, stuck: pz.filter(e => e.alive && !e.netOk && NET.ents.get(e.nid)?.buf.length).length, stuckInfo: pz.filter(e => e.alive && !e.netOk && NET.ents.get(e.nid)?.buf.length).map(e => { const n = NET.ents.get(e.nid); return [e.nid, n.bot, n.alive, n.buf[n.buf.length - 1]?.slice(1, 4)]; }), roster: DM.roster?.length || 0, aiBots: DM.roster?.filter(r => r.e?.alive).length || 0, score: { ...NET.score }, clock: NET.clock, ping: NET.ping, hill: DM.hillPos?.toArray(), hillOwn: NET.hillOwn }; },
-  netStart: (k = 'tdm') => { setModeKey(k); netStart(false, true); }, play: k => { setModeKey(k); playMatch(false); }, modeMenu, get modeKey() { return modeKey(); }, get br() { return { on: !!DM.br, loot: BR.loot.length, taken: BR.loot.filter(o => o.taken).length, ar: BR.ar, place: BR.place, zone: NET.zone, alive: NET.alive, slots: W.slots.slice(), out: document.body.classList.contains('brOut') }; }, brLoot: () => BR.loot.map(o => [o.i, o.kind, +o.p.x.toFixed(1), +o.p.y.toFixed(1), +o.p.z.toFixed(1), o.taken]), netLeave: () => { netLeave(); openLobby(); }, netObj: id => { const e = netObj(id); return e && { pos: e.pos.toArray(), alive: e.alive, hp: e.hp, net: !!e.net, visible: e.root.visible }; }, NET,
+  netStart: (k = 'tdm') => { setModeKey(k); netStart(false, true); }, play: k => { setModeKey(k); playMatch(false); }, modeMenu, get modeKey() { return modeKey(); }, get br() { return { on: !!DM.br, loot: BR.loot.length, taken: BR.loot.filter(o => o.taken).length, ar: BR.ar, place: BR.place, zone: NET.zone, alive: NET.alive, slots: W.slots.slice(), out: document.body.classList.contains('brOut') }; }, brLoot: () => BR.loot.map(o => [o.i, o.w || o.kind, +o.p.x.toFixed(1), +o.p.y.toFixed(1), +o.p.z.toFixed(1), o.taken, o.kind, o.rr | 0]), brRar: () => BR.rr | 0, netLeave: () => { netLeave(); openLobby(); }, netObj: id => { const e = netObj(id); return e && { pos: e.pos.toArray(), alive: e.alive, hp: e.hp, net: !!e.net, visible: e.root.visible }; }, NET,
   get state() { return { running, matchOver, clock, mission: mission?.id, hp: player.hp, shield: player.shield, pos: player.pos.toArray(), onGround: player.onGround, weapon: cur(), ammo: st() && { ...st() }, reloading: W.reloadT > 0, enemies: enemies.map(e => ({ type: e.type, alive: e.alive, hp: e.hp, state: e.state, pos: e.pos.toArray(), blind: e.blindT, revealed: e.revealT > 0 })), objective: { ...objective, charge: undefined }, zones: Object.fromEntries(Object.entries(zones).map(([k, v]) => [k, v.length])), picks, abilityCD: [...abilityCD], stats: { ...stats }, fps, end: $('end').classList.contains('show') ? $('endTitle').textContent : null }; },
   start: (i, o = {}) => startMission(i, o), openBriefing, openLobby, openShop, openPass, openProfile, META, doSpray, detonateBarrel, revive,
   get charm() { return charm; }, get sprays() { return sprays; },

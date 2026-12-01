@@ -22,7 +22,9 @@ const MODES = {
   gun: { size: 8, time: 300, target: GUN_LADDER.length, solo: true },   // Gun Run: free for all, every kill moves you to the next gun, a kill with the last gun wins
 };
 // battle royale zone: starts over the whole island, each phase waits, then shrinks to a smaller circle inside the last one
-const BR_C = 116, BR_R0 = 175, BR_DROP = Number(process.env.BR_DROP || 40);   // island centre/radius; humans can still join for BR_DROP s
+const BR_C = 116, BR_R0 = 175, BR_DROP = Number(process.env.BR_DROP || 40);
+const BR_DMG = Number(process.env.BR_DMG || 0.5);                 // BR: every hit does half (fights last longer: a rifle needs ~8 body hits, ~15 through a full shield)
+const DROP_I0 = 1000;                                                   // BR death boxes: loot indices from here (the seeded floor loot and chests are below)   // island centre/radius; humans can still join for BR_DROP s
 const ZONE = (process.env.ZONE_FAST ? [[8, 8, 110, 6], [6, 6, 70, 8], [6, 6, 40, 10], [5, 5, 18, 14], [5, 5, 3, 20]]
   : [[60, 40, 110, 2], [40, 35, 70, 4], [30, 30, 40, 6], [25, 25, 18, 9], [20, 20, 3, 14]]);   // [wait s, shrink s, radius m, damage/s outside]
 const BR_MAP = 4;                                      // map index the client reads as Island Ring
@@ -96,7 +98,7 @@ const brOpen = r => isBr(r) && r.state === 'play' && now() - r.t0 < BR_DROP;    
 const aliveN = r => [...r.ents.values()].filter(e => e.alive || (!e.bot && !e.spawned && r.state === 'play')).length;
 function brReset(r) {                                                                  // new BR round: zone over the whole island, loot untaken, fresh seed
   Object.assign(r, { zone: { ph: -1, c: [BR_C, BR_C], r: BR_R0, from: [BR_C, BR_C, BR_R0], to: [BR_C, BR_C, BR_R0], t0: now(), t1: now(), dps: 0, next: now() + ZONE[0][0] },
-    taken: new Set(), seed: (Math.random() * 1e9) | 0, out: 0 });
+    taken: new Set(), seed: (Math.random() * 1e9) | 0, out: 0, drops: [], dropN: 0 });
 }
 function brZone(r, t, dt) {
   const z = r.zone, hum = humans(r).some(e => e.alive || !e.spawned), speed = hum ? 1 : 4;   // nobody human left alive: the bots finish quickly
@@ -246,7 +248,7 @@ function waiting(n) {
 function moveToBr(r, e, take) {                                                          // out of their TDM room, into BR room r (take: the spot, health and armor to start with)
   const old = e.ws.room; removeEnt(old, e);
   if (!humans(old).length) { rooms.delete(old.id); log(`room ${old.id} closed`); } else { fill(old); if (old.host === e.id) setHost(old); }
-  Object.assign(e, { team: 'p' + e.id, alive: false, spawned: false, hp: 100, ar: 0, k: 0, d: 0, take: take || null, wantBr: 0, seen: new Map(), info: 0, fl: 0 });
+  Object.assign(e, { team: 'p' + e.id, alive: false, spawned: false, hp: 100, ar: 0, k: 0, d: 0, take: take || null, bw: null, rr: 0, wantBr: 0, seen: new Map(), info: 0, fl: 0 });
   setPos(e, 0, -50, 0, now());
   e.ws.room = r; e.sl = takeSlot(r); r.ents.set(e.id, e); if (!r.host) r.host = e.id;
   if (isBr(r)) fill(r);
@@ -256,7 +258,7 @@ function moveToBr(r, e, take) {                                                 
 function brInfo(r) {
   if (!isBr(r)) return {};
   const z = r.zone, t = now();
-  return { br: { seed: r.seed, taken: [...r.taken], ph: z.ph, from: z.from, to: z.to, k: z.t1 > z.t0 ? Math.min(1, (t - z.t0) / (z.t1 - z.t0)) : 1, sh: Math.max(0, z.t1 - t), next: Math.max(0, z.next - t), dps: z.dps, drop: Math.max(0, BR_DROP - (t - r.t0)), el: +(t - r.t0).toFixed(2), alive: aliveN(r) } };   // el: the round's age (the drop ship's clock)
+  return { br: { seed: r.seed, taken: [...r.taken], ph: z.ph, from: z.from, to: z.to, k: z.t1 > z.t0 ? Math.min(1, (t - z.t0) / (z.t1 - z.t0)) : 1, sh: Math.max(0, z.t1 - t), next: Math.max(0, z.next - t), dps: z.dps, drop: Math.max(0, BR_DROP - (t - r.t0)), drops: r.drops, el: +(t - r.t0).toFixed(2), alive: aliveN(r) } };   // el: the round's age (the drop ship's clock)
 }
 function leave(ws) {
   const e = ws.ent, r = ws.room; if (!e || !r) return; ws.ent = null;
@@ -298,7 +300,7 @@ function hit(r, from, m) {
   }
   if (m.w !== 'blast' && !losMap(r.map, s.p, v.p) && !(vp && losMap(r.map, s.p, vp))) return reject(s, 'wall');   // splash damage goes round corners; the victim may be where the shooter saw them
   s.lastHit = t; stats.hits++;
-  if (isBr(r) && v.ar > 0) { const soak = Math.min(v.ar, d * 0.6); v.ar -= soak; d -= soak; }   // armor takes 60% of each hit until it is gone
+  if (isBr(r)) { d *= BR_DMG; if (v.ar > 0) { const soak = Math.min(v.ar, d); v.ar -= soak; d -= soak; } }   // BR: slower fights; the shield takes whole hits until it is gone
   v.hp = Math.max(0, v.hp - d); v.hurtT = t;
   const head = !!m.hd;
   sendDmg(r, { t: 'dmg', s: s.id, v: v.id, d: Math.round(d), hp: Math.round(v.hp), hd: head, ar: Math.round(v.ar || 0) }, v, s);
@@ -317,6 +319,10 @@ function kill(r, s, v, head) {                                                  
   v.alive = false; v.deadT = now(); v.d++; if (s) s.k++;
   if (r.mode === 'tdm' && s) r.score[s.team]++;
   const place = isBr(r) ? aliveN(r) + 1 : 0;
+  if (isBr(r) && r.state === 'play' && v.p[1] > -40 && r.dropN < 900) {             // BR death box: the victim's best gun (+ a heal) where they fell
+    const d = [DROP_I0 + r.dropN++, +v.p[0].toFixed(2), +v.p[1].toFixed(2), +v.p[2].toFixed(2), WPN[v.bw] ? v.bw : 'ar7_lance', v.bw ? v.rr | 0 : 0];
+    r.drops.push(d); broadcast(r, { t: 'drop', d });
+  }
   broadcast(r, { t: 'kill', s: s ? s.id : 0, v: v.id, hd: head, score: r.score, sk: s ? s.k : 0, vd: v.d, pl: place, alive: isBr(r) ? aliveN(r) : 0 });
   if (r.mode === 'tdm' && s && r.score[s.team] >= r.cfg.target) endRound(r);
   if (r.cfg.solo && s && s.k >= r.cfg.target) endRound(r);                           // free for all: first to the target; Gun Run: a kill with the last gun
@@ -345,7 +351,7 @@ function newRound(r) {
   Object.assign(r, { state: 'play', map: m, t0: now(), clock: r.cfg.time, score: { A: 0, B: 0 }, hill: null, hillOwn: '', hillAcc: 0, round: r.round + 1, fillDone: false });
   if (isBr(r)) { brReset(r); for (const e of [...r.ents.values()]) if (e.bot) { r.ents.delete(e.id); r.slots.delete(e.sl); } fill(r); }
   for (const e of r.ents.values()) if (e.seen) { e.seen.clear(); e.info = 0; }        // clients rebuild their roster on 'round': start the deltas over
-  for (const e of r.ents.values()) { e.k = 0; e.d = 0; e.hp = 100; e.ar = 0; e.alive = e.bot; e.spawned = false; e.spawnT = now(); setPos(e, 0, -50, 0, now()); }
+  for (const e of r.ents.values()) { e.k = 0; e.d = 0; e.hp = 100; e.ar = 0; e.bw = null; e.rr = 0; e.alive = e.bot; e.spawned = false; e.spawnT = now(); setPos(e, 0, -50, 0, now()); }
   broadcast(r, { t: 'round', map: m, round: r.round, clock: r.clock, target: r.cfg.target, ents: [...r.ents.values()].map(pub), ...brInfo(r) });
   if (isBr(r) && !r.priv) for (const w of waiting(r.cfg.size - humans(r).length)) moveToBr(r, w, null);   // a new drop: players waiting in TDM come over
 }
@@ -461,10 +467,13 @@ function onMsg(ws, raw, bin) {
       if (e.id === r.host && Array.isArray(m.p) && !r.hill) { r.hill = m.p.map(Number); broadcast(r, { t: 'hillpos', p: r.hill }); }
       break;
     case 'pick': {                                                                     // BR loot: first come first served (index into the seeded loot list)
-      const i = m.i | 0; if (!isBr(r) || r.state !== 'play' || r.taken.has(i) || i < 0 || i > 2000) break;
+      const i = m.i | 0; if (!isBr(r) || r.state !== 'play' || r.taken.has(i) || i < 0 || i > 2000 || (i >= DROP_I0 && !r.drops.some(d => d[0] === i))) break;
       const by = m.s && m.s !== e.id ? r.ents.get(m.s) : e; if (!by || !by.alive || (by !== e && !(by.bot && e.id === r.host))) break;
       r.taken.add(i);
       if (m.k === 'med') by.hp = Math.min(100, by.hp + 50); else if (m.k === 'armor') by.ar = Math.min(100, by.ar + 50);
+      else if (m.k === 'chest') by.ar = Math.min(100, by.ar + 25);                      // chest: a good gun (client) + 25 shield
+      else if (m.k === 'box') by.hp = Math.min(100, by.hp + 30);                        // death box: their gun (client) + 30 health
+      if ((m.k === 'gun' || m.k === 'chest' || m.k === 'box') && WPN[m.w] && (!by.bw || (m.rr | 0) >= (by.rr | 0))) { by.bw = m.w; by.rr = Math.max(0, Math.min(4, m.rr | 0)); }   // best gun so far: what their death box holds
       broadcast(r, { t: 'took', i, by: by.id, hp: Math.round(by.hp), ar: Math.round(by.ar) });
       break;
     }
@@ -485,7 +494,7 @@ function tick(t, dt) {
 }
 function tickRooms(t, dt) {
   for (const r of rooms.values()) {
-    for (const e of humans(r)) if (t - e.lastMsg > 20) { log(`timeout ${e.name}`); e.ws.terminate(); }
+    for (const e of humans(r)) if (t - e.lastMsg > 30) { log(`timeout ${e.name}`); e.ws.terminate(); }
     if (r.state === 'play') {
       r.clock = Math.max(0, r.cfg.time - (t - r.t0));
       hillTick(r, dt);
