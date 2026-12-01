@@ -714,3 +714,6 @@ Mevin: "only the pistol, no loot, no medkits, no chests, nothing when you kill s
 ## 2026-12-01 · Playtest feedback page
 - New page `/feedback/` on the web site (site/feedback/): round 1 playtest form, mostly taps (device, time played, modes, 1-5 ratings, issues, play again), three short optional text boxes, and a play-night poll (days, local time slots, timezone auto-detected, optional Discord name).
 - Answers go to the existing Supabase `events` table as `ev = 'feedback'` with `data.round = 1`. Read them with `node tools/read_feedback.mjs` (prints each answer, average ratings and a play-night tally).
+## 2026-12-01 · Next match notice with CANCEL
+- End of a match no longer rolls straight into the next one silently: a "NEXT MATCH IN n" (bots match, `RC.nextMatchWait`, default 10 s) or "NEXT ROUND IN n" (online room) bar shows at the top with CANCEL (back to the lobby, leaves the online room) and, for bots matches, PLAY NOW. BR loss still waits for PLAY AGAIN.
+- Test: `tests/next_match.cjs` 16/16 (desktop + phone, bots + online). mp_solo 17/17, mp_pvp 13/13.

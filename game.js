@@ -952,10 +952,10 @@ function dmEnd(won) {
   if (!won) $('upBox').style.display = 'none';                                   // weapon upgrades are a victory reward
   if (NET.on && DM.br && !won) { $('again').textContent = '▶ PLAY AGAIN · NEW MATCH'; $('again').className = 'go'; return; }
   if (NET.on) { netEndScreen(); return; }
-  if (!TEST) {                                                                  // one more match: auto rematch unless the player touches the end screen
-    let n = RC.dmRematch + 1; const tick = () => { if (--n <= 0) { clearInterval(autoNextT); $('again').click(); } else $('again').textContent = `${againLbl} (${n})`; };
+  if (!TEST || RC.testNext) {                                                   // one more match after a notice (CANCEL = lobby), unless the player touches the end screen
+    let n = Math.max(RC.dmRematch, RC.nextMatchWait ?? 10) + 1; const tick = () => { if (--n <= 0) { clearInterval(autoNextT); nextBar(null); $('again').click(); } else { $('again').textContent = `${againLbl} (${n})`; nextBar(n, false); } };
     clearInterval(autoNextT); tick(); autoNextT = setInterval(tick, 1000);
-    const stop = e => { if (!e.target.closest?.('button,input,a') || e.target.id === 'again' || e.target.id === 'endMore') return; clearInterval(autoNextT); $('again').textContent = againLbl; $('end').removeEventListener('pointerdown', stop); };
+    const stop = e => { if (!e.target.closest?.('button,input,a') || e.target.id === 'again' || e.target.id === 'endMore' || e.target.closest('#nextBar')) return; clearInterval(autoNextT); nextBar(null); $('again').textContent = againLbl; $('end').removeEventListener('pointerdown', stop); };
     $('end').removeEventListener('pointerdown', dmEnd.stop); dmEnd.stop = stop; $('end').addEventListener('pointerdown', stop);   // v30: only pressing another button stops the rematch countdown (a scroll or stray tap no longer does)
   }
 }
@@ -1637,7 +1637,7 @@ function startMissionNow(idx, opts) {
   }
   if (preview) { preview.root.parent?.remove(preview.root); preview = null; }
   if (lobbyRoom) lobbyRoom.on = false;
-  mode = opts.mode || null; lastStart = { idx, opts: { ...opts, tutorial: false } }; clearInterval(autoNextT);
+  mode = opts.mode || null; lastStart = { idx, opts: { ...opts, tutorial: false } }; clearInterval(autoNextT); nextBar(null);
   buildMission(idx, o); xpDoubled = false;
   if (mode === 'survival') survivalSetup();
   if (mode === 'dm') dmSetup();
@@ -2173,7 +2173,7 @@ function applyRemote() {                                                        
   if (touch && !settings.fUser) settings.fireMode = RC.touchAutoFire ? 'auto' : 'button';
 }
 function openLobby() {
-  if (NET.ws) netLeave();
+  if (NET.ws) netLeave(); clearInterval(autoNextT); nextBar(null);
   music.pause(false); music.menu(); ambience.stop();
   only('lobby'); at('lobby'); stage('lobby');
   const lc = TEST || !startMissionNow.n ? null : MODES.loginClaim();             // v14: login reward lands after the first match, not on boot
@@ -2898,7 +2898,22 @@ function netBecomeHost() {                                                      
 function netEndScreen() {                                                          // the same room plays on: count down to the server's next round
   const lbl = n => `NEXT ROUND IN ${n}`; let n = Math.max(1, Math.round(NET.next || 12));
   $('again').textContent = lbl(n); $('again').className = 'go';
-  clearInterval(autoNextT); autoNextT = setInterval(() => { n = Math.max(0, n - 1); $('again').textContent = n ? lbl(n) : 'STARTING…'; if (!n) clearInterval(autoNextT); }, 1000);
+  nextBar(n, true);
+  clearInterval(autoNextT); autoNextT = setInterval(() => { n = Math.max(0, n - 1); $('again').textContent = n ? lbl(n) : 'STARTING…'; nextBar(n, true); if (!n) clearInterval(autoNextT); }, 1000);
+}
+function nextBar(n, online) {                                                      // end screen: "NEXT MATCH IN n" + CANCEL (back to the lobby) before the next match starts by itself
+  let el = $('nextBar');
+  if (n == null) { el?.classList.remove('show'); return; }
+  if (!el) {
+    el = document.createElement('div'); el.id = 'nextBar'; document.body.append(el);
+    el.innerHTML = '<div class="nbT"><b></b><small></small></div><button class="nbGo">PLAY NOW</button><button class="nbX">CANCEL</button>';
+    el.querySelector('.nbX').onclick = () => { track('ui', { k: 'nextCancel', o: NET.on ? 1 : 0 }); clearInterval(autoNextT); nextBar(null); openLobby(); };
+    el.querySelector('.nbGo').onclick = () => { track('ui', { k: 'nextNow' }); clearInterval(autoNextT); nextBar(null); $('again').click(); };
+  }
+  el.querySelector('b').textContent = n > 0 ? `NEXT ${online ? 'ROUND' : 'MATCH'} IN ${n}` : 'STARTING…';
+  el.querySelector('small').textContent = online ? `${MODE_NAME[modeKey()]} · SAME LOBBY` : `${MODE_NAME[modeKey()]} · FINDING PLAYERS NEXT`;
+  el.querySelector('.nbGo').style.display = online ? 'none' : '';
+  el.classList.add('show');
 }
 async function netCount() {                                                        // lobby: "N ONLINE" from the server's HTTP status
   const u = mpUrl(); if (!u) return; try { const r = await fetch(u.replace(/^ws/, 'http'), { cache: 'no-store' }); const j = await r.json(); netOnlineN = j.players | 0; if ($('lobby').classList.contains('show')) lobbyV14(); } catch { /* offline */ }
