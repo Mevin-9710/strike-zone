@@ -466,6 +466,7 @@ function fire() {
     const head = best.h.part === 'head';
     const mult = head ? (best.h.mult || w.head) : best.h.mult;
     const amount = w.dmg * mult * META.dmgMult(cur()) * (mode === 'dm' && DM.odT > 0 ? 1.6 : 1) * (DM.br && cur() === W.slots[0] ? BR_RAR[BR.rr | 0].m : 1);   // BR: loot rarity
+    best.e._hitT = elapsed;                                                       // UI v2: assist = you hit it, someone else finished it (10 s)
     const killed = NET.on ? (best.e.nid && NET.hit(NET.me, best.e.nid, amount, head, cur()), false) : best.e.damage(amount, player.pos.clone(), best.h.part);   // online: the server applies damage + confirms the kill
     { const sp = toScreen(end); if (sp.on) FX.damageNumber(sp.x, sp.y, Math.round(amount * (DM.br && NET.on ? RC.brDmg ?? 0.5 : 1)), { head, kill: killed }); FX.hitPunch(head ? 1 : 0.5); }
     if (killed) { const n = FX.streakTick(performance.now()); FX.killBanner(head ? 'HEADSHOT' : 'ELIMINATED', { head, streak: n, xp: META.XP.kill + (head ? META.XP.head : 0) }); FX.xpPop(META.XP.kill + (head ? META.XP.head : 0), head ? 'HEADSHOT' : 'KILL'); }
@@ -537,8 +538,12 @@ function tdmScore(team) {                                                       
   if (!DM.tdm || matchOver || DM.hill || NET.on) return; DM.score[team]++; DM.boardDirty = true;
   if (DM.score[team] >= dmTarget()) dmEnd(team === 'A');
 }
+function dmAssist(victim) {                                                       // you damaged it in the last 10 s and someone else got the kill
+  if (!victim || mode !== 'dm' || matchOver || !(elapsed - (victim._hitT ?? -99) < 10)) return;
+  victim._hitT = -99; DM.ast++; matchXP.assist = (matchXP.assist || 0) + META.XP.assist; FX.xpPop(META.XP.assist, 'ASSIST');
+}
 function botKill(killer, victim) {                                                 // bot fragged bot: score + feed
-  if (victim.ident) victim.ident.d++;
+  if (victim.ident) victim.ident.d++; if (!victim.ally) dmAssist(victim);
   DM.boardDirty = true; feed(`${killer.callsign || 'BOT'} ▸ ${victim.callsign || 'BOT'}`, false);
   if (DM.tdm) { if (killer.ident) killer.ident.k++; tdmScore(killer.ally ? 'A' : 'B'); return; }
   if (killer.ident) { killer.ident.k++; if (killer.ident.k >= dmTarget() && !matchOver && !NET.on) dmEnd(false); }
@@ -757,7 +762,7 @@ function dmSetup() {
   DM.tdm = teamsOn(); DM.score = { A: 0, B: 0 }; DM.hits = []; SS.ssA = null; document.body.classList.toggle('teams', DM.tdm);
   DM.gun = !DM.tdm && gunOn(); DM.hill = DM.tdm && hillOn(); DM.target = DM.gun ? GUN_LADDER.length : DM.hill ? RC.hillScore : dmGoal(dmLevel); DM.level = dmLevel; DM.gunI = 0;
   { const n = Number(store.get('sz_dm_played', 0)) || 0; DM.grace = n < RC.dmGraceMatches; DM.graceN = n; DM.walk = DM.grace && RC.dmFirstFoe !== false ? 0 : -1; DM.ease = Math.min(RC.dmEaseMax, RC.dmEaseStep * (Number(store.get('sz_dm_losses', 0)) || 0)); store.set('sz_dm_played', n + 1); if (DM.grace) track('dm', { k: 'grace', n }); }   // new players: first matches are gentler
-  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
+  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, ast: 0, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
   DM.pool = dmPool(); DM.recent = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: -99 })); DM.recentI = 0;
   const names = CALLSIGNS.slice().sort(() => Math.random() - 0.5);
   const team = touch ? RC.tdmTeamTouch : RC.tdmTeam, nB = DM.tdm ? team : RC.dmBots, nA = DM.tdm ? team - 1 : 0;   // team DM: you + (team-1) allies vs team
@@ -945,7 +950,8 @@ function dmEnd(won) {
   const lvl = dmLevel; if (won && !NET.on) { dmLevel++; store.set('sz_dm_level', dmLevel); META.profile.upPoints++; META.saveProfile(); } track('dm', { k: 'level', l: lvl, won });
   $('end').classList.add('dm'); $('rankBadge').dataset.t = tier; $('rankBadge').classList.toggle('won', !!won);   // UI v2 artboard 27: "WIN | GOLD" chip (no level-cleared notice)
   $('rankBadge').innerHTML = `${UI2.ico('cup', 30)}<b>${UI2.esc(DM.br ? (won ? 'LAST ONE STANDING' : `#${DM.place} OF ${DM.nRows}`) : won ? 'WIN' : DM.tdm ? (DM.draw ? `DRAW ${DM.score.A}–${DM.score.B}` : `RED TEAM WINS ${DM.score.B}–${DM.score.A}`) : `#${DM.place} · ${DM.winner} WINS`)}</b><em>${tier}</em>`;
-  $('tK').textContent = k; $('tD').textContent = DM.d; $('tKD').textContent = (k / Math.max(1, DM.d)).toFixed(1); $('tSt').textContent = DM.best; $('tC').textContent = dmC;
+  DM.sc = k * 100 + DM.ast * 50 + (won ? 500 : 0);                                   // UI v2 score: kills x100 + assists x50 + win bonus
+  $('tK').textContent = k; $('tD').textContent = DM.d; $('tAs').textContent = DM.ast; $('tSc').textContent = UI2.fmt(DM.sc); $('tKD').textContent = (k / Math.max(1, DM.d)).toFixed(1); $('tSt').textContent = DM.best; $('tC').textContent = dmC;
   $('beatBest').textContent = rec ? '★ NEW PERSONAL BEST ★' : `${best - k + 1} more kill${best - k ? 's' : ''} to beat your best (${best})`; $('beatBest').classList.toggle('rec', rec);
   const stand = DM.tdm ? `BLUE ${DM.score.A}  ·  RED ${DM.score.B}` : dmRows().slice(0, 4).map((r, i) => `${i + 1}. ${r.name} ${r.k}`).join('  ·  ');
   showEnd(DM.br ? (won ? 'VICTORY · LAST ONE STANDING' : `ELIMINATED · #${DM.place} OF ${DM.nRows}`) : won ? `VICTORY · LEVEL ${lvl}` : DM.tdm ? (DM.draw ? `DRAW · ${tier} RANK` : `DEFEAT · RED TEAM WINS · ${tier} RANK`) : `DEFEAT · #${DM.place} OF ${DM.nRows} · ${tier} RANK`, `${stand}\n${k} KILLS · ${DM.d} deaths · K/D ${(k / Math.max(1, DM.d)).toFixed(1)} · best streak ${DM.best}\n+${dmC} ◎ · peak threat ${Math.round(director.peak * 7)}` + (rec ? '\n\n★ NEW PERSONAL BEST ★' : `\n\n${best - k + 1} more kill${best - k ? 's' : ''} to beat your best (${best})`), null, { failed: true });
@@ -1799,7 +1805,7 @@ function outro(title, then) {                                                   
   const word = title.split(' · ')[0], lose = /DEFEAT|FAILED|OVER|ELIMINATED/.test(word), dm = mode === 'dm';
   let el = $('outro'); if (!el) { el = document.createElement('div'); el.id = 'outro'; el.className = 'b2'; document.body.append(el); }
   const t = (k, id, c = '') => `<div class="${c}"><span>${k}</span><b>${$(id).textContent}</b></div>`;
-  el.innerHTML = `<div class="b2-stage"><b class="oW">${UI2.esc(word)}</b>${dm ? `<span class="oY">YOUR SCORE</span><div class="oP">${t('KILLS', 'tK')}${t('DEATHS', 'tD')}${t('K/D', 'tKD')}${t('STREAK', 'tSt', 'c')}</div>` : ''}</div>`;
+  el.innerHTML = `<div class="b2-stage"><b class="oW">${UI2.esc(word)}</b>${dm ? `<span class="oY">YOUR SCORE</span><div class="oP">${t('KILLS', 'tK')}${t('DEATHS', 'tD')}${t('ASSIST', 'tAs')}${t('SCORE', 'tSc', 'c')}</div>` : ''}</div>`;
   el.className = 'b2' + (lose ? ' lose' : ''); void el.offsetWidth; el.classList.add('on');
   outroT = 0; clearTimeout(outro.t); FX.announce('', 'info');
   outro.t = setTimeout(() => { el.classList.add('off'); outroT = -1; then(); setTimeout(() => { el.className = 'b2'; }, 400); }, dm ? 2600 : 1700);
@@ -2503,7 +2509,7 @@ function netSetup() {                                                           
   DM.tdm = true; document.body.classList.add('teams'); DM.gun = false; DM.hill = NET.mode === 'hill';
   DM.score = { A: NET.score[NET.team] || 0, B: NET.score[otherTeam(NET.team)] || 0 }; DM.hits = []; SS.ssA = null;
   DM.target = NET.target; DM.level = dmLevel; DM.gunI = 0; DM.grace = false; DM.graceN = 9; DM.walk = -1; DM.ease = 0;
-  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
+  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, ast: 0, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
   DM.pool = dmPool(); DM.recent = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: -99 })); DM.recentI = 0;
   DM.pool = DM.pool.length ? DM.pool : map.guards.map(g => g.clone()); DM.side = dmSides(DM.pool); DM.home = dmHomes(DM.pool, DM.side);
   DM.roster = [];
@@ -2515,7 +2521,7 @@ function netSetup() {                                                           
 function netSoloSetup() {                                                          // online free for all / Gun Run: everyone for themselves, respawns, the server counts the kills
   DM.tdm = false; document.body.classList.remove('teams'); DM.hill = false; DM.gun = NET.mode === 'gun';
   DM.score = { A: 0, B: 0 }; DM.hits = []; SS.ssA = null; DM.target = NET.target; DM.level = dmLevel; DM.gunI = 0; DM.grace = false; DM.graceN = 9; DM.walk = -1; DM.ease = 0;
-  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
+  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, ast: 0, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
   DM.pool = dmPool(); DM.recent = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: -99 })); DM.recentI = 0;
   DM.pool = DM.pool.length ? DM.pool : map.guards.map(g => g.clone()); DM.side = null; DM.home = null; DM.roster = [];
   for (const ne of NET.ents.values()) { if (ne.id === NET.me) continue; if (ne.bot && NET.host) netHostBot(ne); else if (ne.alive) netPuppet(ne); }
@@ -2542,7 +2548,7 @@ function brClear() {
 function brSetup() {
   DM.tdm = false; document.body.classList.remove('teams'); DM.gun = false; DM.hill = false;
   DM.score = { A: 0, B: 0 }; DM.hits = []; SS.ssA = null; DM.target = 0; DM.level = dmLevel; DM.gunI = 0; DM.grace = false; DM.graceN = 9; DM.walk = -1; DM.ease = 0;
-  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: true });
+  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, ast: 0, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: true });
   DM.pool = dmPool(); DM.recent = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: -99 })); DM.recentI = 0; DM.pool = DM.pool.length ? DM.pool : map.guards.map(g => g.clone());
   DM.side = null; DM.home = null; DM.roster = [];
   Object.assign(BR, { ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1, rr: 0, near: null, prompt: '' });
@@ -2934,7 +2940,7 @@ function netOnMsg(m) {
       const s = NET.ents.get(m.s), v = NET.ents.get(m.v), ve = m.v === NET.me ? null : netObj(m.v, true);
       if (ve && ve.alive) { ve.hp = 0; ve.die(); }
       if (m.v === NET.me && player.alive) { player.hp = 0; sfx.death(); director.death(); LS.byE = netObj(m.s, true); dmDeath(); }
-      if (m.s === NET.me) netMyKill(ve, m.hd);
+      if (m.s === NET.me) netMyKill(ve, m.hd); else if (ve) dmAssist(ve);
       if (s && v) feed(`${s.id === NET.me ? 'YOU' : s.name} ▸ ${v.id === NET.me ? 'YOU' : v.name}${m.hd ? ' ✦' : ''}`, m.hd);
       else if (!m.s && v) feed(`ZONE ▸ ${v.id === NET.me ? 'YOU' : v.name}`, false);
       if (DM.br && m.v === NET.me) { BR.place = m.pl; setTimeout(() => { if (DM.br && NET.on && !matchOver) dmEnd(false); }, 2200); }
