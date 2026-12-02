@@ -2091,7 +2091,7 @@ function muteToast(muted) {
   if (!t) { t = document.createElement('div'); t.id = 'muteToast'; t.className = 'b2'; t.style.opacity = '0'; document.body.append(t); }
   t.innerHTML = UI2.ico(muted ? 'mute' : 'sound', 22) + (muted ? 'SOUND OFF · PRESS M' : 'SOUND ON'); t.style.opacity = '1'; clearTimeout(muteToast.t); muteToast.t = setTimeout(() => { t.style.opacity = '0'; }, 1400);
 }
-$('lIcR').insertAdjacentHTML('beforeend', '<button id="lMute" type="button"></button><button id="lSet2" type="button" aria-label="Settings"></button>'); $('lSet2').innerHTML = UI2.ico('gear', 18); $('lSet2').onclick = () => $('lSettings').click();
+$('lIcR').insertAdjacentHTML('beforeend', '<button id="lMute" type="button"></button>');
 $('pauseMenu').insertAdjacentHTML('afterend', '<button id="pzMute" class="b2-bt" type="button"></button>');
 $('lMute').onclick = () => { unlockAudio(); toggleMute(); muteIcons(); track('ui', { k: 'mute', on: audio.muted ? 1 : 0 }); };
 $('pzMute').onclick = () => { toggleMute(); muteIcons(); track('ui', { k: 'mute', on: audio.muted ? 1 : 0 }); };
