@@ -1,0 +1,107 @@
+/* Blastline UI v2 (Mevin's redesign, 2 Dec 2026). Mockups: /mnt/project-files/design/ui-redesign-2dec (32 artboards + animation guide).
+   Shared pieces only: fonts, the "lib" classes from the mockups (prefixed b2- so they never clash with older classes),
+   the 1280x720 stage that menus are laid out on, and the motion scale from the animation guide. Screens live in game/ui2.js. */
+@font-face{font-family:'Barlow';src:url(fonts/bl2/Barlow-normal-600.woff2) format('woff2');font-weight:400 700;font-style:normal;font-display:swap}
+@font-face{font-family:'Barlow Condensed';src:url(fonts/bl2/BarlowCondensed-normal-600.woff2) format('woff2');font-weight:400 650;font-style:normal;font-display:swap}
+@font-face{font-family:'Barlow Condensed';src:url(fonts/bl2/BarlowCondensed-normal-800.woff2) format('woff2');font-weight:651 900;font-style:normal;font-display:swap}
+@font-face{font-family:'Barlow Condensed';src:url(fonts/bl2/BarlowCondensed-italic-600.woff2) format('woff2');font-weight:400 650;font-style:italic;font-display:swap}
+@font-face{font-family:'Barlow Condensed';src:url(fonts/bl2/BarlowCondensed-italic-700.woff2) format('woff2');font-weight:651 750;font-style:italic;font-display:swap}
+@font-face{font-family:'Barlow Condensed';src:url(fonts/bl2/BarlowCondensed-italic-800.woff2) format('woff2');font-weight:751 900;font-style:italic;font-display:swap}
+@font-face{font-family:'Saira';src:url(fonts/bl2/Saira.woff2) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
+
+:root{
+  /* one timing scale for every screen (animation guide, "Global motion rules") */
+  --t-press:120ms;--t-open:220ms;--t-close:160ms;--t-screen:280ms;--t-fill:900ms;
+  --b2-k:1;    /* stage scale (mockups are 1280 x 720); set by the inline script in index.html on resize */
+  --b2-gold:linear-gradient(180deg,#fff3ad 0%,#ffc928 52%,#d98a0a 100%);
+  --b2-cyan:#2dd4e4;--b2-yellow:#ffc928;--b2-red:#e5384a;--b2-green:#2fd07a;--b2-orange:#ff8f1f;--b2-blue:#2a5cf0;--b2-night:#070a12;
+}
+
+/* ---------- typography helpers (mockup lib) ---------- */
+.b2,.b2 *{box-sizing:border-box}
+.b2{color:#fff;font-family:'Barlow',Arial,sans-serif;font-weight:600;-webkit-font-smoothing:antialiased}
+.b2 button{font-family:inherit;cursor:pointer;color:inherit;margin:0}
+.b2-cd{font-family:'Barlow Condensed','Arial Narrow',Impact,sans-serif}
+.b2-it{font-style:italic}.b2-up{text-transform:uppercase}
+.b2-gold{background:var(--b2-gold);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000)}
+.b2-glow{filter:drop-shadow(0 0 16px rgba(255,201,40,.6)) drop-shadow(0 4px 0 #000)}
+.b2-stripes{background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 3px,transparent 3px 20px)}
+.b2-sk{transform:skewX(-8deg)}.b2-un{transform:skewX(8deg)}
+.b2-cap{font:500 13px/1.3 'Saira',Arial,sans-serif;color:#aab4c8}
+.b2-lbl{font:600 15px/1 'Saira',Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.b2 p,.b2 .b2-body{font-family:'Saira',Arial,sans-serif;font-style:normal;font-weight:500}
+.b2-title{font:italic 800 64px/.9 'Barlow Condensed',sans-serif;text-transform:uppercase}
+
+/* ---------- buttons: one class, three states (guide: hover lift 2px, press 0.97 + shadow 4->2) ---------- */
+.b2-bt{position:relative;display:inline-flex;align-items:center;justify-content:center;border:3px solid #000;box-shadow:3px 3px 0 #000;transform:skewX(-8deg);padding:0 22px;height:44px;
+  font:italic 800 20px/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;background:linear-gradient(180deg,#3a4a70,#1c2741);color:#fff;
+  transition:transform var(--t-press) ease-out,box-shadow var(--t-press) ease-out,filter var(--t-press) ease-out}
+.b2-bt>span{transform:skewX(8deg);display:inline-flex;align-items:center;gap:8px}
+.b2-bt svg{width:18px;height:18px;flex:none}
+.b2-by{background:linear-gradient(180deg,#fff3ad,#ffc928 55%,#e0960c);color:#000}
+.b2-bg{background:linear-gradient(180deg,#8ff5b8,#2fd07a 55%,#17995a);color:#000}
+.b2-bo{background:linear-gradient(180deg,#ffc27a,#ff8f1f 55%,#c25a08);color:#000}
+.b2-bc{background:linear-gradient(180deg,#8ff3ff,#2dd4e4 55%,#1392a8);color:#000}
+.b2-br{background:linear-gradient(180deg,#ff8a8a,#e5384a 55%,#a81a2a);color:#fff}
+.b2-bt:hover{transform:skewX(-8deg) translateY(-2px);filter:brightness(1.12)}
+.b2-by:hover{box-shadow:3px 3px 0 #000,0 0 12px rgba(255,201,40,.75)}.b2-bg:hover{box-shadow:3px 3px 0 #000,0 0 12px rgba(47,208,122,.75)}
+.b2-bo:hover{box-shadow:3px 3px 0 #000,0 0 12px rgba(255,143,31,.75)}.b2-bc:hover{box-shadow:3px 3px 0 #000,0 0 12px rgba(45,212,228,.75)}.b2-br:hover{box-shadow:3px 3px 0 #000,0 0 12px rgba(229,56,74,.75)}
+.b2-bt:active{transform:skewX(-8deg) scale(.97);box-shadow:2px 2px 0 #000;transition-duration:80ms;transition-timing-function:ease-in}
+.b2-bt:focus-visible{outline:3px solid var(--b2-cyan);outline-offset:2px}
+.b2-bt[disabled]{opacity:.45;cursor:default;filter:none}
+
+/* ---------- panels, bars, chips ---------- */
+.b2-pn{background:linear-gradient(170deg,#1f2a44,#0b1020);border:3px solid #000;box-shadow:6px 6px 0 #000}
+.b2-pi{background:#26334f}
+.b2-gl{background:rgba(7,10,18,.78);border:1px solid rgba(255,255,255,.16)}
+.b2-bar{height:10px;background:rgba(255,255,255,.16);transform:skewX(-20deg);overflow:hidden}
+.b2-bar>i{display:block;height:100%;background:#ffc928;transition:width var(--t-fill) ease-out}
+.b2-kb{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;padding:0 7px;border:2px solid #000;border-bottom-width:4px;border-radius:4px;background:#e8edf5;color:#000;font:800 14px/1 'Barlow Condensed',sans-serif}
+.b2-kb.flash{animation:b2-kbflash 150ms}
+@keyframes b2-kbflash{0%{background:#fff;transform:translateY(1px)}}
+.b2-dot{position:absolute;width:10px;height:10px;border-radius:9999px;background:#e5384a;border:2px solid #000}
+
+/* ---------- full-screen menu stage: 1280 x 720 layout scaled to fit, background fills the screen ---------- */
+.b2-screen{position:fixed;inset:0;z-index:40;display:none;overflow:hidden;background:radial-gradient(at 50% 40%,#141d33 0%,#070a12 70%)}
+.b2-screen.show{display:block;animation:b2-screen-in var(--t-screen) ease-in-out both}
+.b2-screen::before{content:"";position:absolute;inset:0;background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 3px,transparent 3px 20px);pointer-events:none}
+.b2-screen.dim{background:rgba(7,10,18,.55)}.b2-screen.dim::before{display:none}
+.b2-stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform:translate(-50%,-50%) scale(var(--b2-k));transform-origin:50% 50%}
+.b2-stage>*{position:absolute}
+@keyframes b2-screen-in{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+
+/* ---------- motion vocabulary (guide: name keyframes by purpose) ---------- */
+@keyframes b2-pls{50%{transform:scale(1.04)}}.b2-pls{animation:b2-pls 1.2s ease-in-out infinite}
+@keyframes b2-pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes b2-slide-up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+@keyframes b2-slide-in-r{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+@keyframes b2-slide-in-l{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+@keyframes b2-fade{from{opacity:0}to{opacity:1}}
+@keyframes b2-shake{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
+@keyframes b2-slam{0%{opacity:0;transform:scale(1.15)}60%{opacity:1;transform:scale(1)}70%{transform:translateX(-6px)}80%{transform:translateX(6px)}90%{transform:translateX(-3px)}100%{transform:none}}
+@keyframes b2-shimmer{from{transform:translateX(-120%) skewX(-20deg)}to{transform:translateX(420%) skewX(-20deg)}}
+@keyframes b2-sweep-in{from{transform:translateX(-110%)}to{transform:none}}
+@keyframes b2-drop{0%{opacity:0;transform:scale(1.3)}100%{opacity:1;transform:none}}
+@keyframes b2-spin-y{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}
+@keyframes b2-stripe-drift{50%{transform:translateX(40px)}}
+.b2-in{animation:b2-slide-up 280ms ease-out both}
+.b2-pop{animation:b2-pop var(--t-open) ease-out both}
+@media (prefers-reduced-motion:reduce){
+  .b2-pls,.b2-screen.show,.b2-in,.b2-pop,.b2 [class*="b2-anim"]{animation:b2-fade 90ms linear both!important}
+  .b2-bt,.b2-bar>i{transition:none}
+}
+
+/* ===== 01 Loading ===== */
+#loading.b2{background:radial-gradient(at 50% 40%,#141d33 0%,#070a12 70%)!important;overflow:hidden}
+#loading.b2::before{content:"";position:absolute;inset:0;background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 3px,transparent 3px 20px)}
+#loading .ldSlab{position:absolute;top:-6%;width:40.6%;height:125%;opacity:.16;transform:skewX(-14deg)}
+#loading .ldSlab.a{left:-9.4%;background:#2a5cf0}#loading .ldSlab.b{right:-9.4%;background:#e5384a}
+#loading .ldLogo{left:0;top:210px;width:1280px;text-align:center}
+#loading .ldLogo span{display:inline-block;font-size:168px;font-weight:800;line-height:.9;letter-spacing:.02em;transform:skewX(-6deg);animation:b2-fade 400ms ease-out both}
+#loading .ldBox{left:380px;top:470px;width:520px;display:flex;flex-direction:column;gap:14px;align-items:center}
+#loading #ltext{font-size:26px;font-weight:800;line-height:1;color:#fff;letter-spacing:.12em;margin:0}
+#loading #lbar{width:520px!important;height:22px!important;background:#0d1424!important;border:3px solid #000!important;box-shadow:4px 4px 0 #000;transform:skewX(-20deg);padding:3px;margin:0!important;position:relative;overflow:hidden}
+#loading #lbar>i{display:block;height:100%;background:#ffc928!important;position:relative;overflow:hidden;transition:width .25s ease-out}
+#loading #lbar>i::after{content:"";position:absolute;top:0;bottom:0;left:0;width:22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent);animation:b2-shimmer 1.4s linear infinite}
+#loading #lbar::after{display:none!important}
+@media (prefers-reduced-motion:reduce){#loading #lbar>i::after{animation:none;display:none}}
