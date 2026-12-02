@@ -532,3 +532,21 @@ body.touch .sbHint{display:none}
 #quitAsk #qaN{text-align:right}
 #quitAsk .qaB{display:flex;justify-content:flex-end;gap:14px}
 #quitAsk .qaB .b2-bt{height:44px;margin:0}
+
+/* ---------- 21 click to play ---------- */
+#clickGo.b2{background:rgba(5,8,16,.74);display:none;cursor:pointer;font:inherit;color:#fff;text-shadow:none}
+#clickGo.b2.show{display:flex;flex-direction:column;align-items:center;justify-content:center}
+#clickGo.b2 b{display:block;zoom:var(--b2-k);height:150px;box-sizing:border-box;padding:0 90px;background:linear-gradient(180deg,#fff3ad,#ffc928 55%,#e0960c);color:#000;border:4px solid #000;box-shadow:8px 8px 0 #000;transform:skewX(-12deg);font:italic 800 96px/1 'Barlow Condensed',sans-serif;display:flex;align-items:center;animation:b2-pls 1.2s ease-in-out infinite}
+#clickGo.b2 b span{display:flex;align-items:center;gap:18px;transform:skewX(12deg)}
+#clickGo.b2 small{zoom:var(--b2-k);margin-top:50px;font:italic 800 26px/1 'Barlow Condensed',sans-serif;letter-spacing:.2em;color:#fff;text-shadow:0 2px 0 #000}
+@keyframes b2-pls-sk{50%{transform:skewX(-12deg) scale(1.04)}}#clickGo.b2 b{animation-name:b2-pls-sk}
+
+/* ---------- 22 finding players ---------- */
+#dmLoad.b2{position:fixed;inset:0;z-index:60;background:rgba(5,8,16,.8)}
+#dmLoad .dlT{left:0;top:260px;width:1280px;text-align:center;font:italic 800 64px/1 'Barlow Condensed',sans-serif;color:#fff;text-shadow:0 4px 0 #000;letter-spacing:.06em}
+#dmLoad .dlW{left:440px;top:360px;width:400px;display:flex;flex-direction:column;gap:14px;align-items:center}
+#dmLoad .dlBar{width:400px;height:18px;box-sizing:border-box;background:#0d1424;border:3px solid #000;transform:skewX(-20deg);padding:2px;overflow:hidden}
+#dmLoad .dlBar i{display:block;height:100%;width:0;background:#2dd4e4;transition:width 250ms linear}
+#dmLoad .dlBar.ind i{width:35%;animation:dlInd 1.4s ease-in-out infinite}
+@keyframes dlInd{from{translate:-110% 0}to{translate:300% 0}}
+#dmLoad .dlS{font:italic 800 24px/1 'Barlow Condensed',sans-serif;color:#ffc928;letter-spacing:.12em;min-height:24px}

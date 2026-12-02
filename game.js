@@ -2411,9 +2411,11 @@ function frame(now) {
 const NET = createNet(), mpUrl = () => serverUrl(Q, RC), _np = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, sp: 0, fl: 0, shot: 0, shotYaw: 0, shotPitch: 0, shotD: 0 };
 let netOnlineN = 0;
 const otherTeam = t => t === 'A' ? 'B' : 'A';
-function netMsgBox(txt) {                                                          // small centred status line (connecting / lost)
+function netMsgBox(txt, sub = '', frac = -1) {                                     // full-screen status (UI v2 artboard 22): big title, skewed bar, yellow sub line
   let el = $('dmLoad'); if (!txt) { el?.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'dmLoad'; document.body.append(el); } el.textContent = txt;
+  if (!el) { el = document.createElement('div'); el.id = 'dmLoad'; el.className = 'b2'; el.innerHTML = '<div class="b2-stage"><b class="dlT"></b><div class="dlW"><div class="dlBar"><i></i></div><span class="dlS"></span></div></div>'; document.body.append(el); }
+  el.querySelector('.dlT').textContent = txt; el.querySelector('.dlS').textContent = sub;
+  const bar = el.querySelector('.dlBar i'); bar.parentNode.classList.toggle('ind', frac < 0); if (frac >= 0) bar.style.width = `${Math.round(Math.min(1, frac) * 100)}%`;
 }
 async function netStart(def = false, direct = false) {   // direct (tests): join the room at once, no search                                               // PLAY: find real players for this mode; bots only when nobody is found
   if (netStart.busy) return;
@@ -2453,7 +2455,7 @@ function netFindPlayers() {                                                     
       if (netHumans()) { res(true); return; }
       const left = Math.ceil((wait - (performance.now() - t0)) / 1000);
       if (left <= 0) { res(false); return; }
-      netMsgBox(`FINDING PLAYERS… ${left}`); setTimeout(tick, 250);
+      netMsgBox('FINDING PLAYERS…', `BOTS JOIN IN ${left}`, (performance.now() - t0) / wait); setTimeout(tick, 250);
     };
     tick();
   });
@@ -2462,7 +2464,7 @@ async function netWake() {                                                      
   const http = mpUrl().replace(/^ws/, 'http'), t0 = performance.now();
   for (;;) {
     const left = Math.ceil(60 - (performance.now() - t0) / 1000); if (left <= 0) return false;
-    netMsgBox(`WAKING THE SERVER… ${left}s`);
+    netMsgBox('WAKING THE SERVER…', `${left}S`, 1 - left / 60);
     try { const r = await fetch(http, { cache: 'no-store', signal: AbortSignal.timeout?.(8000) }); if (r.ok && (await r.json()).ok) return true; } catch { /* still asleep */ }
     await new Promise(res => setTimeout(res, 2500));
   }
@@ -2987,7 +2989,7 @@ async function netCount() {                                                     
 }
 
 // ---------- test / debug API ----------
-window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return DM.walkLog || (DM.walk && DM.walk.e ? { walking: +DM.walk.t.toFixed(1), dist: +DM.walk.e.pos.distanceTo(DM.walk.spot).toFixed(1) } : { walk: DM.walk, grace: DM.grace }); }, get allies() { return allies; }, tdmScore, ui: { board: showBoard, pause: () => { if (!running) return; doPause(); } },
+window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return DM.walkLog || (DM.walk && DM.walk.e ? { walking: +DM.walk.t.toFixed(1), dist: +DM.walk.e.pos.distanceTo(DM.walk.spot).toFixed(1) } : { walk: DM.walk, grace: DM.grace }); }, get allies() { return allies; }, tdmScore, ui: { board: showBoard, msg: netMsgBox, pause: () => { if (!running) return; doPause(); } },
   errors, get ready() { return !!A.enemies; }, MISSIONS, WEAPONS, ABILITIES,
   async brPreview() { await brLoad(); const t0 = performance.now(); startMission(0, { route: 'default', abilities: [], mode: 'dm', dmMap: BR_IDX }); return { ms: Math.round(performance.now() - t0), nav: world.nav?.nodes?.length || 0 }; },
   view(x, y, z, tx, ty, tz, all = false) { manual = true; render.noCull = all; if (all) { for (const r of map.regions || []) for (const ob of r.objs) ob.visible = true; scene.fog.near = 2000; scene.fog.far = 3000; camera.far = 1200; camera.near = 1; camera.updateProjectionMatrix(); } camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); camera.updateMatrixWorld(); if (!all && map?.cull) map.cull(camera.position); renderer.info.autoReset = false; renderer.info.reset(); renderer.clear(); renderer.render(scene, camera); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
