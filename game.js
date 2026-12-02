@@ -849,7 +849,7 @@ function dmTick(dt) {
       player.hp = 100; player.alive = true; invT = 2.5; DM.hits = []; faceFoe(); if (NET.on) netSpawned(); hurtK = 0; FX.announce('BACK IN', 'start'); sfx.respawn(); dmApplyLoadout(); DM.alive0 = elapsed; DM.rampage = false;
       for (const e of enemies) if (e.alive) e.alert(player.pos, 0.6);
     }
-    if ($('dcard').classList.contains('show')) { const t = Math.max(0, Math.ceil(DM.deadT)); if (t !== DM.dcT) { DM.dcT = t; $('dcGo').textContent = dcGoTxt(t); } }
+    if ($('dcard').classList.contains('show')) { const t = Math.max(0, Math.ceil(DM.deadT)); if (t !== DM.dcT) { DM.dcT = t; $('dcGo').innerHTML = dcGoTxt(t); } }
     killCam(dt); return 'RESPAWNING…';
   }
   DM.uavT -= dt; DM.odT -= dt;
@@ -892,20 +892,20 @@ const CALLSIGNS = ['VIPER', 'ROOK', 'GHOST', 'NOMAD', 'HEX', 'BRAVO_7', 'KILO', 
 const dcOk = p => DEBUG || p === 'ar7_lance' || p === W.slots[0] || META.unlocked(progress).weapons.has(p);
 function deathCard() {
   const e = LS.byE;
-  $('dcWho').textContent = e?.callsign || (e ? ENEMY_TYPES[e.type].name.toUpperCase() : 'UNKNOWN');
+  $('dcWho').textContent = e?.callsign || (e ? ENEMY_TYPES[e.type].name.toUpperCase() : 'UNKNOWN'); $('dcWho').style.setProperty('--n', $('dcWho').textContent.length);
   $('dcHow').textContent = e ? `${(e.S.cls || 'rifle').toUpperCase()} · ${Math.round(e.pos.distanceTo(player.pos))} M` : '';
   if (DM.grace && DM.d <= 2) { const k = stats.kills - DM.k0; $('dcHow').textContent = DM.tdm ? `Your team ${DM.score.A} · Red ${DM.score.B}. First team to ${dmTarget()} wins!` : k > 0 ? `You have ${k} kill${k > 1 ? 's' : ''}. Keep going: first to ${dmTarget()} wins!` : `Everyone respawns. First to ${dmTarget()} kills wins!`; }
   const cur = W.slots[0], el = $('dcLo'); el.innerHTML = '';
   DM_LOADOUTS.forEach(([name, p], i) => {
     if (!dcOk(p) || DM.gun) return;
     const b = document.createElement('button'); b.className = p === (DM.next?.[0] || cur) ? 'on' : ''; b.dataset.i = i;
-    b.innerHTML = `<img src="${A.icons[p] || ''}" alt=""><span>${touch ? '' : `<kbd>${i + 1}</kbd>`}${name}<em>${WEAPONS[p].name.toUpperCase()}</em></span>${p !== cur ? '<small>+15 XP</small>' : ''}`;
+    b.innerHTML = `<i class="dcN">${touch ? '' : i + 1}</i><img class="gSil" src="${A.icons[p] || ''}" alt=""><b>${name}</b><span class="b2-cap">${WEAPONS[p].name.toUpperCase()}</span>${p !== cur ? '<small>+15 XP</small>' : ''}`;
     b.onclick = () => dcPick(i); el.append(b);
   });
-  DM.dcT = -1; dcFill(); $('dcGo').textContent = dcGoTxt(Math.ceil(DM.deadT));
+  DM.dcT = -1; dcFill(); $('dcGo').innerHTML = dcGoTxt(Math.ceil(DM.deadT));
   $('dcard').classList.add('show');
 }
-const dcGoTxt = t => (touch ? 'TAP ANYWHERE TO RESPAWN' : 'CLICK ANYWHERE OR PRESS SPACE TO RESPAWN') + (t > 0 ? ` · ${t}` : '');
+const dcGoTxt = t => (touch ? 'TAP ANYWHERE TO RESPAWN' : 'CLICK ANYWHERE OR PRESS <em>SPACE</em> TO RESPAWN') + (t > 0 ? ` · ${t}` : '');
 function dcPick(i) {
   const L = DM_LOADOUTS[i]; if (!L || !dcOk(L[1])) return;
   DM.next = [L[1], L[2]]; for (const b of $('dcLo').children) b.classList.toggle('on', +b.dataset.i === i); track('dcard', { k: 'loadout', w: L[1] });
@@ -3081,12 +3081,12 @@ document.addEventListener('keyup', e => { if (e.code === 'Tab') showBoard(false)
 $('sStrip').addEventListener('pointerdown', () => { const el = $('tabBoard'); showBoard(!el.classList.contains('show')); });
 function dcFill() {                                                                // death recap: killer, damage taken, killer's gun
   const e = LS.byE, ally = false, dmg = (DM.hits || []).slice(-6);
-  $('dcAv').innerHTML = icon('skull'); $('dcAv').className = 'av' + (ally ? ' ta' : '');
-  $('dcDmg').innerHTML = dmg.length ? dmg.map((h, i) => `<span class="${i === dmg.length - 1 ? 'last' : ''}">-${h}</span>`).join('') : '<span>—</span>';
+  $('dcAv').innerHTML = UI2.ico('skull', 40);
+  $('dcDmg').innerHTML = dmg.length ? dmg.map(h => `<span>-${h}</span>`).join('') : '<span>—</span>';
   const wid = e ? BOT_W[e.S.cls] || 'ar7_lance' : null;
   $('dcWimg').src = wid ? A.icons[wid] || '' : ''; $('dcWimg').style.visibility = wid ? 'visible' : 'hidden';
-  $('dcHow').textContent = e ? `${(WEAPONS[wid]?.name || e.S.cls || 'RIFLE').toUpperCase()} · ${Math.round(e.pos.distanceTo(player.pos))} M` : '';
-  $('dcKeys').style.display = touch ? 'none' : '';
+  $('dcHow').innerHTML = e ? `${UI2.esc((WEAPONS[wid]?.name || e.S.cls || 'RIFLE').toUpperCase())}<span class="dcM">${Math.round(e.pos.distanceTo(player.pos))} M</span>` : '';
+  $('dcKeys').style.display = touch ? 'none' : ''; $('dcard').classList.toggle('noKw', !e);
 }
 $('dcard').addEventListener('pointerdown', e => { if (!e.target.closest('#dcLo button')) dcRespawnNow(); });
 function killCam(dt) {                                                             // while dead: turn the camera toward whoever got you

@@ -446,3 +446,38 @@ body.brOut #hud::after{content:"";position:fixed;inset:0;box-shadow:inset 0 0 ca
 .sbHint{position:fixed;left:0;right:0;top:676px;text-align:center;font-size:15px!important;color:#aab4c8}
 body.touch .sbHint{display:none}
 #hud:has(#tabBoard.show) #sStrip{z-index:26}
+
+/* ---------- 17 death card ---------- */
+#dcard.b2{position:fixed;inset:0;z-index:30;display:none!important;padding:0!important;background:rgba(5,8,16,.6)!important;cursor:pointer}
+#dcard.b2.show{display:block!important}
+#dcard .dcL2{left:60px;top:250px;width:640px;display:flex;flex-direction:column;gap:12px}
+#dcard .dcK{font-size:20px;color:#ffc928;text-shadow:2px 2px 0 #000}
+#dcard .dcCards{display:flex;gap:16px}
+#dcard .dcCards button{position:relative;width:148px;height:150px;margin:0;padding:10px 12px;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:2px;background:#26334f!important;border:3px solid #000!important;box-shadow:4px 4px 0 #000!important;border-radius:0!important;transform:skewX(-6deg);color:#fff!important;text-align:left;cursor:pointer;animation:b2-rise var(--t-open) ease-out backwards}
+#dcard .dcCards button:nth-child(2){animation-delay:40ms}#dcard .dcCards button:nth-child(3){animation-delay:80ms}#dcard .dcCards button:nth-child(4){animation-delay:120ms}
+#dcard .dcCards button>*{transform:skewX(6deg)}
+#dcard .dcCards button:hover{background:#2f3e60!important}
+#dcard .dcCards button.on{outline:3px solid #4fe6f5;outline-offset:3px}
+#dcard .dcN{position:absolute;left:12px;top:8px;font:italic 800 28px/1 'Barlow Condensed',sans-serif;color:#6b7891;}
+#dcard .dcCards .gSil{position:absolute;left:14px;right:14px;top:38px;height:52px;width:calc(100% - 28px);object-fit:contain;filter:brightness(0) invert(.93) drop-shadow(0 2px 0 #000)}
+#dcard .dcCards b{font:italic 800 20px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em}
+#dcard .dcCards .b2-cap{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#dcard .dcCards small{position:absolute;right:12px;top:10px;font-style:italic!important;background:#ffc928;color:#000;border:2px solid #000;padding:1px 6px;font:800 14px/1.2 'Barlow Condensed',sans-serif}
+#dcard .dcR2{left:760px;top:130px;width:460px;box-sizing:border-box;padding:22px 26px;display:flex;flex-direction:column;gap:14px;animation:b2-slide-in-r var(--t-open) ease-out backwards}
+#dcard .dcR2>.b2-lbl{color:#aab4c8}
+#dcard .dcWhoR{display:flex;align-items:center;gap:16px;animation:b2-slam 260ms ease-out backwards}
+#dcard .dcAv{flex:0 0 72px;width:72px;height:72px;border-radius:50%;background:#ff4d5e;border:3px solid #000;display:flex;align-items:center;justify-content:center;color:#000}
+#dcard #dcWho{font:italic 800 52px/1 'Barlow Condensed',sans-serif;color:#ff6b6b;text-shadow:3px 3px 0 #000;display:inline-block;white-space:nowrap;overflow:hidden;max-width:300px;text-overflow:clip;animation:dcType calc(var(--n,8) * 25ms) steps(var(--n,8)) 120ms backwards}
+@keyframes dcType{from{max-width:0}}
+#dcard .dcDmg{display:flex;flex-wrap:wrap;gap:8px}
+#dcard .dcDmg span{background:#e8394d;color:#fff;font-style:normal;border:2px solid #000;padding:4px 12px;font:800 20px/1 'Barlow Condensed',sans-serif;text-shadow:1px 1px 0 #000}
+#dcard .dcKw{display:flex;align-items:center;gap:16px;background:#26334f;padding:10px 14px}
+#dcard .dcKw img{width:150px;height:56px;object-fit:contain;filter:brightness(0) invert(.93) drop-shadow(0 2px 0 #000)}
+#dcard #dcHow{font:italic 800 26px/1.05 'Barlow Condensed',sans-serif;color:#fff}
+#dcard #dcHow .dcM{display:block;font-size:20px;color:#4fe6f5}
+#dcard .dcB2{left:0;right:0;top:600px;display:flex;flex-direction:column;align-items:center;gap:14px}
+#dcard #dcGo{width:auto;font:italic 800 28px/1 'Barlow Condensed',sans-serif!important;color:#fff!important;text-shadow:2px 2px 0 #000;letter-spacing:.06em;animation:none}
+#dcard #dcGo em{color:#ffc928;font-style:inherit}
+#dcard .dcKeys{display:flex;gap:30px}
+#dcard .dcKeys>.b2-cap{display:flex;align-items:center;gap:8px;color:#e8edf5;font-size:14px}
+#dcard.noKw .dcKw,#dcard.noKw .dcKwL{display:none}

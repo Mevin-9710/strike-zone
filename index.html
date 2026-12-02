@@ -304,13 +304,13 @@
   @media (prefers-reduced-motion:reduce){#rankBadge,.pickBtn.dm,#beatBest.rec{animation:none}}
   </style>
   <div id="mkFlash"></div>
-  <div id="dcard">
-    <div class="dcL"><div class="dcH"><kbd>1-4</kbd> CHANGE LOADOUT</div><div class="lo" id="dcLo"></div></div>
-    <div class="dcR"><div class="dcH">ELIMINATED BY</div><div class="who"><span class="av" id="dcAv"></span><span id="dcWho">BOT</span></div>
-      <div class="dcH">DAMAGE TAKEN</div><div class="dmgh" id="dcDmg"></div>
-      <div class="dcH">KILLED WITH</div><div class="kw"><img id="dcWimg" alt=""><span id="dcHow"></span></div></div>
-    <div class="dcB"><button id="dcGo">RESPAWN</button><div class="keys" id="dcKeys"><span><kbd>TAB</kbd> SCOREBOARD</span><span><kbd>ESC</kbd> MENU</span></div></div>
-  </div>
+  <div id="dcard" class="b2"><div class="b2-stage">
+    <div class="dcL2"><div class="b2-lbl dcK">1–4 CHANGE LOADOUT</div><div class="dcCards" id="dcLo"></div></div>
+    <div class="dcR2 b2-pn"><div class="b2-lbl">ELIMINATED BY</div><div class="dcWhoR"><span class="dcAv" id="dcAv"></span><span id="dcWho">BOT</span></div>
+      <div class="b2-lbl">DAMAGE TAKEN</div><div class="dcDmg" id="dcDmg"></div>
+      <div class="b2-lbl dcKwL">KILLED WITH</div><div class="dcKw"><img id="dcWimg" alt=""><span id="dcHow"></span></div></div>
+    <div class="dcB2"><div id="dcGo"></div><div class="dcKeys" id="dcKeys"><span class="b2-cap"><span class="b2-kb">TAB</span> SCOREBOARD</span><span class="b2-cap"><span class="b2-kb">ESC</span> MENU</span></div></div>
+  </div></div>
   <div id="pick" class="panel"><div class="pickRow">
     <button id="pStory" class="pickBtn"><b>STORY</b><small id="pStorySub">MISSION 1</small></button>
     <button id="pDm" class="pickBtn dm"><b>DEATHMATCH</b><small>SOLO VS BOTS · 5 MIN</small><span class="best" id="pDmBest"></span></button>
