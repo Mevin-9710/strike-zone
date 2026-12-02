@@ -1985,8 +1985,9 @@ $('menuBtn').onclick = openLobby; $('pauseMenu').onclick = () => quitAsk();
 function quitAsk() {
   let el = $('quitAsk');
   if (!el) {
-    el = document.createElement('div'); el.id = 'quitAsk';
-    el.innerHTML = `<div class="qa"><h2>LEAVE THE MATCH?</h2><p>Your progress in this match will be lost.</p><div id="qaChips"></div><label for="qaText">How can we make Blastline better? <small>(optional)</small></label><textarea id="qaText" maxlength="500" rows="3" placeholder="Bugs, ideas, what felt bad…"></textarea><div class="qaB"><button id="qaStay" class="go">STAY</button><button id="qaLeave">LEAVE</button></div></div>`;
+    el = document.createElement('div'); el.id = 'quitAsk'; el.className = 'b2';      // UI v2 artboards 19 (leave match) and 20 (exit intent)
+    el.innerHTML = `<div class="b2-stage"><div class="qa b2-pn"><h2>LEAVE THE MATCH?</h2><p>Your progress in this match will be lost.</p><div class="qaGift" id="qaGift">${UI2.ico('star', 22)}<span></span></div><div id="qaChips"></div><label class="qaBox"><textarea id="qaText" maxlength="500" rows="2" placeholder="How can we make Blastline better?"></textarea><span class="b2-cap" id="qaN">0 / 500</span></label><div class="qaB"><button id="qaStay" class="b2-bt"><span>STAY</span></button><button id="qaLeave" class="b2-bt b2-br"><span>LEAVE</span></button></div></div></div>`;
+    el.querySelector('#qaText').addEventListener('input', e => { $('qaN').textContent = `${e.target.value.length} / 500`; });
     document.body.append(el);
     el.querySelector('#qaText').addEventListener('keydown', e => e.stopPropagation());   // typing never triggers game keys
     $('qaStay').onclick = () => { el.classList.remove('show'); track('ui', { k: 'quitStay' }); };
@@ -2004,10 +2005,12 @@ function setAsk(el, k) {                                                        
   el.dataset.k = k; const q = k === 'exit';
   el.querySelector('h2').textContent = q ? 'LEAVING ALREADY?' : 'LEAVE THE MATCH?';
   const un = META.unlocked(progress).weapons, g = MODES.nextGift(id => un.has(id));   // v31: remind what is waiting tomorrow
-  el.querySelector('p').textContent = (g ? `Come back tomorrow: the ${g.cls} class (${WEAPONS[g.id].name}) unlocks for free. ` : '') + (q ? 'Before you go: one line on what we should improve helps a lot.' : 'Your progress in this match will be lost.');
-  $('qaStay').textContent = q ? 'NO THANKS' : 'STAY'; $('qaLeave').textContent = q ? 'SEND' : 'LEAVE';
+  el.querySelector('p').textContent = q ? 'Before you go, one quick question.' : 'Your progress in this match will be lost.';
+  $('qaGift').style.display = g ? '' : 'none'; if (g) $('qaGift').querySelector('span').textContent = `Come back tomorrow: the ${g.cls} class (${WEAPONS[g.id].name}) unlocks for free.`;
+  $('qaStay').innerHTML = `<span>${q ? 'NO THANKS' : 'STAY'}</span>`; $('qaLeave').innerHTML = `<span>${q ? 'SEND' : 'LEAVE'}</span>`; $('qaLeave').className = 'b2-bt ' + (q ? 'b2-by' : 'b2-br');
+  $('qaN').textContent = `${$('qaText').value.length} / 500`;
   const c = $('qaChips'); c.textContent = '';
-  if (!store.get('sz_fb_rq', 0)) c.append(fbChipRow(q ? 'What made you want to leave?' : 'Why are you leaving?', FB_QUIT, k));
+  if (!store.get('sz_fb_rq', 0)) c.append(fbChipRow('WHY ARE YOU LEAVING?', FB_QUIT, k));
 }
 // v29.8 one-tap reasons: one tap sends ev='fb_reason' right away (no typing needed, works on phones). Once per player per place (end / quit+exit).
 const FB_END = [['fun', 'FUN'], ['hard', 'TOO HARD'], ['easy', 'TOO EASY'], ['boring', 'BORING'], ['lag', 'LAGGY'], ['controls', 'CONTROLS']];
