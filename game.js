@@ -2148,7 +2148,7 @@ const PANELS = ['lobby', 'pick', 'quick', 'brief', 'shop', 'pass', 'profile', 't
 function only(id) { for (const p of PANELS) $(p).classList.toggle('show', p === id); $('hud').classList.remove('on'); }
 function chips() {
   $('lvl').firstChild.textContent = `LV ${META.level()} `; $('lvlbar').firstElementChild.style.width = `${META.levelProgress() * 100}%`;
-  $('coins').innerHTML = `${icon('coin')} ${META.profile.coins.toLocaleString()}`; $('shopCoins').textContent = `◎ ${META.profile.coins}`;
+  $('coins').innerHTML = `${icon('coin')} ${META.profile.coins.toLocaleString()}`;
   $('lobbyOp').textContent = `${OPERATIVES[loadout.operative].toUpperCase()} · ${WEAPONS[loadout.primary].name.toUpperCase()} · ${META.CHARMS[META.profile.charm].name.toUpperCase()} CHARM`;
 }
 // PLAY: one screen, one tap. Next mission with the saved kit; loadout / mission pickers are optional.
@@ -2239,19 +2239,29 @@ function modeButtons() {
   $('lSurv').disabled = progress < 1 && !DEBUG;
   $('lSurv').innerHTML = progress < 1 && !DEBUG ? `${icon('lock')} SURVIVAL` : `${icon('infinity')} SURVIVAL${MODES.survBest() ? ' · W' + MODES.survBest() : ''}`;
 }
-function openShop() {
+const CHARM_LOOK = { charm_none: ['#3a4560', '#222b3f', 'x'], charm_star: ['#ffd84a', '#c98a0a'], charm_die: ['#ffffff', '#e5384a'], charm_heart: ['#ff6b8a', '#b01a4a'], charm_ring: ['#2dd4e4', '#0b6a8a'],
+  charm_gem: ['#b06bff', '#4a1a9a'], charm_coin: ['#ffb347', '#d9570a'], charm_skull: ['#8a93a8', '#242b3b'], charm_bolt: ['#3df0ff', '#2a5cf0'] };
+const SPRAY_LOOK = { spray_gg: ['#2dd4e4', 'GG'], spray_hlv: ['#ff8f1f', 'HLV'], spray_star: ['#ffc928', '★'], spray_skull: ['#c9d3e3', '☠'], spray_heart: ['#ff6b8a', '♥'], spray_bolt: ['#3df0ff', 'ϟ'], spray_eye: ['#2fd07a', '◉'], spray_ez: ['#b06bff', 'EZ'], spray_voss: ['#e5384a', 'VOSS'] };
+function openShop(flash) {                                                         // UI v2 artboard 05: skewed charm cards with orange price slabs, spray tiles on the right
   only('shop'); chips();
-  const card = (id, it, vis) => {
-    const own = META.profile.owned.includes(id), eq = META.profile.charm === id || META.profile.spray === id;
-    const d = document.createElement('div'); d.className = `item${own ? ' own' : ''}${eq ? ' eq' : ''}`;
-    d.innerHTML = `${vis}<div>${it.name.toUpperCase()}</div>`;
-    const b = document.createElement('button'); b.textContent = eq ? 'EQUIPPED' : own ? 'EQUIP' : `BUY ◎${it.price}`; b.disabled = eq || (!own && META.profile.coins < it.price);
-    b.onclick = () => { if (own) META.equipItem(id); else if (META.buy(id)) sfx.coin(); openShop(); setPreview(); };
-    d.append(b); return d;
-  };
-  $('charms').innerHTML = ''; $('sprays').innerHTML = '';
-  for (const [id, it] of Object.entries(META.CHARMS)) $('charms').append(card(id, it, `<div class="sw" style="background:#${(it.color ?? 0xdddddd).toString(16).padStart(6, '0')}"></div>`));
-  for (const [id, it] of Object.entries(META.SPRAYS)) $('sprays').append(card(id, it, `<img src="${META.sprayDataURL(id)}" alt="">`));
+  const P = META.profile, el = $('shop');
+  const state = id => ({ own: P.owned.includes(id), eq: P.charm === id || P.spray === id });
+  const charm = ([id, it], i) => { const { own, eq } = state(id), [c1, c2, ic] = CHARM_LOOK[id] || ['#3a4560', '#222b3f'];
+    const act = eq ? '<span class="b2-cd b2-it shEq">EQUIPPED</span>' : own ? '<button class="b2-bt b2-bg shBtn"><span>EQUIP</span></button>'
+      : `<button class="shPrice b2-sk${P.coins < it.price ? ' poor' : ''}"><span class="b2-un b2-cd b2-it">${UI2.ico('coin', 16)}${it.price}</span></button>`;
+    return `<div class="item shC b2-sk${flash === id ? ' bought' : ''}" data-id="${id}" style="animation-delay:${i * 40}ms"><div class="b2-un shIn"><div class="shSw" style="background:linear-gradient(160deg,${c1},${c2})">${UI2.ico(ic || 'star', 36, 'stroke:#000;stroke-width:1.8')}</div><span class="b2-cd b2-it b2-up shN">${it.name}</span><div class="shAct">${act}</div></div></div>`; };
+  const spray = ([id, it], i) => { const { own, eq } = state(id), [col, g] = SPRAY_LOOK[id] || ['#fff', it.glyph];
+    const lab = eq ? 'EQUIPPED' : own ? 'EQUIP' : it.price ? `BUY · ${it.price}` : 'FREE';
+    return `<div class="item shS b2-sk${flash === id ? ' bought' : ''}" data-id="${id}" style="animation-delay:${i * 40}ms"><button class="b2-un shSIn${!own && P.coins < it.price ? ' poor' : ''}"><span class="b2-cd b2-it shG" style="color:${col}">${g}</span><span class="b2-cd b2-it shL${eq ? ' on' : ''}">${lab}</span><span class="vh">${it.name.toUpperCase()}</span></button></div>`; };
+  el.innerHTML = `<div class="b2-stage"><div class="b2-head"><div class="b2-title">SHOP</div><div class="shTabs"><button class="b2-sub on" data-t="c">CHARMS</button><button class="b2-sub" data-t="s">SPRAYS</button></div></div>${UI2.topRight({ coins: P.coins, lv: META.level() })}`
+    + `<span class="b2-lbl shH" style="left:44px">WEAPON CHARMS</span><div id="charms">${Object.entries(META.CHARMS).map(charm).join('')}</div>`
+    + `<span class="b2-lbl shH" style="left:830px">SPRAYS · PRESS T IN MATCH</span><div id="sprays">${Object.entries(META.SPRAYS).map(spray).join('')}</div>`
+    + `<span class="b2-cap shFoot">Coins come from matches, quests and the Battle Pass. Weapons unlock as you level up.</span></div>`;
+  el.querySelectorAll('.item').forEach(d => { const b = d.querySelector('button'); if (!b) return; b.onclick = () => { const id = d.dataset.id, { own } = state(id);
+    if (own) { META.equipItem(id); openShop(); } else if (META.buy(id)) { sfx.coin(); openShop(id); } else { d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake'); }
+    setPreview(); }; });
+  el.querySelectorAll('.shTabs button').forEach(b => b.onclick = () => { el.querySelectorAll('.shTabs button').forEach(x => x.classList.toggle('on', x === b)); const g = $(b.dataset.t === 'c' ? 'charms' : 'sprays'); g.classList.remove('hl'); void g.offsetWidth; g.classList.add('hl'); });
+  el.querySelector('[data-act=back]').onclick = openLobby;
 }
 function openPass() {                                                             // UI v2 artboard 06: two rows of skewed tier cards, 20 per page, pager for 21-40
   only('pass');

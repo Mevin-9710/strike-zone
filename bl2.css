@@ -22,6 +22,7 @@
 .b2 *{font-style:inherit}      /* index.html has body *{font-style:italic} */
 .b2{color:#fff;font-family:'Barlow',Arial,sans-serif;font-weight:600;font-style:normal;letter-spacing:normal;text-transform:none;text-align:left;-webkit-font-smoothing:antialiased}
 .b2 :where(button){font-family:inherit;cursor:pointer;color:inherit;margin:0}
+.b2 button,button.b2-bt{font-family:'Barlow Condensed','Arial Narrow',Impact,sans-serif!important}   /* v14.css forces Oswald on every button */
 .b2-cd{font-family:'Barlow Condensed','Arial Narrow',Impact,sans-serif}
 .b2-it{font-style:italic}.b2-up{text-transform:uppercase}
 .b2-gold{background:var(--b2-gold);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000)}
@@ -224,3 +225,32 @@
 #guide .gA{width:84px;height:70px;background:#26334f;border:3px solid #000;box-shadow:3px 3px 0 #000;color:#2dd4e4;animation:b2-fade 200ms ease-out both}
 #guide .gA>div{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
 #guide .gA span{font-size:12px;font-weight:800;color:#fff}
+
+/* ===== 05 Shop ===== */
+.b2 .vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+#shop .shTabs{display:flex;gap:22px;padding-bottom:6px}
+#shop .shTabs button{transform:none;font:italic 700 24px/1 'Barlow Condensed',sans-serif;box-shadow:none;background:none;border:0;padding:0;color:#fff;letter-spacing:.04em;cursor:pointer;transition:color var(--t-press)}
+#shop .shTabs button.on{color:#ffc928}
+#shop .shH{top:122px;color:#ffc928;font-size:20px}
+#charms{left:44px;top:156px;width:716px;display:flex;flex-wrap:wrap;gap:16px}
+#sprays{left:830px;top:156px;width:420px;display:flex;flex-wrap:wrap;gap:14px}
+#charms.hl,#sprays.hl{animation:b2-kbflash 400ms}
+#shop .shC{width:130px;height:190px;background:#26334f;border:3px solid #000;box-shadow:4px 4px 0 #000;overflow:hidden;animation:b2-fade 200ms ease-out both}
+#shop .shIn{height:100%;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px}
+#shop .shSw{width:84px;height:84px;border:3px solid #000;display:flex;align-items:center;justify-content:center;flex:none}
+#shop .shN{font-size:17px;font-weight:800;text-align:center;line-height:1}
+#shop .shAct{margin-top:auto}
+#shop .shEq{font-size:16px;font-weight:800;color:#2fd07a}
+#shop .shBtn{height:34px;padding:0 16px;font-size:16px}
+#shop .shPrice{display:inline-flex;align-items:center;background:#ff8f1f;border:3px solid #000;box-shadow:3px 3px 0 #000;padding:0 12px;height:34px;cursor:pointer;transition:translate var(--t-press) ease-out,filter var(--t-press)}
+#shop .shPrice:hover{translate:0 -2px;filter:brightness(1.1)}#shop .shPrice:active{scale:.97}
+#shop .shPrice>span{display:inline-flex;align-items:center;gap:6px;font-size:18px;font-weight:800;color:#000;font-variant-numeric:tabular-nums}
+#shop .shPrice.poor{opacity:.55}
+#shop .shS{width:122px;height:96px;background:#26334f;border:3px solid #000;box-shadow:3px 3px 0 #000;animation:b2-fade 200ms ease-out both}
+#shop .shSIn{width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:none;border:0;padding:0;position:relative}
+#shop .shSIn{box-shadow:none;outline:0;min-width:0;transform:skewX(8deg)}#shop .shSIn.poor{opacity:.55}#shop .shSIn:focus-visible{outline:3px solid var(--b2-cyan)}
+#shop .shG{font-size:38px;font-weight:800;text-shadow:0 3px 0 #000;line-height:1.1}
+#shop .shL{font-size:13px;font-weight:800;color:#aab4c8}#shop .shL.on{color:#2fd07a}
+#shop .shFoot{left:44px;bottom:30px;font-size:16px}
+#shop .item.shake{animation:b2-shake 300ms}
+#shop .item.bought .shSw,#shop .item.bought .shG{animation:b2-pop 300ms ease-out}
