@@ -2286,6 +2286,20 @@ function openProfile() {                                                        
   const tick = now => { const k = D ? Math.min(1, (now - t0) / D) : 1, e = 1 - (1 - k) ** 3; for (const n of nums) n.textContent = UI2.fmt(Math.round(+n.dataset.n * e)); if (k < 1 && el.classList.contains('show')) requestAnimationFrame(tick); };
   requestAnimationFrame(tick);
 }
+function openGuide() {                                                            // UI v2 artboard 08: PC keys, phone controls, modes, abilities
+  only('guide');
+  const kb = (keys, t) => `<div class="gK"><div class="gKeys">${keys.map(k => `<span class="b2-kb">${k}</span>`).join('')}</div><span>${t}</span></div>`;
+  const ph = (ic, t) => `<div class="gP">${ic}${t}</div>`, I = (k, w = 44) => UI2.ico(k, w);
+  const modes = [['ring', 'BATTLE ROYALE', 'Last one standing'], ['flag', 'TEAM DEATHMATCH', 'Most kills wins'], ['hill', 'HOLD THE HILL', 'Stand in the zone'], ['cross', 'FREE FOR ALL', 'Every kill counts'], ['gun', 'GUN RUN', 'Every kill, a new gun']];
+  const abil = [['cloud', 'SMOKE'], ['ff', 'DASH'], ['burst', 'FLASH'], ['radar', 'SENSOR'], ['shield', 'SHIELD'], ['user', 'DECOY'], ['lock', 'LOCKDOWN'], ['drone', 'DRONE']];
+  const el = $('guide');
+  el.innerHTML = `<div class="b2-stage"><div class="b2-head"><div class="b2-title">FIELD GUIDE</div></div>${UI2.topRight({ coins: META.profile.coins, lv: META.level() })}`
+    + `<div class="b2-pn gPn" style="left:44px;width:330px"><div class="gH">CONTROLS · PC</div>${kb(['W', 'A', 'S', 'D'], 'Move')}${kb(['MOUSE'], 'Aim')}${kb(['CLICK'], 'Shoot')}${kb(['R'], 'Reload')}${kb(['Q', 'F'], 'Abilities')}${kb(['T'], 'Spray')}${kb(['TAB'], 'Scoreboard')}${kb(['ESC'], 'Pause')}${kb(['M'], 'Mute')}</div>`
+    + `<div class="b2-pn gPn" style="left:394px;width:300px"><div class="gH">CONTROLS · PHONE</div><div class="gPs">${ph('<i class="gStick"></i>', 'Left stick moves')}${ph(I('dot'), 'Drag the right side to aim')}${ph('<i class="gFire"></i>', 'FIRE')}${ph(I('up2'), 'Jump')}${ph(I('redo'), 'Reload')}${ph(I('pause'), 'Pause')}</div></div>`
+    + `<div class="b2-pn gPn" style="left:714px;width:520px"><div class="gH">MODES</div><div class="gMs">${modes.map(([ic, n, t]) => `<div class="gM">${UI2.ico(ic, 26)}<span class="b2-cd b2-it b2-up">${n}</span><span class="b2-cap">${t}</span></div>`).join('')}</div>`
+    + `<div class="gH" style="margin:14px 0 10px">ABILITIES</div><div class="gAs">${abil.map(([ic, n], i) => `<div class="gA b2-sk" style="animation-delay:${i * 40}ms"><div class="b2-un">${UI2.ico(ic, 24)}<span class="b2-cd b2-it">${n}</span></div></div>`).join('')}</div></div></div>`;
+  el.querySelector('[data-act=back]').onclick = openLobby;
+}
 $('lPlay').onclick = () => {                                                       // first launch: PLAY drops straight into the mission-1 drill (tour stays in Settings)
   unlockAudio();
   track('lobby', { k: 'play', m: playMode, o: onlineOn() ? 1 : 0 });
@@ -2299,9 +2313,9 @@ $('lLoadout').onclick = () => { openBriefing('agent'); };
 $('lDaily').onclick = () => { unlockAudio(); const d = MODES.dailyToday(progress, MISSIONS.length); selected = d.idx; startMission(d.idx, { route: MISSIONS[d.idx].routes ? d.route : 'default', abilities: [], mode: 'daily' }); };
 $('lSurv').onclick = () => { unlockAudio(); const i = (Math.random() * Math.min(progress, MISSIONS.length)) | 0; selected = i; startMission(i, { route: MISSIONS[i].routes ? 'assault' : 'default', abilities: [], mode: 'survival' }); };
 $('lShop').onclick = openShop; $('lPass').onclick = openPass; $('lProfile').onclick = openProfile; $('lSettings').onclick = settingsUI;
-$('lTutorial').onclick = () => { only('guide'); $('guide').querySelector('.card').scrollTop = 0; };
+$('lTutorial').onclick = openGuide;
 $('tpPlay').onclick = () => window.__replayTutorial?.();
-$('tpDoc').onclick = () => { only('guide'); $('guide').querySelector('.card').scrollTop = 0; };
+$('tpDoc').onclick = openGuide;
 document.querySelectorAll('.back').forEach(b => b.onclick = openLobby); 
 
 // ---------- weapon charm (viewmodel) + sprays ----------

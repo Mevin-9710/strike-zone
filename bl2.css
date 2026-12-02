@@ -19,7 +19,8 @@
 
 /* ---------- typography helpers (mockup lib) ---------- */
 .b2,.b2 *{box-sizing:border-box}
-.b2{color:#fff;font-family:'Barlow',Arial,sans-serif;font-weight:600;-webkit-font-smoothing:antialiased}
+.b2 *{font-style:inherit}      /* index.html has body *{font-style:italic} */
+.b2{color:#fff;font-family:'Barlow',Arial,sans-serif;font-weight:600;font-style:normal;letter-spacing:normal;text-transform:none;text-align:left;-webkit-font-smoothing:antialiased}
 .b2 :where(button){font-family:inherit;cursor:pointer;color:inherit;margin:0}
 .b2-cd{font-family:'Barlow Condensed','Arial Narrow',Impact,sans-serif}
 .b2-it{font-style:italic}.b2-up{text-transform:uppercase}
@@ -206,3 +207,20 @@
 #profile .arRow span:first-child{font-size:20px;font-weight:800}
 #profile .arRow span:last-child{font-size:18px;font-weight:800;color:#2fd07a;display:flex;align-items:center;gap:4px}
 #profile .arRow.lock{border-left-color:#5b6479}#profile .arRow.lock span:first-child{opacity:.6}#profile .arRow.lock span:last-child{color:#aab4c8}
+
+/* ===== 08 Field guide ===== */
+#guide .gPn{top:112px;height:540px;padding:20px 24px}
+#guide .gH{font:italic 800 34px/1.1 'Barlow Condensed',sans-serif;text-transform:uppercase;margin-bottom:12px;background:var(--b2-gold);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000);display:inline-block}
+#guide .gK{display:flex;align-items:center;gap:10px;height:40px;font-size:17px}
+#guide .gKeys{display:flex;gap:4px;width:110px}
+#guide .gPs{display:flex;flex-direction:column;gap:12px;font-size:17px}
+#guide .gP{display:flex;gap:10px;align-items:center}
+#guide .gStick{width:44px;height:44px;border-radius:50%;border:3px solid rgba(255,255,255,.5);flex:none}
+#guide .gFire{width:44px;height:44px;border-radius:50%;background:#ffc928;border:3px solid #000;flex:none}
+#guide .gMs{display:flex;flex-direction:column;gap:2px}
+#guide .gM{display:flex;gap:12px;align-items:center;height:44px;color:#ffc928;animation:b2-fade 200ms ease-out both}
+#guide .gM span:nth-child(2){font-size:20px;font-weight:800;width:150px;color:#fff;white-space:nowrap}
+#guide .gAs{display:flex;flex-wrap:wrap;gap:10px}
+#guide .gA{width:84px;height:70px;background:#26334f;border:3px solid #000;box-shadow:3px 3px 0 #000;color:#2dd4e4;animation:b2-fade 200ms ease-out both}
+#guide .gA>div{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+#guide .gA span{font-size:12px;font-weight:800;color:#fff}
