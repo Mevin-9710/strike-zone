@@ -34,6 +34,7 @@ import { track, at, onQuit, stage, flush as tFlush } from './game/telemetry.js';
 import { director } from './game/director.js';
 import * as QUESTS from './game/quests.js';
 import { icon } from './game/icons.js';
+import * as UI2 from './game/ui2.js';
 import { createNet, serverUrl } from './game/net.js';
 import { DROP, rideEnd, openAt, shipPath, shipAt, shipS, alongPath, buildShip, buildGlider, disposeObj } from './game/drop.js';
 const TUT = { dt: 0, look: 0, moved: false, walked: false, jumped: false, slid: false, fired: false, aiming: false, reloaded: false, swapped: false, ab0: false, ab1: false, kills: 0, interacting: false };
@@ -147,7 +148,7 @@ if (IS_TOUCH) document.body.classList.add('touch');
 const touch = IS_TOUCH ? new TouchControls(document.body, settings) : null;
 if (touch) touch.onSlot = i => { if (running && player.alive && i !== W.cur && W.slots[i]) equip(i); };   // Blastline: tap a weapon card to switch
 if (touch) document.getElementById('touch')?.addEventListener('touchstart', () => noteInput('touch'), { passive: true });
-if (touch) for (const [id, ic] of [['tfire', 'crosshair'], ['taim', 'ads'], ['tjump', 'extraction'], ['treload', 'reload']]) { const b = document.getElementById(id); if (b) b.innerHTML = icon(ic, 'ic tic'); }   // v14 kit icons
+if (touch) for (const [id, ic, sz] of [['tfire', 'cross', 40], ['taim', 'dot', 24], ['tjump', 'up2', 26], ['treload', 'redo', 26], ['tpause', 'pause', 18]]) { const b = document.getElementById(id); if (b) b.innerHTML = UI2.ico(ic, sz); }   // UI v2 artboard 30 icons
 // Mobile browsers only allow fullscreen inside a user gesture, so request it on every tap until it sticks.
 if (touch) {
   const goFull = () => {
@@ -467,7 +468,7 @@ function fire() {
     const amount = w.dmg * mult * META.dmgMult(cur()) * (mode === 'dm' && DM.odT > 0 ? 1.6 : 1) * (DM.br && cur() === W.slots[0] ? BR_RAR[BR.rr | 0].m : 1);   // BR: loot rarity
     const killed = NET.on ? (best.e.nid && NET.hit(NET.me, best.e.nid, amount, head, cur()), false) : best.e.damage(amount, player.pos.clone(), best.h.part);   // online: the server applies damage + confirms the kill
     { const sp = toScreen(end); if (sp.on) FX.damageNumber(sp.x, sp.y, Math.round(amount * (DM.br && NET.on ? RC.brDmg ?? 0.5 : 1)), { head, kill: killed }); FX.hitPunch(head ? 1 : 0.5); }
-    if (killed) { const n = FX.streakTick(performance.now()); FX.killBanner(head ? 'HEADSHOT' : 'ELIMINATED', { head, streak: n }); FX.xpPop(META.XP.kill + (head ? META.XP.head : 0), head ? 'HEADSHOT' : 'KILL'); }
+    if (killed) { const n = FX.streakTick(performance.now()); FX.killBanner(head ? 'HEADSHOT' : 'ELIMINATED', { head, streak: n, xp: META.XP.kill + (head ? META.XP.head : 0) }); FX.xpPop(META.XP.kill + (head ? META.XP.head : 0), head ? 'HEADSHOT' : 'KILL'); }
     stats.hits++; if (head) stats.heads++;
     hitMarker(killed, head); sfx.hit(head); addImpact(end, dir.clone().negate(), true);
     if (killed) { best.e._dv = dir.clone().setY(0).normalize().multiplyScalar(w.dmg > 60 ? 7 : 3.5); if (head) FEEL.hitStop = 0.06; }
@@ -640,9 +641,9 @@ function dmKill() {                                                             
   DM.streak++; DM.best = Math.max(DM.best, DM.streak);
   DM.multi = elapsed - DM.lastK < 4 ? DM.multi + 1 : 1; DM.lastK = elapsed;
   if (DM.multi >= 2) { FX.announce(MULTI[Math.min(DM.multi, 5)], 'objective'); sfx.coin(); const f = $('mkFlash'); f.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); }
-  if (DM.streak === 3) { DM.uavT = 12; FX.announce('UAV ONLINE · 3 STREAK', 'start'); }
-  if (DM.streak === 5) { DM.odT = 12; FX.announce('OVERDRIVE · 5 STREAK', 'start'); }
-  if (DM.streak === 8) { FX.announce('AIRSTRIKE INBOUND · 8 STREAK', 'start'); setTimeout(dmAirstrike, 1500); }
+  if (DM.streak === 3) { DM.uavT = 12; FX.announce('UAV ONLINE · 3 STREAK', 'streak'); }
+  if (DM.streak === 5) { DM.odT = 12; FX.announce('OVERDRIVE · 5 STREAK', 'streak'); }
+  if (DM.streak === 8) { FX.announce('AIRSTRIKE INBOUND · 8 STREAK', 'streak'); setTimeout(dmAirstrike, 1500); }
 }
 function dmAirstrike() {
   if (mode !== 'dm' || matchOver) return; invT = Math.max(invT, 1.5);
@@ -828,7 +829,7 @@ function hillTick(dt) {
   for (const e of enemies) if (e.alive && inHill(e.pos)) b++;
   const own = NET.on ? netHillOwn() : a && !b ? 'A' : b && !a ? 'B' : a && b ? 'X' : '';
   if (own !== DM.hillOwner) {
-    if (own === 'A') { FX.announce('HILL TAKEN', 'start'); sfx.done?.(); } else if (own === 'B') FX.announce('ENEMY ON THE HILL', 'objective'); else if (own === 'X') FX.announce('HILL CONTESTED', 'objective');
+    if (own === 'A') { FX.announce('HILL TAKEN', 'ally'); sfx.done?.(); } else if (own === 'B') FX.announce('ENEMY ON THE HILL', 'warn'); else if (own === 'X') FX.announce('HILL CONTESTED', 'objective');
     DM.hillOwner = own; const c = own === 'A' ? 0x2a5cf0 : own === 'B' ? 0xdc2a34 : own === 'X' ? 0xffffff : 0xffd23b; DM.hillFx.ringM.color.setHex(c); DM.hillFx.colM.color.setHex(c);
   }
   if (own === 'A' || own === 'B') {
@@ -848,18 +849,18 @@ function dmTick(dt) {
       player.hp = 100; player.alive = true; invT = 2.5; DM.hits = []; faceFoe(); if (NET.on) netSpawned(); hurtK = 0; FX.announce('BACK IN', 'start'); sfx.respawn(); dmApplyLoadout(); DM.alive0 = elapsed; DM.rampage = false;
       for (const e of enemies) if (e.alive) e.alert(player.pos, 0.6);
     }
-    if ($('dcard').classList.contains('show')) { const t = Math.max(0, Math.ceil(DM.deadT)); if (t !== DM.dcT) { DM.dcT = t; $('dcGo').textContent = dcGoTxt(t); } }
+    if ($('dcard').classList.contains('show')) { const t = Math.max(0, Math.ceil(DM.deadT)); if (t !== DM.dcT) { DM.dcT = t; $('dcGo').innerHTML = dcGoTxt(t); } }
     killCam(dt); return 'RESPAWNING…';
   }
   DM.uavT -= dt; DM.odT -= dt;
   { const quiet = elapsed - Math.max(DM.lastK, DM.alive0 || 0);                 // stalling: no kill for a while -> the bots go on a rampage
-    if (!NET.on && !DM.rampage && quiet > RC.dmStall * (DM.grace ? 1.5 : 1)) { DM.rampage = true; FX.announce('BOTS ON A RAMPAGE', 'objective'); sfx.alarm?.(); for (const e of enemies) if (e.alive) { e.alert(player.pos, 1); if (!e.T.static) e.goTo(DM.tdm ? spreadGoal(e, player.pos) : player.pos, G); } track('dm', { k: 'rampage', t: Math.round(elapsed) }); }
+    if (!NET.on && !DM.rampage && quiet > RC.dmStall * (DM.grace ? 1.5 : 1)) { DM.rampage = true; FX.announce('BOTS ON A RAMPAGE', 'start'); sfx.alarm?.(); for (const e of enemies) if (e.alive) { e.alert(player.pos, 1); if (!e.T.static) e.goTo(DM.tdm ? spreadGoal(e, player.pos) : player.pos, G); } track('dm', { k: 'rampage', t: Math.round(elapsed) }); }
     if (DM.rampage) { director.set(director.threat + 0.01 * dt * 10); if (Math.random() < dt * 0.8) for (const e of enemies) if (e.alive && e.state !== 'combat') { e.alert(player.pos, 1); e.goTo(DM.tdm ? spreadGoal(e, player.pos) : player.pos, G); } } }
   if (DM.walk != null && DM.walk !== -1) firstFoe(dt);
   if (DM.hill) hillTick(dt);
   if (RC.dmInfiniteAmmo) for (const id of W.slots) { const s = W.state[id]; if (s && s.reserve < 999) s.reserve = 999; }   // reloads never run dry
   if (DM.uavT > 0) for (const e of enemies) if (e.alive) e.revealT = 0.5;
-  if (!DM.final && clock < 30) { DM.final = true; FX.announce('FINAL 30 SECONDS', 'start'); }
+  if (!DM.final && clock < 30) { DM.final = true; FX.announce('FINAL 30 SECONDS', 'warn'); }
   for (const r of DM.roster) {                                                  // every bot is a persistent player: dies, waits, respawns somewhere new
     if (r.e && r.e.alive) continue;
     if (DM.br) continue;                                                        // battle royale: one life for bots too
@@ -884,27 +885,27 @@ function gunStep(i, quiet) {
   const id = GUN_LADDER[Math.min(i, GUN_LADDER.length - 1)]; DM.gunI = i;
   W.slots = [id, id === 'vex_p9' ? 'harrow_45' : 'vex_p9']; for (const w of W.slots) if (!W.state[w]) W.state[w] = { mag: WEAPONS[w].mag, reserve: META.reserveFor(w, WEAPONS[w].reserve) };
   W.state[id].mag = WEAPONS[id].mag; equip(0, true);
-  if (!quiet) FX.announce(i === GUN_LADDER.length - 1 ? 'FINAL GUN' : `GUN ${i + 1}/${GUN_LADDER.length}`, 'start');
+  if (!quiet) FX.announce(i === GUN_LADDER.length - 1 ? 'FINAL GUN' : `GUN ${i + 1}/${GUN_LADDER.length}`, i === GUN_LADDER.length - 1 ? 'streak' : 'start');
 }
 const DM_LOADOUTS = [['ASSAULT', 'ar7_lance', 'vex_p9'], ['HEAVY', 'hailstorm_mg', 'vex_p9'], ['MARKSMAN', 'longshot_bolt', 'harrow_45'], ['RUSH', 'kestrel_bp', 'bulldog_r6']];
 const CALLSIGNS = ['VIPER', 'ROOK', 'GHOST', 'NOMAD', 'HEX', 'BRAVO_7', 'KILO', 'RAZOR', 'SABLE', 'ONYX', 'WRAITH', 'JINX'];
 const dcOk = p => DEBUG || p === 'ar7_lance' || p === W.slots[0] || META.unlocked(progress).weapons.has(p);
 function deathCard() {
   const e = LS.byE;
-  $('dcWho').textContent = e?.callsign || (e ? ENEMY_TYPES[e.type].name.toUpperCase() : 'UNKNOWN');
+  $('dcWho').textContent = e?.callsign || (e ? ENEMY_TYPES[e.type].name.toUpperCase() : 'UNKNOWN'); $('dcWho').style.setProperty('--n', $('dcWho').textContent.length);
   $('dcHow').textContent = e ? `${(e.S.cls || 'rifle').toUpperCase()} · ${Math.round(e.pos.distanceTo(player.pos))} M` : '';
   if (DM.grace && DM.d <= 2) { const k = stats.kills - DM.k0; $('dcHow').textContent = DM.tdm ? `Your team ${DM.score.A} · Red ${DM.score.B}. First team to ${dmTarget()} wins!` : k > 0 ? `You have ${k} kill${k > 1 ? 's' : ''}. Keep going: first to ${dmTarget()} wins!` : `Everyone respawns. First to ${dmTarget()} kills wins!`; }
   const cur = W.slots[0], el = $('dcLo'); el.innerHTML = '';
   DM_LOADOUTS.forEach(([name, p], i) => {
     if (!dcOk(p) || DM.gun) return;
     const b = document.createElement('button'); b.className = p === (DM.next?.[0] || cur) ? 'on' : ''; b.dataset.i = i;
-    b.innerHTML = `<img src="${A.icons[p] || ''}" alt=""><span>${touch ? '' : `<kbd>${i + 1}</kbd>`}${name}<em>${WEAPONS[p].name.toUpperCase()}</em></span>${p !== cur ? '<small>+15 XP</small>' : ''}`;
+    b.innerHTML = `<i class="dcN">${touch ? '' : i + 1}</i><img class="gSil" src="${A.icons[p] || ''}" alt=""><b>${name}</b><span class="b2-cap">${WEAPONS[p].name.toUpperCase()}</span>${p !== cur ? '<small>+15 XP</small>' : ''}`;
     b.onclick = () => dcPick(i); el.append(b);
   });
-  DM.dcT = -1; dcFill(); $('dcGo').textContent = dcGoTxt(Math.ceil(DM.deadT));
+  DM.dcT = -1; dcFill(); $('dcGo').innerHTML = dcGoTxt(Math.ceil(DM.deadT));
   $('dcard').classList.add('show');
 }
-const dcGoTxt = t => (touch ? 'TAP ANYWHERE TO RESPAWN' : 'CLICK ANYWHERE OR PRESS SPACE TO RESPAWN') + (t > 0 ? ` · ${t}` : '');
+const dcGoTxt = t => (touch ? 'TAP ANYWHERE TO RESPAWN' : 'CLICK ANYWHERE OR PRESS <em>SPACE</em> TO RESPAWN') + (t > 0 ? ` · ${t}` : '');
 function dcPick(i) {
   const L = DM_LOADOUTS[i]; if (!L || !dcOk(L[1])) return;
   DM.next = [L[1], L[2]]; for (const b of $('dcLo').children) b.classList.toggle('on', +b.dataset.i === i); track('dcard', { k: 'loadout', w: L[1] });
@@ -942,15 +943,16 @@ function dmEnd(won) {
   questP('finish'); if (won) questP('win'); if (k >= 15) questP('rank');
   store.set('sz_dm_losses', won ? 0 : (Number(store.get('sz_dm_losses', 0)) || 0) + 1);   // v29.7: each loss in a row eases the next match a bit
   const lvl = dmLevel; if (won && !NET.on) { dmLevel++; store.set('sz_dm_level', dmLevel); META.profile.upPoints++; META.saveProfile(); } track('dm', { k: 'level', l: lvl, won });
-  $('end').classList.add('dm'); $('rankBadge').dataset.t = tier; $('rankBadge').textContent = DM.br ? (won ? 'LAST ONE STANDING · #1' : `#${DM.place} OF ${DM.nRows}`) : won ? `LEVEL ${lvl} CLEARED · ${tier}` : DM.tdm ? (DM.draw ? `DRAW ${DM.score.A}–${DM.score.B}` : `RED TEAM WINS ${DM.score.B}–${DM.score.A}`) : `#${DM.place} · ${DM.winner} WINS`;
-  $('tK').textContent = k; $('tKD').textContent = (k / Math.max(1, DM.d)).toFixed(1); $('tSt').textContent = DM.best; $('tC').textContent = dmC;
+  $('end').classList.add('dm'); $('rankBadge').dataset.t = tier; $('rankBadge').classList.toggle('won', !!won);   // UI v2 artboard 27: "WIN | GOLD" chip (no level-cleared notice)
+  $('rankBadge').innerHTML = `${UI2.ico('cup', 30)}<b>${UI2.esc(DM.br ? (won ? 'LAST ONE STANDING' : `#${DM.place} OF ${DM.nRows}`) : won ? 'WIN' : DM.tdm ? (DM.draw ? `DRAW ${DM.score.A}–${DM.score.B}` : `RED TEAM WINS ${DM.score.B}–${DM.score.A}`) : `#${DM.place} · ${DM.winner} WINS`)}</b><em>${tier}</em>`;
+  $('tK').textContent = k; $('tD').textContent = DM.d; $('tKD').textContent = (k / Math.max(1, DM.d)).toFixed(1); $('tSt').textContent = DM.best; $('tC').textContent = dmC;
   $('beatBest').textContent = rec ? '★ NEW PERSONAL BEST ★' : `${best - k + 1} more kill${best - k ? 's' : ''} to beat your best (${best})`; $('beatBest').classList.toggle('rec', rec);
   const stand = DM.tdm ? `BLUE ${DM.score.A}  ·  RED ${DM.score.B}` : dmRows().slice(0, 4).map((r, i) => `${i + 1}. ${r.name} ${r.k}`).join('  ·  ');
   showEnd(DM.br ? (won ? 'VICTORY · LAST ONE STANDING' : `ELIMINATED · #${DM.place} OF ${DM.nRows}`) : won ? `VICTORY · LEVEL ${lvl}` : DM.tdm ? (DM.draw ? `DRAW · ${tier} RANK` : `DEFEAT · RED TEAM WINS · ${tier} RANK`) : `DEFEAT · #${DM.place} OF ${DM.nRows} · ${tier} RANK`, `${stand}\n${k} KILLS · ${DM.d} deaths · K/D ${(k / Math.max(1, DM.d)).toFixed(1)} · best streak ${DM.best}\n+${dmC} ◎ · peak threat ${Math.round(director.peak * 7)}` + (rec ? '\n\n★ NEW PERSONAL BEST ★' : `\n\n${best - k + 1} more kill${best - k ? 's' : ''} to beat your best (${best})`), null, { failed: true });
-  const againLbl = won ? `▶ NEXT LEVEL ${dmLevel} · ${DM.hill ? 'HOLD THE HILL' : DM.gun ? GUN_LADDER.length + ' GUNS' : dmGoal(dmLevel) + (DM.tdm ? ' TEAM' : '') + ' KILLS'}` : `↻ RETRY LEVEL ${dmLevel} (REMATCH)`;
-  $('again').textContent = againLbl; $('again').className = 'go';
+  const againLbl = won ? 'NEXT MATCH' : 'REMATCH';
+  $('again').textContent = againLbl; $('again').className = 'b2-bt b2-by';
   if (!won) $('upBox').style.display = 'none';                                   // weapon upgrades are a victory reward
-  if (NET.on && DM.br && !won) { $('again').textContent = '▶ PLAY AGAIN · NEW MATCH'; $('again').className = 'go'; return; }
+  if (NET.on && DM.br && !won) { $('again').textContent = 'PLAY AGAIN'; $('again').className = 'b2-bt b2-by'; return; }
   if (NET.on) { netEndScreen(); return; }
   if (!TEST || RC.testNext) {                                                   // one more match after a notice (CANCEL = lobby), unless the player touches the end screen
     let n = Math.max(RC.dmRematch, RC.nextMatchWait ?? 10) + 1; const tick = () => { if (--n <= 0) { clearInterval(autoNextT); nextBar(null); $('again').click(); } else { $('again').textContent = `${againLbl} (${n})`; nextBar(n, false); } };
@@ -1436,7 +1438,7 @@ function controlsCard() {                                                       
   try { localStorage.setItem('sz_tutorial_done', '1'); } catch { /* blocked */ }
   let el = $('ctlCard'); if (!el) { el = document.createElement('div'); el.id = 'ctlCard'; document.body.appendChild(el); }
   const goal = mode === 'dm' ? (DM.hill ? `Hold the Hill: stand in the zone to score. First team to ${dmTarget()} wins` : DM.tdm ? `Team Deathmatch: first team to ${dmTarget()} kills wins` : DM.gun ? `Gun Run: every kill gives you the next gun. A kill with gun ${dmTarget()} wins` : `Free for all: first to ${dmTarget()} kills wins`) : 'Follow the arrow to the objective';
-  el.innerHTML = (touch ? '<b>LEFT STICK</b> move · <b>DRAG</b> aim · <b>FIRE</b> shoot' : '<b>WASD</b> move · <b>MOUSE</b> aim · <b>CLICK</b> shoot · <b>R</b> reload') + '<br>' + goal;
+  el.innerHTML = '<span class="ctl1">' + (touch ? '<b>LEFT STICK</b> move · <b>DRAG</b> aim · <b>FIRE</b> shoot' : '<b>WASD</b> move · <b>MOUSE</b> aim · <b>CLICK</b> shoot · <b>R</b> reload') + '</span>' + goal + '.';
   el.className = 'show'; clearTimeout(controlsCard.t); controlsCard.t = setTimeout(() => el.className = '', 5000);
 }
 function tutorialTick(dt) {
@@ -1490,7 +1492,7 @@ function render() {
 
 // ---------- HUD ----------
 function buildAbilityHud() {
-  $('abil').innerHTML = picks.map((p, i) => `<div class="slot pnl" id="ab${i}"><span class="k">${i ? 'F' : 'Q'}</span><span class="ic">${ABILITIES[p].icon}</span><span class="n">${ABILITIES[p].name.toUpperCase()}</span><div class="cd"></div></div>`).join('');
+  $('abil').innerHTML = picks.map((p, i) => `<div class="slot pnl" id="ab${i}"><span class="ic">${UI2.ico(AB_ICO[p], 24)}</span><span class="n"><span class="k">${i ? 'F' : 'Q'}</span> · ${ABILITIES[p].name.toUpperCase()}</span><div class="cd"></div></div>`).join('');
 }
 // DOM write cache: only touch the DOM when a value actually changed (no per-frame style/layout churn)
 const sT = (el, v) => { if (el._t !== v) { el._t = v; el.textContent = v; } };
@@ -1549,7 +1551,7 @@ function updateHud(prompt) {
   else if (breachRing >= 0) { ringK = breachRing; ringL = 'BREACHING'; }
   sC(H.ringw, 'on', ringK >= 0);
   if (ringK >= 0) { const rk = clamp(ringK, 0, 1), off = 251.3 * (1 - rk); if (H.ringp._o !== off) { H.ringp._o = off; H.ringp.setAttribute('stroke-dashoffset', off); } sT(H.ringt, `${Math.round(rk * 100)}%`); sT(H.ringl, ringL); }
-  sC(H.prompt, 'on', !!prompt && ringK < 0); sT(H.promptt, touch ? prompt.replace('HOLD E · ', 'HOLD ').replace('PRESS E · ', '') : prompt);
+  sC(H.prompt, 'on', !!prompt && ringK < 0); sT(H.promptt, prompt.replace('HOLD E · ', 'HOLD ').replace('PRESS E · ', ''));   // UI v2: the E keycap sits in front
   if (touch) touch.setUse(/HOLD E|PRESS E/.test(prompt) || ringK >= 0 ? /PRESS E/.test(prompt) ? 'TAKE' : (/BREACH/.test(prompt) || ringL === 'BREACHING' ? 'BREACH' : mission.objective === 'plant_hold' ? 'PLANT' : mission.objective === 'retrieve' ? 'GRAB' : 'DEFUSE') : null);
   sC(H.spot, 'on', spotted > 0 && mode !== 'dm'); sT(H.spot, `SPOTTED BY ${spotted}`);
   // overlays
@@ -1558,7 +1560,19 @@ function updateHud(prompt) {
   drawMinimap();
 }
 function hitMarker(kill, head) { hitmT = kill ? 0.45 : 0.2; $('hitm').className = `ov${kill ? ' kill' : head ? ' head' : ''}`; }
-function feed(msg, hs) { const d = document.createElement('div'); d.className = `pnl${hs ? ' hs' : ''}`; const k = msg.includes('▸'); d.innerHTML = `${k ? icon(hs ? 'headshot' : 'skull') : ''}<span></span>`; d.lastChild.textContent = msg.replace(' ✦', ''); $('feed').prepend(d); setTimeout(() => d.remove(), 4000); while ($('feed').children.length > 5) $('feed').lastChild.remove(); }
+function feedSide(n) {                                                           // kill feed colours (UI v2): you yellow, team-mates blue, everyone else red
+  if (n === 'YOU' || n === 'VOSS') return 'me';
+  const r = (DM.roster || []).find(x => x.name === n); if (r) return r.ally && DM.tdm ? 'ally' : 'foe';
+  if (NET.on) { for (const e of NET.ents.values()) if (e.name === n) return DM.tdm && e.team === NET.team ? 'ally' : 'foe'; }
+  return 'foe';
+}
+function feed(msg, hs) {
+  const d = document.createElement('div'), k = msg.includes('▸'), txt = msg.replace(' ✦', '');
+  if (k) { const [a, b] = txt.split(' ▸ '), sa = feedSide(a), sb = feedSide(b);
+    d.className = `pnl kf${sa === 'me' || sb === 'me' ? ' mine' : ''}`;
+    d.innerHTML = `<span class="${sa}"></span><span class="fi">${UI2.ico(hs ? 'star' : 'skull', 20)}</span><span class="${sb}"></span>`; d.firstChild.textContent = a; d.lastChild.textContent = b; }
+  else { d.className = `pnl${hs ? ' hs' : ''}`; d.innerHTML = '<span></span>'; d.lastChild.textContent = txt; }
+  $('feed').prepend(d); setTimeout(() => d.remove(), 4000); while ($('feed').children.length > 5) $('feed').lastChild.remove(); }
 function radio(who, text, dur) { if (mode === 'dm') return; RADIO.say(who, text, dur); }
 function radioOnce(key) { if (mode === 'dm' || !mission.radio[key]) return; RADIO.once(mission.id + ':' + key, mission.radio[key]); }
 function questP(kind, n = 1) {                                                   // quest progress + mid-match toast
@@ -1575,7 +1589,7 @@ function threatChip(reset) {                                                    
   el.firstChild.textContent = 'THREAT ' + t; el.className = reset ? 'ov' : 'ov up'; el.style.display = RC.adaptive ? '' : 'none';
   if (!reset) { void el.offsetWidth; el.className = 'ov up'; }
 }
-director.onRise = t => { if (running && !matchOver) { threatChip(false); if (t >= 3 && t % 2 === 1) FX.announce('ENEMIES ADAPTING', 'objective'); track('thr', { k: 'up', v: t, m: mission?.id }); } };
+director.onRise = t => { if (running && !matchOver) { threatChip(false); if (t >= 3 && t % 2 === 1) FX.announce('ENEMIES ADAPTING', 'start'); track('thr', { k: 'up', v: t, m: mission?.id }); } };
 function killTick(head, victim) { if (matchOver) return; if (mode === 'dm') { if (victim?.ident) victim.ident.d++; DM.boardDirty = true; if (DM.tdm) tdmScore('A'); if (DM.gun) { const k = stats.kills - DM.k0; if (k < GUN_LADDER.length) gunStep(k); } } director.kill(!!head, elapsed); questP('kill'); if (head) questP('head'); if (mode === 'dm') questP('dmkill'); questP('streak', director.state.streak); if (mode === 'dm') DM.coins += RC.dmCoinsPerKill * director.coinMul(); let n = 0; for (const e of enemies) if (e.alive) n++; if (n === 1) storyEv('last'); else if (n > 0 && n * 2 <= enemies.length && enemies.length > 4) storyEv('half'); }
 function storyEv(key) { if (mode === 'dm') return; RADIO.event(mission.id, key); }
 
@@ -1665,7 +1679,8 @@ function startMissionNow(idx, opts) {
 }
 function giftToast(g) {
   const d = document.createElement('div'); d.className = 'questToast';
-  d.innerHTML = `${icon('check')}<b>${g.cls} CLASS UNLOCKED</b><span></span>`; d.lastChild.textContent = `${WEAPONS[g.id].name} is yours to keep.`;
+  d.className = 'questToast gift';
+  d.innerHTML = `<b>${g.cls} CLASS UNLOCKED</b><span></span>`; d.lastChild.textContent = `${WEAPONS[g.id].name} is yours to keep`;
   document.body.append(d); sfx.coin?.(); setTimeout(() => d.remove(), 5000);
 }
 $('dcGo').onclick = dcRespawnNow;
@@ -1724,10 +1739,11 @@ function upgradeUI() {
   const box = $('upBox'); box.style.display = META.profile.upPoints > 0 ? '' : 'none'; if (META.profile.upPoints <= 0) return;
   const id = upgradeUI.sel && W.slots.includes(upgradeUI.sel) ? upgradeUI.sel : W.slots[0]; upgradeUI.sel = id;
   const u = META.upg(id), w = WEAPONS[id];
-  $('upTitle').innerHTML = `WEAPON UPGRADE · ${META.profile.upPoints} POINT${META.profile.upPoints > 1 ? 'S' : ''} · ` + W.slots.map(x => `<button class="upw${x === id ? ' on' : ''}" data-id="${x}">${WEAPONS[x].name.toUpperCase()}</button>`).join('');
+  $('upTitle').innerHTML = `<span class="upH"><b>WEAPON UPGRADE</b><em>${META.profile.upPoints} POINT${META.profile.upPoints > 1 ? 'S' : ''}</em></span>` + W.slots.map(x => `<button class="upw${x === id ? ' on' : ''}" data-id="${x}">${WEAPONS[x].name.toUpperCase()}</button>`).join('');
   $('upTitle').querySelectorAll('.upw').forEach(b => b.onclick = () => { upgradeUI.sel = b.dataset.id; upgradeUI(); });
-  $('upDmg').textContent = u.dmg >= META.UP_MAX ? 'DAMAGE MAXED' : `+ DAMAGE  ${Math.round(w.dmg * META.dmgMult(id))} → ${Math.round(w.dmg * (1 + (u.dmg + 1) * META.UP_DMG))}  (${u.dmg}/${META.UP_MAX})`;
-  $('upAmmo').textContent = u.ammo >= META.UP_MAX ? 'AMMO MAXED' : `+ AMMO  ${META.reserveFor(id, w.reserve)} → ${Math.round(w.reserve * (1 + (u.ammo + 1) * META.UP_AMMO))} RESERVE  (${u.ammo}/${META.UP_MAX})`;
+  const row = (t, max) => `<span>${t}</span><em>${max ? 'MAXED' : 'UPGRADE'}</em>`;
+  $('upDmg').innerHTML = row(u.dmg >= META.UP_MAX ? '+ DAMAGE' : `+ DAMAGE ${Math.round(w.dmg * META.dmgMult(id))} → ${Math.round(w.dmg * (1 + (u.dmg + 1) * META.UP_DMG))} <i>(${u.dmg}/${META.UP_MAX})</i>`, u.dmg >= META.UP_MAX);
+  $('upAmmo').innerHTML = row(u.ammo >= META.UP_MAX ? '+ AMMO' : `+ AMMO ${META.reserveFor(id, w.reserve)} → ${Math.round(w.reserve * (1 + (u.ammo + 1) * META.UP_AMMO))} <i>(${u.ammo}/${META.UP_MAX})</i>`, u.ammo >= META.UP_MAX);
   $('upDmg').disabled = u.dmg >= META.UP_MAX; $('upAmmo').disabled = u.ammo >= META.UP_MAX;
   $('upDmg').onclick = () => { if (META.upgrade(id, 'dmg')) { sfx.coin(); upgradeUI(); } };
   $('upAmmo').onclick = () => { if (META.upgrade(id, 'ammo')) { sfx.coin(); upgradeUI(); } };
@@ -1763,7 +1779,7 @@ function showEnd(title, text, nextIdx, { death = false, failed = false } = {}) {
   RADIO.debrief($('debrief'), mission.id, !title.startsWith('MISSION FAILED'));
   $('next').style.display = nextIdx !== null ? '' : 'none';
   $('trySurv').style.display = failed && !mode && (fails[missionIdx] || 0) >= 2 && progress >= 1 ? '' : 'none';
-  $('again').textContent = mode === 'dm' ? '↻ REMATCH' : failed ? '↻ RETRY' : 'REPLAY'; $('again').className = failed ? 'go' : '';
+  $('again').textContent = mode === 'dm' ? 'REMATCH' : failed ? 'RETRY' : 'REPLAY'; $('again').className = 'b2-bt' + (failed ? ' b2-by' : '');
   clearInterval(autoNextT);
   if (nextIdx !== null && !TEST) {                                              // win: next mission starts by itself unless the player touches anything
     let n = RC.autoNextSeconds + 1; const tick = () => { if (--n <= 0) { clearInterval(autoNextT); $('next').click(); } else $('next').textContent = `NEXT MISSION (${n})`; };
@@ -1772,55 +1788,61 @@ function showEnd(title, text, nextIdx, { death = false, failed = false } = {}) {
   } else $('next').textContent = 'NEXT MISSION';
   $('next').onclick = () => { unlockAudio(); selected = nextIdx; const nm = MISSIONS[nextIdx]; const route = !nm.routes ? 'default' : nm.routes[selRoute] ? selRoute : 'stealth'; startMission(nextIdx, { route, abilities: [] }); };   // straight in with the current kit; LOBBY to change it
   if (RC.v14ui) endV14(add); else $('end').classList.remove('v14e');
-  if (mode === 'dm') $('dmEnd').after($('endPlay')); else $('endQ').after($('endPlay'));
-  giftCard();   // v30: DM rematch/lobby sit right under the result tiles, always on screen (phones too)
-  const show = () => { endPage(1); $('end').classList.add('show'); $('end').querySelector('.card').scrollTop = 0; };
+  giftCard(); endXpFill(add);
+  const show = () => { endPage(1); $('end').classList.add('show'); };
   if (TEST) show(); else outro(title, show);
 }
 // v39: the match does not cut to the result. The world slows to a stop under a fading VICTORY / DEFEAT, then the result screen
 // comes in; CONTINUE (or 5 s) moves on to the what-next screen. Two short screens, no scrolling.
 let outroT = -1;
-function outro(title, then) {
-  const word = title.split(' · ')[0], lose = /DEFEAT|FAILED|OVER/.test(word);
-  let el = $('outro'); if (!el) { el = document.createElement('div'); el.id = 'outro'; el.innerHTML = '<b></b>'; document.body.append(el); }
-  el.className = lose ? 'lose' : ''; el.firstChild.textContent = word; void el.offsetWidth; el.classList.add('on');
+function outro(title, then) {                                                      // UI v2 artboards 24/25: VICTORY / DEFEAT word + YOUR SCORE panel
+  const word = title.split(' · ')[0], lose = /DEFEAT|FAILED|OVER|ELIMINATED/.test(word), dm = mode === 'dm';
+  let el = $('outro'); if (!el) { el = document.createElement('div'); el.id = 'outro'; el.className = 'b2'; document.body.append(el); }
+  const t = (k, id, c = '') => `<div class="${c}"><span>${k}</span><b>${$(id).textContent}</b></div>`;
+  el.innerHTML = `<div class="b2-stage"><b class="oW">${UI2.esc(word)}</b>${dm ? `<span class="oY">YOUR SCORE</span><div class="oP">${t('KILLS', 'tK')}${t('DEATHS', 'tD')}${t('K/D', 'tKD')}${t('STREAK', 'tSt', 'c')}</div>` : ''}</div>`;
+  el.className = 'b2' + (lose ? ' lose' : ''); void el.offsetWidth; el.classList.add('on');
   outroT = 0; clearTimeout(outro.t); FX.announce('', 'info');
-  outro.t = setTimeout(() => { el.classList.add('off'); outroT = -1; then(); setTimeout(() => { el.className = ''; }, 400); }, 1700);
+  outro.t = setTimeout(() => { el.classList.add('off'); outroT = -1; then(); setTimeout(() => { el.className = 'b2'; }, 400); }, dm ? 2600 : 1700);
 }
 const outroScale = () => outroT < 0 ? 1 : Math.max(0, 1 - outroT / 1.3);
 function endPage(n) {
   const E = $('end'); E.dataset.pg = n; clearTimeout(endPage.t);
   if (n === 1 && !TEST) { endPage.t = setTimeout(() => { if (E.dataset.pg === '1' && E.classList.contains('show')) endPage(2); }, 5000); }
-  if (n === 2) { const c = E.querySelector('.card'); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
 }
 $('endMore').onclick = () => endPage(2);
+$('eLobby').onclick = () => $('menuBtn').click();
+$('ePick').onclick = () => { sfx.coin?.(); $('end').classList.add('picked'); setTimeout(() => endPage(2), 380); };
+function endXpFill(add) {                                                          // UI v2 artboard 26: level hexagon + XP bar filling from where the match started
+  const L = META.XP_PER_LEVEL, xp = META.profile.xp, lv = META.level(), now = xp % L, from = Math.max(0, now - add), bar = $('eXpBar');
+  $('eLv').textContent = lv; $('eXpV').textContent = UI2.fmt(now); $('eXpMax').textContent = `/ ${UI2.fmt(L)} XP`; $('eXpAdd').textContent = add > 0 ? `+${UI2.fmt(add)} THIS MATCH` : '';
+  bar.style.transition = 'none'; bar.style.width = `${(from / L) * 100}%`; void bar.offsetWidth; bar.style.transition = ''; bar.style.width = `${(now / L) * 100}%`;
+}
 $('end').addEventListener('pointerdown', e => { if (e.target.closest?.('button') && e.target.id !== 'endMore' && $('end').dataset.pg === '1') clearTimeout(endPage.t); });   // busy with upgrades / double offer: stay
 function giftCard() {                                                              // v31: the unlock waiting tomorrow, right under the play buttons
   const el = $('endGift'), un = META.unlocked(progress).weapons, g = MODES.nextGift(id => un.has(id));
-  $('endPlay').after(el);
   if (!g) { el.style.display = 'none'; return; }
-  el.style.display = ''; el.innerHTML = `<img src="${A.icons[g.id] || ''}" alt=""><span><b>COME BACK TOMORROW</b><small>The ${g.cls} class unlocks: ${WEAPONS[g.id].name}, yours to keep</small></span>`;
+  el.style.display = ''; el.innerHTML = `<img class="gSil" src="${A.icons[g.id] || ''}" alt=""><span><b>COME BACK TOMORROW</b><small>The ${g.cls} class unlocks: ${WEAPONS[g.id].name}, yours to keep.</small></span>`;
   if (!giftCard.sent) { giftCard.sent = 1; track('gift', { k: 'shown', id: g.id }); }
 }
 function endV14(add) {                                                              // v14 end screen: coin count-up, timed double offer, quest bars
   const E = $('end'); E.classList.add('v14e'); $('adXP').style.display = 'none';
   const c = matchCoins, el = $('endCoins'); clearInterval(dblT);
-  if (c > 0) { let v = 0; const t0 = performance.now(); const up = () => { v = Math.min(c, Math.round(c * (performance.now() - t0) / 900)); el.innerHTML = `${icon('coin')} +${v}`; if (v < c && E.classList.contains('show')) requestAnimationFrame(up); }; el.innerHTML = `${icon('coin')} +0`; requestAnimationFrame(up); } else el.textContent = '';
+  if (c > 0) { let v = 0; const t0 = performance.now(); const up = () => { v = Math.min(c, Math.round(c * (performance.now() - t0) / 900)); el.textContent = `+${v}`; if (v < c && E.classList.contains('show')) requestAnimationFrame(up); }; el.textContent = '+0'; requestAnimationFrame(up); } else el.textContent = '';
   const b = $('dbl');
   if ((c > 0 || add > 0) && !xpDoubled) {
-    let n = 6; const tick = () => { if (--n <= 0) { clearInterval(dblT); b.style.display = 'none'; return; } b.innerHTML = `${icon('video')} DOUBLE COINS + XP <b>CLAIM ${n}S</b>`; };
+    let n = 6; const tick = () => { if (--n <= 0) { clearInterval(dblT); b.style.display = 'none'; return; } b.innerHTML = `<span>${UI2.ico('video', 20)}INCREASE X2 <b>${n}</b></span>`; };
     b.style.display = ''; tick(); dblT = setInterval(tick, 1000); track('dbl', { k: 'offer' });
     b.onclick = () => { clearInterval(dblT); b.style.display = 'none'; track('dbl', { k: 'watch' }); rewardedAd(() => {
       xpDoubled = true; META.profile.coins += c; const p2 = META.addXP(add); META.saveProfile(); if (p2.length) sfx.coin();
-      matchCoins = c * 2; el.innerHTML = `${icon('coin')} +${c * 2} · DOUBLED`; $('endXP').textContent = xpLine(add * 2, p2) + ' · DOUBLED'; track('dbl', { k: 'ok' }); }); };
+      matchCoins = c * 2; el.textContent = `+${c * 2}`; E.classList.add('doubled'); $('endXP').textContent = xpLine(add * 2, p2) + ' · DOUBLED'; track('dbl', { k: 'ok' }); }); };
   } else b.style.display = 'none';
-  if (RC.quests) { const qs = QUESTS.all(); $('endQ').innerHTML = `<div class="qh"><span>QUESTS</span><small>${qs.some(q => q.done && !q.claimed) ? 'CLAIM IN THE LOBBY' : 'NEW IN ' + QUESTS.resetsIn()}</small></div>` + qs.map(q => `<div class="q${q.done ? ' done' : ''}">${q.t.toUpperCase()} · ${q.p}/${q.n}<div class="qr"><div class="qb"><i style="width:${Math.round(q.p / q.n * 100)}%"></i></div></div></div>`).join(''); }
+  if (RC.quests) { const qs = QUESTS.all(); $('endQ').innerHTML = '<b class="eH2">QUESTS</b>' + qs.map(q => `<div class="q${q.done ? ' done' : ''}"><span>${q.id === 'w0' ? 'WEEKLY · ' : ''}${UI2.esc(q.t.toUpperCase())}</span><em>${q.done ? (q.claimed ? 'CLAIMED' : 'CLAIM IN THE LOBBY') : `${q.p} / ${q.n}`}</em><div class="qb"><i style="width:${Math.round(q.p / q.n * 100)}%"></i></div></div>`).join(''); }
   else $('endQ').textContent = '';
   const fbN = startMissionNow.n || 0, fbChips = !store.get('sz_fb_r', 0), fbText = fbN >= 2 && !store.get('sz_fb_done', 0) && !store.get('sz_fb_end', 0);
   $('fbEnd')?.remove();
   if (!TEST && (fbChips || fbText)) {   // v29.8 one-time one-tap reason chips (from match 1) + v29.2 one-time text line (from match 2)
     const f = document.createElement('div'); f.id = 'fbEnd';
-    if (fbChips) { f.append(fbChipRow('How was that match?', FB_END, 'end')); track('ui', { k: 'fbChips', where: 'end' }); }
+    if (fbChips) { f.append(fbChipRow('HOW WAS THAT MATCH?', FB_END, 'end')); track('ui', { k: 'fbChips', where: 'end' }); }
     if (fbText) {
       store.set('sz_fb_end', 1); track('ui', { k: 'fbEnd' });
       const w = document.createElement('div'); w.className = 'fbT';
@@ -1828,9 +1850,8 @@ function endV14(add) {                                                          
       f.append(w); w.querySelector('input').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') w.querySelector('button').click(); });
       w.querySelector('button').onclick = () => { const t = $('fbEndT').value.trim(); if (!t) return; sendFeedback(t, 'end'); w.innerHTML = '<span class="ok">Thanks! We read every message.</span>'; };
     }
-    $('adXP').parentElement.after(f);   // below RETRY/LOBBY so feedback never pushes the play buttons off a phone screen
+    f.className = 'b2-pn'; $('eR').append(f);   // UI v2 artboard 27: right column, under the quests
   }
-  $('menuBtn').classList.add('kgrey');
 }
 function pause() { if (!running || TEST || touch) return; doPause(); }
 function doPause() { if (!running) return; LS.pz++; music.pause(true); touch?.show(false); running = false; paused = true; mouse.l = false; showBoard(false); pauseFill(); $('pause').classList.add('show'); crazy.gameplay(false); }
@@ -1843,17 +1864,18 @@ function showStats(id) {
   $('wstats').innerHTML = `<span style="grid-column:1/3">${w.name.toUpperCase()} · ${w.cls.toUpperCase()}${w.auto ? ' · AUTO' : ''}</span>` +
     statRow(`DAMAGE${META.upg(id).dmg ? ' +' + META.upg(id).dmg : ''}`, w.dmg * META.dmgMult(id) / 1.5) + statRow('FIRE RATE', w.rpm / 9) + statRow('MAGAZINE', w.mag) + statRow('ACCURACY', 100 - w.spread * 1500) + statRow('RANGE', w.range / 3);
 }
-function weaponButtons(el, list, key) {
-  el.innerHTML = '';
-  for (const id of list) {
-    const b = document.createElement('button'); b.className = `wcard${loadout[key] === id ? ' on' : ''}`; b.dataset.id = id;
-    const lock = !META.unlocked(progress).weapons.has(id);
-    b.innerHTML = `<img src="${A.icons[id]}" alt=""><span>${lock ? '🔒 LV ' + META.unlockLevel(id) : WEAPONS[id].name.toUpperCase()}</span>`;
-    if (lock && !DEBUG) { b.disabled = true; b.title = `Unlocks at level ${META.unlockLevel(id)}`; }
+const AB_ICO = { smoke: 'cloud', dash: 'ff', flash: 'burst', sensor: 'radar', shield: 'shield', decoy: 'user', lockdown: 'lock', drone: 'drone' };
+function weaponButtons(el, list, key) {                                            // UI v2 artboard 04: skewed gun cards, the equipped one sits in the big slot
+  const un = META.unlocked(progress).weapons, I = id => `<img class="gSil" src="${A.icons[id]}" alt="">`;
+  const card = (id, cls) => { const lock = !un.has(id) && !DEBUG;
+    return `<button class="gc b2-sk ${cls}${loadout[key] === id ? ' on' : ''}${lock ? ' lock' : ''}" data-id="${id}"${lock ? ` disabled title="Unlocks at level ${META.unlockLevel(id)}"` : ''}><span class="b2-un wIn"><span class="b2-cd b2-it b2-up wN">${WEAPONS[id].name}</span><span class="wG">${I(id)}</span>${lock ? `<span class="b2-cd b2-it wL">${UI2.ico('lock', 16)} LV ${META.unlockLevel(id)}</span>` : ''}</span>${lock || loadout[key] === id ? '' : `<span class="wEd">${UI2.ico('edit', 18, 'stroke:#000;stroke-width:2.6')}</span>`}</button>`; };
+  if (key === 'primary') {
+    $('loBig').innerHTML = `<div class="wBig b2-sk"><div class="b2-un wIn"><span class="b2-cd b2-it b2-up wN">${WEAPONS[loadout.primary].name}</span><span class="wG">${I(loadout.primary)}</span></div></div>`;
+    el.innerHTML = list.filter(id => id !== loadout.primary).map((id, i) => card(id, "wP").replace("class=\"gc", `style="animation-delay:${i * 40}ms" class="gc`)).join('');
+  } else el.innerHTML = list.map(id => card(id, 'wS')).join('');
+  el.querySelectorAll('button').forEach(b => { const id = b.dataset.id;
     b.onclick = () => { loadout[key] = id; store.set('sz_loadout', loadout); weaponButtons(el, list, key); showStats(id); if (key === 'primary') setPreview(); };
-    b.onmouseenter = () => showStats(id);
-    el.append(b);
-  }
+    b.onmouseenter = () => showStats(id); });
 }
 function selectMission(i) {
   selected = i; const m = MISSIONS[i];
@@ -1871,7 +1893,7 @@ function selectMission(i) {
   mission = m; selAbilities = chosenAbilities().slice();
   $('abilities').innerHTML = '';
   for (const id of m.pool) {
-    const b = document.createElement('button'); b.dataset.id = id; b.textContent = `${ABILITIES[id].icon} ${ABILITIES[id].name.toUpperCase()}`;
+    const b = document.createElement('button'); b.dataset.id = id; b.className = 'abT b2-sk'; b.innerHTML = `<span class="b2-un">${UI2.ico(AB_ICO[id], 20)}<span class="b2-cd b2-it">${ABILITIES[id].name.toUpperCase()}</span></span>`;
     b.onclick = () => { const k = selAbilities.indexOf(id); if (k >= 0) selAbilities.splice(k, 1); else { if (selAbilities.length >= 2) selAbilities.shift(); selAbilities.push(id); } loadout.abilities[m.id] = selAbilities.slice(); store.set('sz_loadout', loadout); refreshAb(); preview?.perform('ab_' + id); };
     $('abilities').append(b);
   }
@@ -1891,6 +1913,7 @@ function openBriefing(step = 'agent') {
   buildChapters(); showChapter(Math.floor(selected / 3));
   for (const id of ['end', 'pause', 'loading', 'lobby', 'quick', 'shop', 'pass', 'profile']) $(id).classList.remove('show');
   $('hud').classList.remove('on'); $('brief').classList.add('show');
+  $('briefWallet').outerHTML = UI2.topRight({ coins: META.profile.coins, lv: META.level(), back: false }).replace('class="b2-tr"', 'class="b2-tr" id="briefWallet"');
   operativeButtons(); setPreview();
   flow.open(step);
 }
@@ -1906,6 +1929,8 @@ function buildChapters() {
   }
 }
 // rebrand: no campaign steps (mode/mission skipped)
+$('briefBack').firstChild.innerHTML = UI2.ico('back', 20) + 'BACK'; $('briefNext').firstChild.innerHTML = UI2.ico('next', 20) + 'NEXT'; $('start').firstChild.innerHTML = UI2.ico('play', 20) + 'DEPLOY';
+document.querySelectorAll('#brief .brTabs button').forEach(b => b.onclick = () => flow.open(b.dataset.s));
 const flow = createFlow({ $, skip: id => id === 'mode' || id === 'mission' || (id === 'agent' && [...META.unlocked(progress).operatives].length < 2 && !DEBUG), onExit: () => openLobby() });
 
 // ---------- input ----------
@@ -1968,8 +1993,9 @@ $('menuBtn').onclick = openLobby; $('pauseMenu').onclick = () => quitAsk();
 function quitAsk() {
   let el = $('quitAsk');
   if (!el) {
-    el = document.createElement('div'); el.id = 'quitAsk';
-    el.innerHTML = `<div class="qa"><h2>LEAVE THE MATCH?</h2><p>Your progress in this match will be lost.</p><div id="qaChips"></div><label for="qaText">How can we make Blastline better? <small>(optional)</small></label><textarea id="qaText" maxlength="500" rows="3" placeholder="Bugs, ideas, what felt bad…"></textarea><div class="qaB"><button id="qaStay" class="go">STAY</button><button id="qaLeave">LEAVE</button></div></div>`;
+    el = document.createElement('div'); el.id = 'quitAsk'; el.className = 'b2';      // UI v2 artboards 19 (leave match) and 20 (exit intent)
+    el.innerHTML = `<div class="b2-stage"><div class="qa b2-pn"><h2>LEAVE THE MATCH?</h2><p>Your progress in this match will be lost.</p><div class="qaGift" id="qaGift">${UI2.ico('star', 22)}<span></span></div><div id="qaChips"></div><label class="qaBox"><textarea id="qaText" maxlength="500" rows="2" placeholder="How can we make Blastline better?"></textarea><span class="b2-cap" id="qaN">0 / 500</span></label><div class="qaB"><button id="qaStay" class="b2-bt"><span>STAY</span></button><button id="qaLeave" class="b2-bt b2-br"><span>LEAVE</span></button></div></div></div>`;
+    el.querySelector('#qaText').addEventListener('input', e => { $('qaN').textContent = `${e.target.value.length} / 500`; });
     document.body.append(el);
     el.querySelector('#qaText').addEventListener('keydown', e => e.stopPropagation());   // typing never triggers game keys
     $('qaStay').onclick = () => { el.classList.remove('show'); track('ui', { k: 'quitStay' }); };
@@ -1987,10 +2013,12 @@ function setAsk(el, k) {                                                        
   el.dataset.k = k; const q = k === 'exit';
   el.querySelector('h2').textContent = q ? 'LEAVING ALREADY?' : 'LEAVE THE MATCH?';
   const un = META.unlocked(progress).weapons, g = MODES.nextGift(id => un.has(id));   // v31: remind what is waiting tomorrow
-  el.querySelector('p').textContent = (g ? `Come back tomorrow: the ${g.cls} class (${WEAPONS[g.id].name}) unlocks for free. ` : '') + (q ? 'Before you go: one line on what we should improve helps a lot.' : 'Your progress in this match will be lost.');
-  $('qaStay').textContent = q ? 'NO THANKS' : 'STAY'; $('qaLeave').textContent = q ? 'SEND' : 'LEAVE';
+  el.querySelector('p').textContent = q ? 'Before you go, one quick question.' : 'Your progress in this match will be lost.';
+  $('qaGift').style.display = g ? '' : 'none'; if (g) $('qaGift').querySelector('span').textContent = `Come back tomorrow: the ${g.cls} class (${WEAPONS[g.id].name}) unlocks for free.`;
+  $('qaStay').innerHTML = `<span>${q ? 'NO THANKS' : 'STAY'}</span>`; $('qaLeave').innerHTML = `<span>${q ? 'SEND' : 'LEAVE'}</span>`; $('qaLeave').className = 'b2-bt ' + (q ? 'b2-by' : 'b2-br');
+  $('qaN').textContent = `${$('qaText').value.length} / 500`;
   const c = $('qaChips'); c.textContent = '';
-  if (!store.get('sz_fb_rq', 0)) c.append(fbChipRow(q ? 'What made you want to leave?' : 'Why are you leaving?', FB_QUIT, k));
+  if (!store.get('sz_fb_rq', 0)) c.append(fbChipRow('WHY ARE YOU LEAVING?', FB_QUIT, k));
 }
 // v29.8 one-tap reasons: one tap sends ev='fb_reason' right away (no typing needed, works on phones). Once per player per place (end / quit+exit).
 const FB_END = [['fun', 'FUN'], ['hard', 'TOO HARD'], ['easy', 'TOO EASY'], ['boring', 'BORING'], ['lag', 'LAGGY'], ['controls', 'CONTROLS']];
@@ -2019,40 +2047,45 @@ document.addEventListener('mouseout', e => {
 });
 
 // ---------- settings ----------
-document.body.insertAdjacentHTML('beforeend', `<div id="settings" class="panel"><div class="card" style="min-width:min(420px,90vw)"><h2>SETTINGS</h2><div id="setRows"></div><button id="setClose" class="go">DONE</button></div></div>`);
-function settingsUI() {
-  const rows = [
-    ['sens', 'MOUSE SENSITIVITY', 'range', 0.3, 3, 0.05], ['touchSens', 'TOUCH SENSITIVITY', 'range', 0.3, 3, 0.05],
-    ['btnSize', 'BUTTON SIZE', 'range', 0.7, 1.5, 0.05], ['btnOpacity', 'BUTTON OPACITY', 'range', 0.3, 1, 0.05],
-    ['fireMode', 'TOUCH FIRING', 'select', ['button', 'auto']], ['aimAssist', 'AIM ASSIST', 'check'], ['quality', 'QUALITY', 'select', ['auto', 'low', 'high']],
-  ];
-  $('setRows').innerHTML = rows.map(([k, label, type, a, b, st]) => `<p style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span>${label}</span>${
-    type === 'range' ? `<input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${settings[k]}">` :
-    type === 'check' ? `<input type="checkbox" data-k="${k}" ${settings[k] ? 'checked' : ''}>` :
-    `<select data-k="${k}">${a.map(o => `<option ${settings[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`}</p>`).join('');
-  $('setRows').querySelectorAll('[data-k]').forEach(el => el.oninput = () => {
-    const k = el.dataset.k; settings[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
-    if (k === 'quality') settings.qUser = 1; if (k === 'fireMode') settings.fUser = 1;
-    store.set('sz_settings', settings); touch?.applySettings(); if (k === 'quality') { qLevel = settings.quality === 'high' ? 2 : 1; applyQuality(); }
-  });
-  $('setRows').insertAdjacentHTML('afterbegin', [['master', 'MASTER VOLUME'], ['music', 'MUSIC'], ['sfx', 'EFFECTS']].map(([k, label]) =>
-    `<p style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span>${label}</span><input type="range" data-a="${k}" min="0" max="1" step="0.05" value="${audio[k]}"></p>`).join('') +
-    `<p style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span>MUTE ALL SOUND <small style="opacity:.6">(M)</small></span><input type="checkbox" data-a="muted" ${audio.muted ? 'checked' : ''}></p>`);
-  $('setRows').querySelectorAll('[data-a]').forEach(el => el.oninput = () => { setAudio(el.dataset.a, el.type === 'checkbox' ? el.checked : Number(el.value)); muteIcons(); });
-  $('setRows').insertAdjacentHTML('beforeend', '<p style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span>INTERFACE TOUR</span><button id="setTour" type="button">REPLAY</button></p>');
-  $('setTour').onclick = () => { $('settings').classList.remove('show'); startOnboarding(true); };
-  $('settings').classList.add('show');
+function settingsUI() {                                                          // UI v2 artboard 09: four panels, skewed sliders, slab toggles, segmented buttons
+  const st = UI2.screen('settings', 'setV2'), el = $('settings');
+  const pct = (v, a, b) => Math.max(0, Math.min(100, (v - a) / (b - a) * 100));
+  const fmtV = (k, v) => ['master', 'music', 'sfx'].includes(k) ? Math.round(v * 100) : Number(v).toFixed(1);
+  const slider = (attr, k, label, v, a, b, stp) => `<div class="sRow"><span class="b2-lbl sL">${label}</span><div class="sTrk"><i class="sFill" style="width:${pct(v, a, b)}%"></i><i class="sKnob" style="left:calc(${pct(v, a, b)}% - 8px)"></i><input type="range" ${attr}="${k}" min="${a}" max="${b}" step="${stp}" value="${v}" aria-label="${label}"></div><span class="b2-cd b2-it sV">${fmtV(k, v)}</span></div>`;
+  const toggle = (attr, k, label, on) => `<label class="sRow"><span class="b2-lbl" style="flex:1">${label}</span><span class="sTog${on ? ' on' : ''}"><input type="checkbox" ${attr}="${k}" ${on ? 'checked' : ''} aria-label="${label.replace(/<[^>]+>/g, '')}"><i></i></span></label>`;
+  const seg = (k, label, opts) => `<div class="sRow sSeg"><span class="b2-lbl" style="flex:1">${label}</span><div class="sOpts">${opts.map(o => `<button type="button" class="b2-bt${settings[k] === o ? ' b2-by' : ''}" data-seg="${k}" data-v="${o}"><span>${o.toUpperCase()}</span></button>`).join('')}</div></div>`;
+  const pn = (x, y, w, title, rows) => `<div class="b2-pn sPn" style="left:${x}px;top:${y}px;width:${w}px"><div class="b2-cd b2-it b2-up sH">${title}</div>${rows}</div>`;
+  st.innerHTML = `<div class="b2-head"><div class="b2-title">SETTINGS</div></div>` + UI2.topRight({ coins: META.profile.coins, lv: META.level(), back: false })
+    + `<div id="setRows">`
+    + pn(44, 112, 560, 'AUDIO', slider('data-a', 'master', 'MASTER VOLUME', audio.master, 0, 1, 0.05) + slider('data-a', 'music', 'MUSIC', audio.music, 0, 1, 0.05) + slider('data-a', 'sfx', 'EFFECTS', audio.sfx, 0, 1, 0.05) + toggle('data-a', 'muted', 'MUTE ALL SOUND (M)', audio.muted))
+    + pn(44, 478, 560, 'GRAPHICS &amp; HELP', seg('quality', 'QUALITY', ['auto', 'low', 'high']) + `<div class="sRow sSeg"><span class="b2-lbl" style="flex:1">INTERFACE TOUR</span><button id="setTour" type="button" class="b2-bt b2-bc" style="height:36px;font-size:16px"><span>REPLAY</span></button></div>`)
+    + pn(644, 112, 590, 'MOUSE &amp; AIM', slider('data-k', 'sens', 'MOUSE SENSITIVITY', settings.sens, 0.3, 3, 0.05) + toggle('data-k', 'aimAssist', 'AIM ASSIST', settings.aimAssist))
+    + pn(644, 316, 590, 'TOUCH', slider('data-k', 'touchSens', 'TOUCH SENSITIVITY', settings.touchSens, 0.3, 3, 0.05) + slider('data-k', 'btnSize', 'BUTTON SIZE', settings.btnSize, 0.7, 1.5, 0.05) + slider('data-k', 'btnOpacity', 'BUTTON OPACITY', settings.btnOpacity, 0.3, 1, 0.05) + seg('fireMode', 'TOUCH FIRING', ['button', 'auto']))
+    + `</div><button id="setClose" class="b2-bt b2-by" style="right:44px;bottom:26px;height:52px;padding:0 40px;font-size:24px"><span>DONE</span></button>`;
+  const save = k => { if (k === 'quality') settings.qUser = 1; if (k === 'fireMode') settings.fUser = 1; store.set('sz_settings', settings); touch?.applySettings(); if (k === 'quality') { qLevel = settings.quality === 'high' ? 2 : 1; applyQuality(); } };
+  const paint = inp => {
+    const r = inp.closest('.sRow');
+    if (inp.type === 'range') { const p = pct(+inp.value, +inp.min, +inp.max); r.querySelector('.sFill').style.width = p + '%'; r.querySelector('.sKnob').style.left = `calc(${p}% - 8px)`; r.querySelector('.sV').textContent = fmtV(inp.dataset.k || inp.dataset.a, +inp.value); }
+    else r.querySelector('.sTog').classList.toggle('on', inp.checked);
+  };
+  st.querySelectorAll('[data-k]').forEach(inp => inp.oninput = () => { const k = inp.dataset.k; settings[k] = inp.type === 'checkbox' ? inp.checked : Number(inp.value); paint(inp); save(k); });
+  st.querySelectorAll('[data-a]').forEach(inp => inp.oninput = () => { setAudio(inp.dataset.a, inp.type === 'checkbox' ? inp.checked : Number(inp.value)); paint(inp); muteIcons(); });
+  st.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { const k = b.dataset.seg; settings[k] = b.dataset.v; st.querySelectorAll(`[data-seg=${k}]`).forEach(x => x.classList.toggle('b2-by', x === b)); save(k); });
+  $('setTour').onclick = () => { el.classList.remove('show'); startOnboarding(true); };
+  $('setClose').onclick = () => el.classList.remove('show');
+  el.classList.add('show');
 }
+UI2.screen('settings', 'setV2');                                                // created up front: other menus close it by id
 // ---------- sound on/off: lobby + pause buttons, M key, toast ----------
 const SPK = on => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="4 9 8 9 13 5 13 19 8 15 4 15 4 9"/>${on ? '<path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/>' : '<line x1="17" y1="9" x2="22" y2="14"/><line x1="22" y1="9" x2="17" y2="14"/>'}</svg>`;
-function muteIcons() { for (const id of ['lMute', 'pzMute']) { const b = $(id); if (b) { b.innerHTML = SPK(!audio.muted) + (id === 'pzMute' ? (audio.muted ? ' SOUND OFF' : ' SOUND ON') : ''); b.setAttribute('aria-label', audio.muted ? 'Unmute' : 'Mute'); b.classList.toggle('off', audio.muted); } } }
+function muteIcons() { for (const id of ['lMute', 'pzMute']) { const b = $(id); if (b) { b.innerHTML = id === 'pzMute' ? `<span>${UI2.ico(audio.muted ? 'mute' : 'sound', 20)}${audio.muted ? 'SOUND OFF' : 'SOUND ON'}</span>` : SPK(!audio.muted); b.setAttribute('aria-label', audio.muted ? 'Unmute' : 'Mute'); b.classList.toggle('off', audio.muted); } } }
 function muteToast(muted) {
   muteIcons(); let t = $('muteToast');
-  if (!t) { t = document.createElement('div'); t.id = 'muteToast'; t.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;padding:8px 16px;border-radius:8px;background:rgba(10,14,20,.82);color:#fff;font:600 14px/1.2 inherit;letter-spacing:.08em;display:flex;gap:8px;align-items:center;pointer-events:none;transition:opacity .3s'; document.body.append(t); }
-  t.innerHTML = SPK(!muted) + (muted ? 'SOUND OFF · PRESS M' : 'SOUND ON'); t.style.opacity = '1'; clearTimeout(muteToast.t); muteToast.t = setTimeout(() => { t.style.opacity = '0'; }, 1400);
+  if (!t) { t = document.createElement('div'); t.id = 'muteToast'; t.className = 'b2'; t.style.opacity = '0'; document.body.append(t); }
+  t.innerHTML = UI2.ico(muted ? 'mute' : 'sound', 22) + (muted ? 'SOUND OFF · PRESS M' : 'SOUND ON'); t.style.opacity = '1'; clearTimeout(muteToast.t); muteToast.t = setTimeout(() => { t.style.opacity = '0'; }, 1400);
 }
 $('lSettings').insertAdjacentHTML('beforebegin', '<button id="lMute" class="ico" type="button"></button>');
-$('pauseMenu').insertAdjacentHTML('afterend', '<button id="pzMute" type="button"></button>');
+$('pauseMenu').insertAdjacentHTML('afterend', '<button id="pzMute" class="b2-bt" type="button"></button>');
 $('lMute').onclick = () => { unlockAudio(); toggleMute(); muteIcons(); track('ui', { k: 'mute', on: audio.muted ? 1 : 0 }); };
 $('pzMute').onclick = () => { toggleMute(); muteIcons(); track('ui', { k: 'mute', on: audio.muted ? 1 : 0 }); };
 muteIcons();
@@ -2072,8 +2105,6 @@ function startOnboarding(force) {
   });
   return onboard.start({ force });
 }
-{ const b = document.createElement('button'); b.textContent = '⚙ SETTINGS'; b.onclick = settingsUI; $('pause').querySelector('.pzBtns').append(b); }
-$('setClose').onclick = () => $('settings').classList.remove('show');
 
 // ---------- briefing preview: the chosen operative, armed, idling; ability picks play their clip + effect ----------
 let preview = null, lobbyRoom = null;
@@ -2093,6 +2124,7 @@ async function setPreview() {
   if (running || (!scene && !inRoom)) return;
   const root = SkeletonUtils.clone(gltf.scene); toonify(root, { rim: 0x8fd8ff }); outline(root, { thick: 0.02 });
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  root.visible = !$('brief').classList.contains('show');                         // UI v2 loadout shows the flat agent instead (room blurred behind)
   const wid = loadout.primary, pist = SIDEARMS.includes(wid);
   const key = `${id}:${pist ? 'p' : 'r'}`; A.gunCal ??= {}; A.gunCal[key] ??= calibrateGun(gltf, pist ? 'shoot_pistol' : 'shoot');
   const gun = A.weapons[wid].clone(true); gun.matrixAutoUpdate = false; gun.matrix.copy(A.gunCal[key]); toonify(gun); outline(gun, { thick: 0.012 });
@@ -2128,14 +2160,14 @@ async function setPreview() {
   };
   window.__game.preview = preview;
 }
-function operativeButtons() {
-  $('operatives').innerHTML = '';
-  for (const [id, name] of Object.entries(OPERATIVES)) {
-    const b = document.createElement('button'); b.textContent = name.toUpperCase(); b.classList.toggle('on', loadout.operative === id);
-    if (!META.unlocked(progress).operatives.has(id)) { b.textContent = `🔒 ${name.toUpperCase()} · LV ${META.unlockLevel(id)}`; if (!DEBUG) b.disabled = true; }
-    b.onclick = () => { loadout.operative = id; store.set('sz_loadout', loadout); operativeButtons(); setPreview(); };
-    $('operatives').append(b);
-  }
+const OP_LOOK = { rhea: ['#2a5cf0', 'ASSAULT'], kade: ['#e5384a', 'HEAVY'], yuna: ['#2fd07a', 'RECON'], tomas: ['#ff8f1f', 'BREACHER'], amara: ['#a14bff', 'SCOUT'] };
+function operativeButtons() {                                                      // UI v2 artboard 03: agent rows, yellow = picked; the flat agent takes the picked colour
+  const un = META.unlocked(progress).operatives;
+  $('operatives').innerHTML = Object.entries(OPERATIVES).map(([id, name], i) => { const lock = !un.has(id) && !DEBUG, on = loadout.operative === id, [col, role] = OP_LOOK[id] || ['#2a5cf0', ''];
+    return `<button class="opRow b2-sk${on ? ' on' : ''}${lock ? ' lock' : ''}" data-id="${id}"${lock ? ' disabled' : ''} style="animation-delay:${i * 60}ms"><span class="b2-un opIn"><span class="opDot" style="background:${col}">${UI2.ico('user', 22, 'stroke:#000')}</span><span class="b2-cd b2-it b2-up opN">${name}</span><span class="b2-cd b2-it opR">${lock ? `LV ${META.unlockLevel(id)}` : role}</span>${lock ? UI2.ico('lock', 22) : on ? UI2.ico('check', 22) : ''}</span></button>`; }).join('');
+  $('operatives').querySelectorAll('button').forEach(b => b.onclick = () => { loadout.operative = b.dataset.id; store.set('sz_loadout', loadout); operativeButtons(); setPreview(); });
+  const col = (OP_LOOK[loadout.operative] || OP_LOOK.rhea)[0], f = $('agFig');
+  f.innerHTML = UI2.AGENT_SVG.replace(/#2a5cf0/g, col).replace('width="270" height="430"', 'width="500" height="500"'); f.classList.remove('in'); void f.offsetWidth; f.classList.add('in');
 }
 
 // ---------- lobby / shop / pass / profile ----------
@@ -2143,7 +2175,7 @@ const PANELS = ['lobby', 'pick', 'quick', 'brief', 'shop', 'pass', 'profile', 't
 function only(id) { for (const p of PANELS) $(p).classList.toggle('show', p === id); $('hud').classList.remove('on'); }
 function chips() {
   $('lvl').firstChild.textContent = `LV ${META.level()} `; $('lvlbar').firstElementChild.style.width = `${META.levelProgress() * 100}%`;
-  $('coins').innerHTML = `${icon('coin')} ${META.profile.coins.toLocaleString()}`; $('shopCoins').textContent = `◎ ${META.profile.coins}`;
+  $('coins').innerHTML = `${icon('coin')} ${META.profile.coins.toLocaleString()}`;
   $('lobbyOp').textContent = `${OPERATIVES[loadout.operative].toUpperCase()} · ${WEAPONS[loadout.primary].name.toUpperCase()} · ${META.CHARMS[META.profile.charm].name.toUpperCase()} CHARM`;
 }
 // PLAY: one screen, one tap. Next mission with the saved kit; loadout / mission pickers are optional.
@@ -2225,7 +2257,8 @@ function lobbyV14() {
 }
 function loginBanner(lc) {
   const d = document.createElement('div'); d.className = 'loginToast';
-  d.innerHTML = `${icon('supply-drop')} <b>DAY ${lc.day} CRATE</b> +${lc.coins} COINS<small>${[1, 2, 3, 4, 5, 6, 7].map(n => n <= lc.day ? '■' : '□').join(' ')} · tomorrow +${lc.tomorrow}</small>`;
+  d.className = 'loginToast b2';                                                   // UI v2 artboard 28: gold card, 7-day strip (past green, today gold)
+  d.innerHTML = `<div class="ltH">${UI2.ico('box', 30)}<b>DAY ${lc.day} CRATE</b><span>· +${lc.coins}</span></div><div class="ltD">${MODES.LOGIN_COINS.map((c, i) => `<i class="${i + 1 < lc.day ? 'got' : i + 1 === lc.day ? 'now' : ''}">${c}</i>`).join('')}</div><small>TOMORROW +${lc.tomorrow}</small>`;
   document.body.append(d); setTimeout(() => d.remove(), 5000);
 }
 function modeButtons() {
@@ -2234,33 +2267,76 @@ function modeButtons() {
   $('lSurv').disabled = progress < 1 && !DEBUG;
   $('lSurv').innerHTML = progress < 1 && !DEBUG ? `${icon('lock')} SURVIVAL` : `${icon('infinity')} SURVIVAL${MODES.survBest() ? ' · W' + MODES.survBest() : ''}`;
 }
-function openShop() {
+const CHARM_LOOK = { charm_none: ['#3a4560', '#222b3f', 'x'], charm_star: ['#ffd84a', '#c98a0a'], charm_die: ['#ffffff', '#e5384a'], charm_heart: ['#ff6b8a', '#b01a4a'], charm_ring: ['#2dd4e4', '#0b6a8a'],
+  charm_gem: ['#b06bff', '#4a1a9a'], charm_coin: ['#ffb347', '#d9570a'], charm_skull: ['#8a93a8', '#242b3b'], charm_bolt: ['#3df0ff', '#2a5cf0'] };
+const SPRAY_LOOK = { spray_gg: ['#2dd4e4', 'GG'], spray_hlv: ['#ff8f1f', 'HLV'], spray_star: ['#ffc928', '★'], spray_skull: ['#c9d3e3', '☠'], spray_heart: ['#ff6b8a', '♥'], spray_bolt: ['#3df0ff', 'ϟ'], spray_eye: ['#2fd07a', '◉'], spray_ez: ['#b06bff', 'EZ'], spray_voss: ['#e5384a', 'VOSS'] };
+function openShop(flash) {                                                         // UI v2 artboard 05: skewed charm cards with orange price slabs, spray tiles on the right
   only('shop'); chips();
-  const card = (id, it, vis) => {
-    const own = META.profile.owned.includes(id), eq = META.profile.charm === id || META.profile.spray === id;
-    const d = document.createElement('div'); d.className = `item${own ? ' own' : ''}${eq ? ' eq' : ''}`;
-    d.innerHTML = `${vis}<div>${it.name.toUpperCase()}</div>`;
-    const b = document.createElement('button'); b.textContent = eq ? 'EQUIPPED' : own ? 'EQUIP' : `BUY ◎${it.price}`; b.disabled = eq || (!own && META.profile.coins < it.price);
-    b.onclick = () => { if (own) META.equipItem(id); else if (META.buy(id)) sfx.coin(); openShop(); setPreview(); };
-    d.append(b); return d;
-  };
-  $('charms').innerHTML = ''; $('sprays').innerHTML = '';
-  for (const [id, it] of Object.entries(META.CHARMS)) $('charms').append(card(id, it, `<div class="sw" style="background:#${(it.color ?? 0xdddddd).toString(16).padStart(6, '0')}"></div>`));
-  for (const [id, it] of Object.entries(META.SPRAYS)) $('sprays').append(card(id, it, `<img src="${META.sprayDataURL(id)}" alt="">`));
+  const P = META.profile, el = $('shop');
+  const state = id => ({ own: P.owned.includes(id), eq: P.charm === id || P.spray === id });
+  const charm = ([id, it], i) => { const { own, eq } = state(id), [c1, c2, ic] = CHARM_LOOK[id] || ['#3a4560', '#222b3f'];
+    const act = eq ? '<span class="b2-cd b2-it shEq">EQUIPPED</span>' : own ? '<button class="b2-bt b2-bg shBtn"><span>EQUIP</span></button>'
+      : `<button class="shPrice b2-sk${P.coins < it.price ? ' poor' : ''}"><span class="b2-un b2-cd b2-it">${UI2.ico('coin', 16)}${it.price}</span></button>`;
+    return `<div class="item shC b2-sk${flash === id ? ' bought' : ''}" data-id="${id}" style="animation-delay:${i * 40}ms"><div class="b2-un shIn"><div class="shSw" style="background:linear-gradient(160deg,${c1},${c2})">${UI2.ico(ic || 'star', 36, 'stroke:#000;stroke-width:1.8')}</div><span class="b2-cd b2-it b2-up shN">${it.name}</span><div class="shAct">${act}</div></div></div>`; };
+  const spray = ([id, it], i) => { const { own, eq } = state(id), [col, g] = SPRAY_LOOK[id] || ['#fff', it.glyph];
+    const lab = eq ? 'EQUIPPED' : own ? 'EQUIP' : it.price ? `BUY · ${it.price}` : 'FREE';
+    return `<div class="item shS b2-sk${flash === id ? ' bought' : ''}" data-id="${id}" style="animation-delay:${i * 40}ms"><button class="b2-un shSIn${!own && P.coins < it.price ? ' poor' : ''}"><span class="b2-cd b2-it shG" style="color:${col}">${g}</span><span class="b2-cd b2-it shL${eq ? ' on' : ''}">${lab}</span><span class="vh">${it.name.toUpperCase()}</span></button></div>`; };
+  el.innerHTML = `<div class="b2-stage"><div class="b2-head"><div class="b2-title">SHOP</div><div class="shTabs"><button class="b2-sub on" data-t="c">CHARMS</button><button class="b2-sub" data-t="s">SPRAYS</button></div></div>${UI2.topRight({ coins: P.coins, lv: META.level() })}`
+    + `<span class="b2-lbl shH" style="left:44px">WEAPON CHARMS</span><div id="charms">${Object.entries(META.CHARMS).map(charm).join('')}</div>`
+    + `<span class="b2-lbl shH" style="left:830px">SPRAYS · PRESS T IN MATCH</span><div id="sprays">${Object.entries(META.SPRAYS).map(spray).join('')}</div>`
+    + `<span class="b2-cap shFoot">Coins come from matches, quests and the Battle Pass. Weapons unlock as you level up.</span></div>`;
+  el.querySelectorAll('.item').forEach(d => { const b = d.querySelector('button'); if (!b) return; b.onclick = () => { const id = d.dataset.id, { own } = state(id);
+    if (own) { META.equipItem(id); openShop(); } else if (META.buy(id)) { sfx.coin(); openShop(id); } else { d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake'); }
+    setPreview(); }; });
+  el.querySelectorAll('.shTabs button').forEach(b => b.onclick = () => { el.querySelectorAll('.shTabs button').forEach(x => x.classList.toggle('on', x === b)); const g = $(b.dataset.t === 'c' ? 'charms' : 'sprays'); g.classList.remove('hl'); void g.offsetWidth; g.classList.add('hl'); });
+  el.querySelector('[data-act=back]').onclick = openLobby;
 }
-function openPass() {
+function openPass() {                                                             // UI v2 artboard 06: two rows of skewed tier cards, 20 per page, pager for 21-40
   only('pass');
-  const lv = META.level();
-  $('passInfo').textContent = `LEVEL ${lv} · ${META.profile.xp % META.XP_PER_LEVEL}/${META.XP_PER_LEVEL} XP · every level pays a tier · ◎ ${META.profile.coins}\nEarn XP from kills, headshots, objectives, breaches, intel and wins.`;
-  $('passTrack').innerHTML = Array.from({ length: META.PASS_TIERS }, (_, i) => { const t = i + 1; return `<div class="tier${t <= META.profile.claimed ? ' got' : ''}${t % 5 === 0 ? ' big' : ''}">TIER ${t}<br>◎ ${META.tierCoins(t)}<br>${t <= META.profile.claimed ? '✓' : 'LV ' + (t + 1)}</div>`; }).join('');
+  const lv = META.level(), got = META.profile.claimed, xp = META.profile.xp % META.XP_PER_LEVEL;
+  const card = t => { const taken = t <= got, cur = t === got + 1, big = t % 5 === 0;
+    return `<div class="tier b2-sk${taken ? ' got' : cur ? ' cur' : ''}${big ? ' big' : ''}" style="animation-delay:${((t - 1) % 20) * 60}ms"><div class="b2-un tIn"><span class="b2-cd b2-it tN">TIER ${t}</span>${taken ? UI2.ico('check', 28, 'stroke-width:3') : UI2.ico('coin', 30)}<span class="b2-cd b2-it tV">${taken ? 'TAKEN' : UI2.fmt(META.tierCoins(t))}</span><span class="b2-cd b2-it tL">LV ${t + 1}</span></div></div>`; };
+  const page = n => `<div class="pPage" data-p="${n}"${n === (got >= 20 ? 1 : 0) ? '' : ' hidden'}>${[0, 1].map(r => `<div class="pRow" style="top:${218 + r * 202}px">${Array.from({ length: 10 }, (_, i) => card(n * 20 + r * 10 + i + 1)).join('')}</div>`).join('')}</div>`;
+  const st = $('pass'); st.innerHTML = `<div class="b2-stage"><div class="b2-head"><div class="b2-title">BATTLE PASS</div><span class="b2-sub" style="color:#ffc928;letter-spacing:.04em">SEASON 1</span></div>${UI2.topRight({ coins: META.profile.coins, lv })}`
+    + `<div class="pInfo"><div class="b2-cd b2-it pLine">LEVEL ${lv} · ${xp} / ${META.XP_PER_LEVEL} XP · every level pays a tier · ${UI2.ico('coin', 20)} ${UI2.fmt(META.profile.coins)} &nbsp;<span>Earn XP from kills, headshots and wins.</span></div><div class="b2-bar pBar"><i style="width:${xp / META.XP_PER_LEVEL * 100}%"></i></div></div>`
+    + `<div id="passTrack">${page(0)}${page(1)}</div>`
+    + `<div class="pFoot"><button class="b2-bt pMore"><span></span></button><span class="b2-cap">${META.PASS_TIERS} tiers · coins only, a bonus every 5th tier</span></div></div>`;
+  const more = st.querySelector('.pMore'), lab = () => { const p1 = !st.querySelector('.pPage[data-p="1"]').hidden; more.firstChild.innerHTML = p1 ? `${UI2.ico('back', 20)}TIERS 1 – 20` : `${UI2.ico('next', 20)}TIERS 21 – 40`; };
+  more.onclick = () => { st.querySelectorAll('.pPage').forEach(p => { p.hidden = !p.hidden; }); lab(); }; lab();
+  st.querySelector('[data-act=back]').onclick = openLobby;
 }
-function openProfile() {
+function openProfile() {                                                          // UI v2 artboard 07: agent card, stat slabs that count up, arsenal grid
   only('profile');
-  const T = META.profile.totals, un = META.unlocked(progress);
-  $('profStats').textContent = `LEVEL ${META.level()} · ${META.profile.xp} XP · ◎ ${META.profile.coins}\nWins ${T.wins} · Kills ${T.kills} · Headshots ${T.heads}`;
-  $('profUnlocks').textContent = [...PRIMARIES, ...SIDEARMS].map(w => `${WEAPONS[w].name}${un.weapons.has(w) ? ' ✓' : META.unlockLevel(w) ? ` (LV ${META.unlockLevel(w)})` : ''}`).join(' · ');
-  const open = META.filesOpen();
-  $('files').innerHTML = META.FILES.map(([t, b], i) => `<div class="file${i < open ? '' : ' lock'}"><b>${i < open ? t : '🔒 FILE ' + (i + 1)}</b><br>${i < open ? b : `Recover ${(i + 1) * 3} intel caches to open.`}</div>`).join('');
+  const T = META.profile.totals, un = META.unlocked(progress), lv = META.level(), xp = META.profile.xp % META.XP_PER_LEVEL;
+  const slab = (lab, v, col, coin) => `<div class="prSlab b2-sk"><div class="b2-un"><span class="b2-lbl">${lab}</span><b class="b2-cd b2-it" style="color:${col}">${coin ? UI2.ico('coin', 30) + ' ' : ''}<span data-n="${v}">0</span></b></div></div>`;
+  const arsenal = [...PRIMARIES, ...SIDEARMS].map(w => { const ok = un.weapons.has(w), ul = META.unlockLevel(w);
+    return `<div class="arRow${ok ? '' : ' lock'}"><span class="b2-cd b2-it b2-up">${WEAPONS[w].name}</span><span class="b2-cd b2-it">${ok ? UI2.ico('check', 18, 'stroke-width:3') : UI2.ico('lock', 16) + (ul ? ` LV ${ul}` : '')}</span></div>`; }).join('');
+  const el = $('profile');
+  el.innerHTML = `<div class="b2-stage"><div class="b2-head"><div class="b2-title">PROFILE</div></div>${UI2.topRight({ coins: META.profile.coins, lv })}`
+    + `<div class="b2-pn prCard"><div class="prAgent">${UI2.AGENT_SVG}</div><div class="prName b2-sk"><span class="b2-un b2-cd b2-it">${UI2.esc(store.get('sz_name', '') || 'PLAYER')}</span></div></div>`
+    + `<div class="prCol"><div class="prTop">${slab('LEVEL', lv, '#2dd4e4')}<div class="prXp"><span class="b2-lbl">XP · ${xp} / ${META.XP_PER_LEVEL}</span><div class="b2-bar"><i style="width:0" data-w="${xp / META.XP_PER_LEVEL * 100}%"></i></div></div>${slab('COINS', META.profile.coins, '#ffc928', 1)}</div>`
+    + `<div class="prTop">${slab('WINS', T.wins, '#fff')}${slab('KILLS', T.kills, '#fff')}${slab('HEADSHOTS', T.heads, '#ffc928')}</div>`
+    + `<span class="b2-lbl prH">ARSENAL</span><div class="prArs">${arsenal}</div></div></div>`;
+  el.querySelector('[data-act=back]').onclick = openLobby;
+  crazy.username?.().then(n => { if (n) el.querySelector('.prName span').textContent = n; }).catch(() => {});
+  requestAnimationFrame(() => { el.querySelectorAll('.prXp i').forEach(i => { i.style.width = i.dataset.w; }); });
+  const nums = [...el.querySelectorAll('[data-n]')], t0 = performance.now(), D = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900;
+  const tick = now => { const k = D ? Math.min(1, (now - t0) / D) : 1, e = 1 - (1 - k) ** 3; for (const n of nums) n.textContent = UI2.fmt(Math.round(+n.dataset.n * e)); if (k < 1 && el.classList.contains('show')) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+function openGuide() {                                                            // UI v2 artboard 08: PC keys, phone controls, modes, abilities
+  only('guide');
+  const kb = (keys, t) => `<div class="gK"><div class="gKeys">${keys.map(k => `<span class="b2-kb">${k}</span>`).join('')}</div><span>${t}</span></div>`;
+  const ph = (ic, t) => `<div class="gP">${ic}${t}</div>`, I = (k, w = 44) => UI2.ico(k, w);
+  const modes = [['ring', 'BATTLE ROYALE', 'Last one standing'], ['flag', 'TEAM DEATHMATCH', 'Most kills wins'], ['hill', 'HOLD THE HILL', 'Stand in the zone'], ['cross', 'FREE FOR ALL', 'Every kill counts'], ['gun', 'GUN RUN', 'Every kill, a new gun']];
+  const abil = [['cloud', 'SMOKE'], ['ff', 'DASH'], ['burst', 'FLASH'], ['radar', 'SENSOR'], ['shield', 'SHIELD'], ['user', 'DECOY'], ['lock', 'LOCKDOWN'], ['drone', 'DRONE']];
+  const el = $('guide');
+  el.innerHTML = `<div class="b2-stage"><div class="b2-head"><div class="b2-title">FIELD GUIDE</div></div>${UI2.topRight({ coins: META.profile.coins, lv: META.level() })}`
+    + `<div class="b2-pn gPn" style="left:44px;width:330px"><div class="gH">CONTROLS · PC</div>${kb(['W', 'A', 'S', 'D'], 'Move')}${kb(['MOUSE'], 'Aim')}${kb(['CLICK'], 'Shoot')}${kb(['R'], 'Reload')}${kb(['Q', 'F'], 'Abilities')}${kb(['T'], 'Spray')}${kb(['TAB'], 'Scoreboard')}${kb(['ESC'], 'Pause')}${kb(['M'], 'Mute')}</div>`
+    + `<div class="b2-pn gPn" style="left:394px;width:300px"><div class="gH">CONTROLS · PHONE</div><div class="gPs">${ph('<i class="gStick"></i>', 'Left stick moves')}${ph(I('dot'), 'Drag the right side to aim')}${ph('<i class="gFire"></i>', 'FIRE')}${ph(I('up2'), 'Jump')}${ph(I('redo'), 'Reload')}${ph(I('pause'), 'Pause')}</div></div>`
+    + `<div class="b2-pn gPn" style="left:714px;width:520px"><div class="gH">MODES</div><div class="gMs">${modes.map(([ic, n, t]) => `<div class="gM">${UI2.ico(ic, 26)}<span class="b2-cd b2-it b2-up">${n}</span><span class="b2-cap">${t}</span></div>`).join('')}</div>`
+    + `<div class="gH" style="margin:14px 0 10px">ABILITIES</div><div class="gAs">${abil.map(([ic, n], i) => `<div class="gA b2-sk" style="animation-delay:${i * 40}ms"><div class="b2-un">${UI2.ico(ic, 24)}<span class="b2-cd b2-it">${n}</span></div></div>`).join('')}</div></div></div>`;
+  el.querySelector('[data-act=back]').onclick = openLobby;
 }
 $('lPlay').onclick = () => {                                                       // first launch: PLAY drops straight into the mission-1 drill (tour stays in Settings)
   unlockAudio();
@@ -2275,9 +2351,9 @@ $('lLoadout').onclick = () => { openBriefing('agent'); };
 $('lDaily').onclick = () => { unlockAudio(); const d = MODES.dailyToday(progress, MISSIONS.length); selected = d.idx; startMission(d.idx, { route: MISSIONS[d.idx].routes ? d.route : 'default', abilities: [], mode: 'daily' }); };
 $('lSurv').onclick = () => { unlockAudio(); const i = (Math.random() * Math.min(progress, MISSIONS.length)) | 0; selected = i; startMission(i, { route: MISSIONS[i].routes ? 'assault' : 'default', abilities: [], mode: 'survival' }); };
 $('lShop').onclick = openShop; $('lPass').onclick = openPass; $('lProfile').onclick = openProfile; $('lSettings').onclick = settingsUI;
-$('lTutorial').onclick = () => { only('guide'); $('guide').querySelector('.card').scrollTop = 0; };
+$('lTutorial').onclick = openGuide;
 $('tpPlay').onclick = () => window.__replayTutorial?.();
-$('tpDoc').onclick = () => { only('guide'); $('guide').querySelector('.card').scrollTop = 0; };
+$('tpDoc').onclick = openGuide;
 document.querySelectorAll('.back').forEach(b => b.onclick = openLobby); 
 
 // ---------- weapon charm (viewmodel) + sprays ----------
@@ -2344,9 +2420,11 @@ function frame(now) {
 const NET = createNet(), mpUrl = () => serverUrl(Q, RC), _np = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, sp: 0, fl: 0, shot: 0, shotYaw: 0, shotPitch: 0, shotD: 0 };
 let netOnlineN = 0;
 const otherTeam = t => t === 'A' ? 'B' : 'A';
-function netMsgBox(txt) {                                                          // small centred status line (connecting / lost)
+function netMsgBox(txt, sub = '', frac = -1) {                                     // full-screen status (UI v2 artboard 22): big title, skewed bar, yellow sub line
   let el = $('dmLoad'); if (!txt) { el?.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'dmLoad'; document.body.append(el); } el.textContent = txt;
+  if (!el) { el = document.createElement('div'); el.id = 'dmLoad'; el.className = 'b2'; el.innerHTML = '<div class="b2-stage"><b class="dlT"></b><div class="dlW"><div class="dlBar"><i></i></div><span class="dlS"></span></div></div>'; document.body.append(el); }
+  el.querySelector('.dlT').textContent = txt; el.querySelector('.dlS').textContent = sub;
+  const bar = el.querySelector('.dlBar i'); bar.parentNode.classList.toggle('ind', frac < 0); if (frac >= 0) bar.style.width = `${Math.round(Math.min(1, frac) * 100)}%`;
 }
 async function netStart(def = false, direct = false) {   // direct (tests): join the room at once, no search                                               // PLAY: find real players for this mode; bots only when nobody is found
   if (netStart.busy) return;
@@ -2386,7 +2464,7 @@ function netFindPlayers() {                                                     
       if (netHumans()) { res(true); return; }
       const left = Math.ceil((wait - (performance.now() - t0)) / 1000);
       if (left <= 0) { res(false); return; }
-      netMsgBox(`FINDING PLAYERS… ${left}`); setTimeout(tick, 250);
+      netMsgBox('FINDING PLAYERS…', `BOTS JOIN IN ${left}`, (performance.now() - t0) / wait); setTimeout(tick, 250);
     };
     tick();
   });
@@ -2395,7 +2473,7 @@ async function netWake() {                                                      
   const http = mpUrl().replace(/^ws/, 'http'), t0 = performance.now();
   for (;;) {
     const left = Math.ceil(60 - (performance.now() - t0) / 1000); if (left <= 0) return false;
-    netMsgBox(`WAKING THE SERVER… ${left}s`);
+    netMsgBox('WAKING THE SERVER…', `${left}S`, 1 - left / 60);
     try { const r = await fetch(http, { cache: 'no-store', signal: AbortSignal.timeout?.(8000) }); if (r.ok && (await r.json()).ok) return true; } catch { /* still asleep */ }
     await new Promise(res => setTimeout(res, 2500));
   }
@@ -2477,8 +2555,8 @@ function brSetup() {
   for (const ne of NET.ents.values()) { if (ne.id === NET.me) continue; if (ne.bot && NET.host) netHostBot(ne); else if (ne.alive) netPuppet(ne); }
   brLootBuild(); brZoneFx();
   NET.ready = true; if (!DR.st) netSpawned(); DM.boardDirty = true;                  // on the ship: we spawn (server side) when we jump
-  FX.announce(DR.st === 'ride' ? 'JUMP WHEN YOU WANT · FIND A GUN · STAY IN THE ZONE' : 'DROP IN · FIND A GUN · STAY IN THE ZONE', 'start');
-  if (late) setTimeout(() => DM.br && NET.on && FX.announce('JOINED A MATCH IN PROGRESS · STAY IN THE ZONE', 'objective'), 2600);   // after the match-start banner
+  FX.announce(DR.st === 'ride' ? 'JUMP WHEN YOU WANT · FIND A GUN · STAY IN THE ZONE' : 'DROP IN · FIND A GUN · STAY IN THE ZONE', 'streak');
+  if (late) setTimeout(() => DM.br && NET.on && FX.announce('JOINED A MATCH IN PROGRESS · STAY IN THE ZONE', 'start'), 2600);   // after the match-start banner
 }
 function brSpot() {                                                                // a ground spot far from everyone already on the island
   const others = []; for (const e of [...enemies, ...allies]) if (e.alive) others.push(e.pos);
@@ -2807,7 +2885,7 @@ function netRows() {
   return rows.sort((a, b) => b.k - a.k || a.d - b.d);
 }
 function netMyKill(v, head) {                                                      // the server confirmed my kill: the usual kill feedback
-  const n = FX.streakTick(performance.now()); FX.killBanner(head ? 'HEADSHOT' : 'ELIMINATED', { head, streak: n }); FX.xpPop(META.XP.kill + (head ? META.XP.head : 0), head ? 'HEADSHOT' : 'KILL');
+  const n = FX.streakTick(performance.now()); FX.killBanner(head ? 'HEADSHOT' : 'ELIMINATED', { head, streak: n, xp: META.XP.kill + (head ? META.XP.head : 0) }); FX.xpPop(META.XP.kill + (head ? META.XP.head : 0), head ? 'HEADSHOT' : 'KILL');
   hitMarker(true, head); if (head) FEEL.hitStop = 0.06;
   dmKill(); stats.kills++; if (stats.kills === 1) track('kill1', { m: mission.id, t: Math.round(elapsed), o: 1 });
   killTick(head, null); matchXP.kills += META.XP.kill; if (head) matchXP.heads += META.XP.head; sfx.kill(stats.kills, head);
@@ -2897,7 +2975,7 @@ function netBecomeHost() {                                                      
 }
 function netEndScreen() {                                                          // the same room plays on: count down to the server's next round
   const lbl = n => `NEXT ROUND IN ${n}`; let n = Math.max(1, Math.round(NET.next || 12));
-  $('again').textContent = lbl(n); $('again').className = 'go';
+  $('again').textContent = lbl(n); $('again').className = 'b2-bt b2-by';
   nextBar(n, true);
   clearInterval(autoNextT); autoNextT = setInterval(() => { n = Math.max(0, n - 1); $('again').textContent = n ? lbl(n) : 'STARTING…'; nextBar(n, true); if (!n) clearInterval(autoNextT); }, 1000);
 }
@@ -2920,7 +2998,7 @@ async function netCount() {                                                     
 }
 
 // ---------- test / debug API ----------
-window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return DM.walkLog || (DM.walk && DM.walk.e ? { walking: +DM.walk.t.toFixed(1), dist: +DM.walk.e.pos.distanceTo(DM.walk.spot).toFixed(1) } : { walk: DM.walk, grace: DM.grace }); }, get allies() { return allies; }, tdmScore, ui: { board: showBoard, pause: () => { if (!running) return; doPause(); } },
+window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return DM.walkLog || (DM.walk && DM.walk.e ? { walking: +DM.walk.t.toFixed(1), dist: +DM.walk.e.pos.distanceTo(DM.walk.spot).toFixed(1) } : { walk: DM.walk, grace: DM.grace }); }, get allies() { return allies; }, tdmScore, ui: { board: showBoard, msg: netMsgBox, toasts: { login: loginBanner, gift: giftToast, mute: muteToast, quest: questToast }, pause: () => { if (!running) return; doPause(); } },
   errors, get ready() { return !!A.enemies; }, MISSIONS, WEAPONS, ABILITIES,
   async brPreview() { await brLoad(); const t0 = performance.now(); startMission(0, { route: 'default', abilities: [], mode: 'dm', dmMap: BR_IDX }); return { ms: Math.round(performance.now() - t0), nav: world.nav?.nodes?.length || 0 }; },
   view(x, y, z, tx, ty, tz, all = false) { manual = true; render.noCull = all; if (all) { for (const r of map.regions || []) for (const ob of r.objs) ob.visible = true; scene.fog.near = 2000; scene.fog.far = 3000; camera.far = 1200; camera.near = 1; camera.updateProjectionMatrix(); } camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); camera.updateMatrixWorld(); if (!all && map?.cull) map.cull(camera.position); renderer.info.autoReset = false; renderer.info.reset(); renderer.clear(); renderer.render(scene, camera); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },
@@ -2967,7 +3045,7 @@ const hillOn = () => teamsOn() && !!store.get('sz_hill', 0);                    
 const brOn = () => onlineOn() && !!store.get('sz_br', 0);
 const modeKey = () => brOn() ? 'br' : hillOn() ? 'hill' : teamsOn() ? 'tdm' : gunOn() ? 'gun' : 'dm';
 const MODE_NAME = { br: 'BATTLE ROYALE', tdm: 'TEAM DEATHMATCH', hill: 'HOLD THE HILL', dm: 'FREE FOR ALL', gun: 'GUN RUN' };
-const PVP_MODES = [['br', 'BATTLE ROYALE', 'skull', 'UP TO 50 · LAST ONE STANDING'], ['tdm', 'TEAM DEATHMATCH', 'squad', 'TEAM VS TEAM · MOST KILLS'], ['hill', 'HOLD THE HILL', 'flag', 'TEAM VS TEAM · STAND IN THE ZONE'], ['dm', 'FREE FOR ALL', 'skull', 'EVERY KILL COUNTS'], ['gun', 'GUN RUN', 'assault-rifle', 'EVERY KILL, A NEW GUN']];
+const PVP_MODES = [['br', 'BATTLE ROYALE', 'skull', 'UP TO 50 · LAST ONE STANDING'], ['tdm', 'TEAM DEATH MATCH', 'squad', 'TEAM VS TEAM · MOST KILLS'], ['hill', 'HOLD THE HILL', 'flag', 'TEAM VS TEAM · STAND IN THE ZONE'], ['dm', 'FREE FOR ALL', 'skull', 'EVERY KILL COUNTS'], ['gun', 'GUN RUN', 'assault-rifle', 'EVERY KILL, A NEW GUN']];
 const modeList = () => onlineOn() ? PVP_MODES : PVP_MODES.filter(m => m[0] !== 'br');   // battle royale needs the server (offline builds: the other four)
 function setModeKey(k) { k = String(k).replace(/^o(br|tdm|hill|dm|gun)$/, '$1'); store.set('sz_br', k === 'br' ? 1 : 0); playMode = 'dm'; store.set('sz_mode', 'dm'); store.set('sz_teams', k === 'tdm' || k === 'hill' ? 1 : 0); store.set('sz_gun', k === 'gun' ? 1 : 0); store.set('sz_hill', k === 'hill' ? 1 : 0); }
 function playMatch(def = false) { if (onlineOn()) netStart(def); else dmStart(def); }   // every PLAY / rematch / mode switch: look for real players first
@@ -2977,20 +3055,20 @@ function stripSetup() {
   for (const id of ['ssA', 'ssB', 'ssT', 'ssG', 'ssLa', 'ssLb']) SS[id] = $(id);
   SS.a = SS.b = SS.t = -1;
   SS.ssLa.textContent = DM.tdm ? 'BLUE' : 'KILLS'; SS.ssLb.textContent = DM.tdm ? 'RED' : DM.br ? 'ALIVE' : 'TARGET';
-  SS.ssG.textContent = DM.tdm || NET.on ? (DM.br ? 'ZONE MOVES IN' : `FIRST TO ${dmTarget()}`) : DM.br ? 'ZONE MOVES IN' : `LEVEL ${DM.level || 1}`; SS.zs = -1;
+  SS.ssG.textContent = DM.tdm || NET.on ? (DM.br ? 'ZONE MOVES IN' : `FIRST TO ${dmTarget()}`) : DM.br ? 'ZONE MOVES IN' : `LEVEL ${DM.level || 1} · FIRST TO ${dmTarget()}`; SS.zs = -1;
   document.body.classList.toggle('teams', !!DM.tdm);
 }
 function stripTick() {                                                             // allocation-free: only touches the DOM when a number changes
   if (!SS.ssA) stripSetup();
   const zs = DM.br && NET.zoneShrink > 0 ? 1 : 0, a = DM.tdm ? DM.score.A : stats.kills - DM.k0, b = DM.tdm ? DM.score.B : DM.br ? NET.alive || NET.ents.size : dmTarget(), t = Math.ceil(DM.br ? (zs ? NET.zoneShrink : NET.zoneNext) : clock);   // BR: the clock counts down the zone
-  if (DM.br && zs !== SS.zs) { SS.zs = zs; SS.ssG.textContent = zs ? 'ZONE CLOSING' : 'ZONE MOVES IN'; }
+  if (DM.br && zs !== SS.zs) { SS.zs = zs; SS.ssG.textContent = zs ? 'ZONE CLOSING' : 'ZONE MOVES IN'; SS.ssT.classList.toggle('zc', !!zs); }
   if (a !== SS.a) { SS.a = a; SS.ssA.textContent = a; }
   if (b !== SS.b) { SS.b = b; SS.ssB.textContent = b; }
   if (t !== SS.t) { SS.t = t; SS.ssT.textContent = mmss(t); SS.ssT.classList.toggle('low', t <= 30); }
 }
 function wslots() {                                                                // right-hand weapon column: slot keys + rendered gun icons
   const el = $('wslots'); if (!el) return;
-  el.innerHTML = W.slots.map((id, i) => `<div class="ws${i === W.cur ? ' on' : ''}" data-i="${i}"><img src="${A.icons[id] || ''}" alt=""><span class="k">${i + 1}</span></div>`).reverse().join('');
+  el.innerHTML = W.slots.map((id, i) => `<div class="ws${i === W.cur ? ' on' : ''}" data-i="${i}"><img src="${A.icons[id] || ''}" alt=""><span class="k">${i + 1}</span></div>`).join('');
   if (!touch) el.querySelectorAll('.ws').forEach(d => d.onmousedown = e => { e.stopPropagation(); if (running && +d.dataset.i !== W.cur) equip(+d.dataset.i); });   // desktop: click a slot (phones go through the touch layer)
 }
 function boardRows() {
@@ -2999,16 +3077,16 @@ function boardRows() {
   const bots = (DM.roster || []).map(r => ({ name: r.name, k: r.k, d: r.d, ally: !!r.ally, dead: !(r.e && r.e.alive) }));
   return [me, ...bots].sort((a, b) => b.k - a.k || a.d - b.d);
 }
-function boardHTML(compact) {
-  const rows = boardRows(), row = r => `<div class="br${r.me ? ' me' : ''}${r.dead ? ' dead' : ''}">${icon(r.dead ? 'skull' : 'user')}<span>${r.name}</span><b>${r.k}</b><i>${r.d}</i></div>`;
-  const head = '<div class="br bh"><span></span><span>PLAYER</span><b>K</b><i>D</i></div>';
-  if (!DM.tdm) return `<div class="bcol"><div class="bt">${DM.gun ? 'GUN RUN · ' + dmTarget() + ' GUNS' : 'FREE FOR ALL · FIRST TO ' + dmTarget()}</div>${head}${rows.map(row).join('')}</div>`;
-  const col = (ally, name, sc) => `<div class="bcol ${ally ? 'ta' : 'tb'}"><div class="bt"><span>${name}</span><b>${sc}</b></div>${compact ? '' : head}${rows.filter(r => r.ally === ally).map(row).join('')}</div>`;
-  return col(true, 'BLUE TEAM', DM.score.A) + (compact ? '' : `<div class="bmid"><em>TEAM DEATHMATCH</em><span>${(mission?.title || '').toUpperCase()}</span><small>${mmss(clock)}</small><span>FIRST TO ${dmTarget()}</span></div>`) + col(false, 'RED TEAM', DM.score.B);
+function boardHTML(compact) {                                                      // UI v2 artboards 15/16: team panels with a coloured top edge, you = yellow row, dead = red skull
+  const rows = boardRows(), row = r => `<div class="sbR${r.me ? ' me' : ''}${r.dead ? ' dead' : ''}"><span class="sbI">${UI2.ico(r.dead ? 'skull' : 'user', 18)}</span><span class="sbN">${r.me ? 'YOU' : r.name}</span><b>${r.k}</b><i>${r.d}</i></div>`;
+  const head = '<div class="sbH"><span class="sbI"></span><span class="sbN">PLAYER</span><b>K</b><i>D</i></div>';
+  if (!DM.tdm) return `<div class="sbP sbF"><div class="sbT"><span class="sbG">${DM.gun ? 'GUN RUN' : DM.br ? 'BATTLE ROYALE' : 'FREE FOR ALL'}</span><span class="sbS">${DM.br ? `${NET.alive || ''} ALIVE` : `FIRST TO ${dmTarget()}`}</span></div>${head}${rows.map(row).join('')}</div>`;
+  const col = (ally, name, sc) => `<div class="sbP ${ally ? 'ta' : 'tb'}"><div class="sbT"><span class="sbTn">${name}</span><b>${sc}</b></div>${head}${rows.filter(r => r.ally === ally).map(row).join('')}</div>`;
+  return col(true, 'BLUE TEAM', DM.score.A) + (compact ? '' : `<div class="sbM"><span class="sbG">${DM.hill ? 'HOLD THE HILL' : 'TEAM DEATHMATCH'}</span><span class="sbMap">${(mission?.title || '').toUpperCase()}</span><span class="sbClock">${mmss(clock)}</span><span class="b2-lbl">FIRST TO ${dmTarget()}</span></div>`) + col(false, 'RED TEAM', DM.score.B);
 }
 function showBoard(on) {
   const el = $('tabBoard'); if (!el) return;
-  if (on && mode === 'dm' && !matchOver) { el.innerHTML = boardHTML(false); el.classList.add('show'); clearInterval(showBoard.t); showBoard.t = setInterval(() => { if (el.classList.contains('show')) el.innerHTML = boardHTML(false); }, 500); }
+  if (on && mode === 'dm' && !matchOver) { el.innerHTML = boardHTML(false) + '<div class="sbHint b2-cap">Hold TAB to open · tap the score strip on phone</div>'; el.classList.add('show'); clearInterval(showBoard.t); showBoard.t = setInterval(() => { if (el.classList.contains('show')) el.innerHTML = boardHTML(false) + '<div class="sbHint b2-cap">Hold TAB to open · tap the score strip on phone</div>'; }, 500); }
   else { el.classList.remove('show'); clearInterval(showBoard.t); }
 }
 document.addEventListener('keydown', e => { if (e.code === 'Tab' && running) showBoard(true); });
@@ -3016,12 +3094,12 @@ document.addEventListener('keyup', e => { if (e.code === 'Tab') showBoard(false)
 $('sStrip').addEventListener('pointerdown', () => { const el = $('tabBoard'); showBoard(!el.classList.contains('show')); });
 function dcFill() {                                                                // death recap: killer, damage taken, killer's gun
   const e = LS.byE, ally = false, dmg = (DM.hits || []).slice(-6);
-  $('dcAv').innerHTML = icon('skull'); $('dcAv').className = 'av' + (ally ? ' ta' : '');
-  $('dcDmg').innerHTML = dmg.length ? dmg.map((h, i) => `<span class="${i === dmg.length - 1 ? 'last' : ''}">-${h}</span>`).join('') : '<span>—</span>';
+  $('dcAv').innerHTML = UI2.ico('skull', 40);
+  $('dcDmg').innerHTML = dmg.length ? dmg.map(h => `<span>-${h}</span>`).join('') : '<span>—</span>';
   const wid = e ? BOT_W[e.S.cls] || 'ar7_lance' : null;
   $('dcWimg').src = wid ? A.icons[wid] || '' : ''; $('dcWimg').style.visibility = wid ? 'visible' : 'hidden';
-  $('dcHow').textContent = e ? `${(WEAPONS[wid]?.name || e.S.cls || 'RIFLE').toUpperCase()} · ${Math.round(e.pos.distanceTo(player.pos))} M` : '';
-  $('dcKeys').style.display = touch ? 'none' : '';
+  $('dcHow').innerHTML = e ? `${UI2.esc((WEAPONS[wid]?.name || e.S.cls || 'RIFLE').toUpperCase())}<span class="dcM">${Math.round(e.pos.distanceTo(player.pos))} M</span>` : '';
+  $('dcKeys').style.display = touch ? 'none' : ''; $('dcard').classList.toggle('noKw', !e);
 }
 $('dcard').addEventListener('pointerdown', e => { if (!e.target.closest('#dcLo button')) dcRespawnNow(); });
 function killCam(dt) {                                                             // while dead: turn the camera toward whoever got you
@@ -3029,22 +3107,23 @@ function killCam(dt) {                                                          
   const ex = e.pos.x - player.pos.x, ez = e.pos.z - player.pos.z, ty = Math.atan2(-ex, -ez), tp = Math.atan2(e.pos.y + 1.2 - player.pos.y - CFG.eye, Math.hypot(ex, ez));
   let d = ty - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.yaw += d * Math.min(1, dt * 4); player.pitch += (tp - player.pitch) * Math.min(1, dt * 4);
 }
-function pauseFill() {
-  const dm = mode === 'dm';
-  $('pzMap').textContent = (mission?.title || '').toUpperCase(); $('pzIc').innerHTML = icon(dm ? 'skull' : 'flag');
-  $('pzMode').textContent = dm ? MODE_NAME[(DM.br ? 'br' : DM.hill ? 'hill' : DM.tdm ? 'tdm' : DM.gun ? 'gun' : 'dm')] : mode === 'survival' ? 'SURVIVAL' : mode === 'daily' ? 'DAILY' : 'STORY';
+function pauseFill() {                                                             // pause (UI v2 artboard 18): players list, mode cards, loadout for next spawn
+  const dm = mode === 'dm', cur = dm ? (DM.br ? 'br' : DM.hill ? 'hill' : DM.tdm ? 'tdm' : DM.gun ? 'gun' : 'dm') : 'story';
+  const IC = { br: 'ring', tdm: 'flag', hill: 'hill', dm: 'cross', gun: 'gun', story: 'flag' };
+  $('pzMap').textContent = (mission?.title || '').toUpperCase(); $('pzIc').innerHTML = UI2.ico(IC[cur], 44);
+  $('pzMode').textContent = dm ? MODE_NAME[cur] : mode === 'survival' ? 'SURVIVAL' : mode === 'daily' ? 'DAILY' : 'STORY';
   $('pzTime').textContent = mmss(mode === 'survival' ? elapsed : clock);
-  $('pzList').innerHTML = dm ? boardHTML(true) : `<div class="bcol"><div class="bt">${(mission?.title || '').toUpperCase()}</div><div class="br me">${icon('user')}<span>YOU</span><b>${stats.kills}</b><i></i></div></div>`;
-  const cur = dm ? (DM.br ? 'br' : DM.hill ? 'hill' : DM.tdm ? 'tdm' : DM.gun ? 'gun' : 'dm') : 'story';
-  $('pzModes').innerHTML = modeList().map(([k, n, ic, sub]) => `<div class="pzm m-${k}${k === cur ? ' cur' : ''}"><div class="art">${icon(ic)}</div><div class="nm">${icon(ic)}<span>${n}<small>${sub}</small></span><button data-m="${k}">${k === cur ? 'RESTART' : 'PLAY'}</button></div></div>`).join('');
+  const rows = dm ? dmRows() : [{ name: 'YOU', k: stats.kills, d: 0, me: true }];
+  $('pzList').innerHTML = rows.map(r => `<div class="pzR${r.me ? ' me' : ''}">${UI2.ico('user', 18)}<b>${UI2.esc(r.name)}</b><i>${r.k}</i><i class="d">${r.d}</i></div>`).join('');
+  $('pzModes').innerHTML = modeList().map(([k, n], i) => `<div class="pzm m-${k}${k === cur ? ' cur' : ''}" style="animation-delay:${i * 40}ms"><div class="pzmIn">${UI2.ico(IC[k], 54, 'stroke-width:1.6')}<b>${n}</b><button class="b2-bt${k === cur ? ' b2-by' : ''}" data-m="${k}"><span>${k === cur ? 'RESTART' : 'PLAY'}</span></button></div></div>`).join('');
   $('pzModes').querySelectorAll('button[data-m]').forEach(b => b.onclick = () => {   // v30.1: restart / mode switch needs a second tap (players lost running matches to one stray click)
     if (b.dataset.arm) { pzPlay(b.dataset.m); return; }
-    const t0 = b.textContent; b.dataset.arm = 1; b.textContent = 'SURE? TAP AGAIN'; b.classList.add('arm'); track('ui', { k: 'pzArm', m: b.dataset.m });
-    setTimeout(() => { delete b.dataset.arm; b.textContent = t0; b.classList.remove('arm'); }, 2500);
+    const t0 = b.innerHTML; b.dataset.arm = 1; b.innerHTML = '<span>SURE? TAP AGAIN</span>'; b.classList.add('arm'); track('ui', { k: 'pzArm', m: b.dataset.m });
+    setTimeout(() => { delete b.dataset.arm; b.innerHTML = t0; b.classList.remove('arm'); }, 2500);
   });
   const lo = $('pzLo'); lo.innerHTML = '';
-  $('pzLoH').style.display = dm ? '' : 'none';
-  if (dm) DM_LOADOUTS.forEach(([name, p], i) => { if (!dcOk(p)) return; const b = document.createElement('button'); b.className = p === (DM.next?.[0] || W.slots[0]) ? 'on' : ''; b.innerHTML = `<img src="${A.icons[p] || ''}" alt=""><span>${name}</span>`; b.onclick = () => { DM.next = [DM_LOADOUTS[i][1], DM_LOADOUTS[i][2]]; dmApplyLoadout(); pauseFill(); track('ui', { k: 'pzLoadout', w: p }); }; lo.append(b); });
+  $('pzLoW').style.display = dm && !DM.gun ? '' : 'none';
+  if (dm && !DM.gun) DM_LOADOUTS.forEach(([name, p], i) => { if (!dcOk(p)) return; const b = document.createElement('button'); b.className = p === (DM.next?.[0] || W.slots[0]) ? 'on' : ''; b.innerHTML = `<img class="gSil" src="${A.icons[p] || ''}" alt=""><b>${name}</b>`; b.onclick = () => { DM.next = [DM_LOADOUTS[i][1], DM_LOADOUTS[i][2]]; pauseFill(); track('ui', { k: 'pzLoadout', w: p }); }; lo.append(b); });
 }
 function pzPlay(k) {
   track('ui', { k: 'pzMode', m: k }); $('pause').classList.remove('show'); paused = false; unlockAudio();
@@ -3063,15 +3142,17 @@ function lobbyModes() {                                                         
   }
 }
 
-function modeMenu(on) {                                                            // full-screen mode picker (Blastline design system: skewed ink-outlined cards, yellow = selected)
+function modeMenu(on) {                                                            // full-screen mode picker (UI v2 artboard 02: five skewed colour cards, yellow outline = selected)
   let el = $('modeMenu');
   if (!on) { el?.classList.remove('show'); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'modeMenu'; document.body.append(el); el.addEventListener('pointerdown', e => { if (e.target === el) modeMenu(false); }); }
-  const cur = modeKey();
-  el.innerHTML = `<div class="mmBox"><div class="mmHead"><h2>SELECT MODE</h2>${onlineOn() ? `<span class="mmTag"><i></i>ONLINE PVP${netOnlineN ? ` · ${netOnlineN} ONLINE` : ''}</span>` : ''}<button class="mmX">BACK</button></div>`
-    + `<div class="mmGrid">${modeList().map(([k, n, ic, sub]) => `<button class="mmCard m-${k}${k === cur ? ' on' : ''}" data-m="${k}"><span class="mmIc">${icon(ic)}</span><b>${n}</b><small>${sub}</small><em>${k === cur ? 'SELECTED' : 'SELECT'}</em></button>`).join('')}</div>`
-    + `<p class="mmNote">${onlineOn() ? 'Real players first. Bots only fill in when nobody is found.' : 'Play against bots.'}</p></div>`;
-  el.querySelector('.mmX').onclick = () => modeMenu(false);
+  const st = UI2.screen('modeMenu'); el = $('modeMenu');
+  const cur = modeKey(), L = modeList(), x0 = 640 - (L.length * 236 - 26) / 2;
+  const IC = { br: 'ring', tdm: 'flag', hill: 'hill', dm: 'cross', gun: 'gun' };
+  st.innerHTML = `<div class="b2-head"><div class="b2-title">SELECT MODE</div>${onlineOn() ? `<span class="b2-sub">ONLINE PVP${netOnlineN ? ` · ${netOnlineN} ONLINE` : ''}</span>` : ''}</div>`
+    + UI2.topRight({ coins: META.profile.coins, lv: META.level() })
+    + L.map(([k, n, , sub], i) => `<button class="mmCard m-${k}${k === cur ? ' on' : ''}" data-m="${k}" style="left:${x0 + i * 236}px;animation-delay:${i * 60}ms"><span class="mmIn">${k === 'br' && onlineOn() ? '<span class="mmOn">ONLINE</span>' : ''}<span class="mmIc">${UI2.ico(IC[k], 92, 'stroke-width:1.6')}</span><span class="mmTx"><b>${n}</b><small class="b2-cap">${sub}</small><em>${k === cur ? 'SELECTED' : 'SELECT'}</em></span></span></button>`).join('')
+    + `<div class="mmNote b2-cap">${onlineOn() ? 'Real players first. Bots only fill in when nobody is found.' : 'Play against bots.'}</div>`;
+  st.querySelector('[data-act=back]').onclick = () => modeMenu(false);
   el.querySelectorAll('.mmCard').forEach(b => b.onclick = () => { const k = b.dataset.m; setModeKey(k); track('ui', { k: 'mode', m: k }); modeMenu(false); lobbyV14(); });
   el.classList.add('show');
 }

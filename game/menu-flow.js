@@ -11,7 +11,7 @@ export function createFlow({ $, skip, onExit, onEnter }) {
     $('stepTitle').textContent = STEPS.find(([id]) => id === step)[1];
     $('stepPips').textContent = `${i + 1} / ${live.length}`;
     const last = step === 'loadout';
-    $('briefNext').style.display = last || step === 'mode' ? 'none' : 'inline-block';
+    $('briefNext').style.display = last || step === 'mode' ? 'none' : '';
     $('start').style.display = last ? '' : 'none';
     onEnter?.(step);
   }

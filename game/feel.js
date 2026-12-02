@@ -24,16 +24,19 @@ const MAX_DMG = 24, XP_POOL = 6, ANN_POOL = 3;
 const DMG_LIFE = 0.82, XP_LIFE = 1.0;
 const STREAK_WINDOW = 4000;
 
-const KIND_COLOR = {
-  streak: '#ffd23b',
-  kill: '#ff3b47',
-  head: '#ffd23b',
-  objective: '#5fe6ff',
-  mission: '#ffd23b',
-  warn: '#ff3b47',
+const KIND_COLOR = {                                                              // UI v2 artboard 23 colours
+  streak: '#ffc928',
+  kill: '#ff6b6b',
+  head: '#ffc928',
+  objective: '#ffc928',
+  mission: '#ffc928',
+  warn: '#ff6b6b',
+  ally: '#6cc4ff',
   xp: '#3ddc84',
-  info: '#ffd23b',
+  info: '#ffc928',
+  start: '#ffffff',
 };
+const STREAK_NAME = ['', '', 'DOUBLE KILL', 'TRIPLE KILL', 'QUAD KILL'];
 
 const CSS = `
 .sz-feel{position:fixed;inset:0;overflow:hidden;pointer-events:none;font-family:Impact,"Haettenschweiler","Arial Narrow Bold","Franklin Gothic Heavy",sans-serif;contain:layout style}
@@ -250,7 +253,7 @@ export function damageNumber(screenX, screenY, amount, opts) {
   const d = slot.el;
   if (slot.life <= 0) dmgLive++;
   slot.life = DMG_LIFE;
-  d.textContent = amount;
+  d.textContent = o.head ? '-' + amount + '!' : '-' + amount;                     // UI v2: "-24", headshots "-48!"
   d.classList.toggle('head', !!o.head);
   d.classList.toggle('kill', !!o.kill);
   d.style.setProperty('--x', Math.round(screenX) + 'px');
@@ -262,15 +265,11 @@ export function damageNumber(screenX, screenY, amount, opts) {
 export function killBanner(text, opts) {
   if (!layer) return;
   const o = opts || {};
-  bannerText.textContent = text == null ? '' : text;
-  bannerEl.classList.toggle('head', !!o.head);
-  const s = o.streak | 0;
-  if (s > 1) {
-    bannerStreak.textContent = 'x' + s;
-    bannerStreak.style.display = 'inline-block';
-  } else {
-    bannerStreak.style.display = 'none';
-  }
+  const s = o.streak | 0;                                                          // UI v2: streak name in gold, "n STREAK · +xp XP" under it
+  bannerText.textContent = s > 1 ? (STREAK_NAME[s] || 'RAMPAGE') : text == null ? '' : text;
+  bannerEl.classList.toggle('head', !!o.head && s < 2);
+  bannerStreak.textContent = s > 1 ? (o.xp ? s + ' STREAK · +' + o.xp + ' XP' : s + ' STREAK') : o.xp ? '+' + o.xp + ' XP' : '';
+  bannerStreak.style.display = bannerStreak.textContent ? 'block' : 'none';
   bannerEl.style.animationName = nextAnim('sz-ban');
   bannerEl.classList.add('on');
 }
@@ -285,6 +284,7 @@ export function announce(text, kind) {
   a.style.opacity = '';
   a.textContent = text == null ? '' : text;
   a.style.color = KIND_COLOR[kind] || KIND_COLOR.info;
+  a.classList.toggle('go', a.textContent.endsWith('GO!') || a.textContent.startsWith('WELCOME BACK'));
   a.style.animationName = nextAnim('sz-ann');
   a.classList.add('on');
 }
@@ -297,8 +297,10 @@ export function xpPop(amount, label) {
   if (slot.life <= 0) xpLive++;
   slot.life = XP_LIFE;
 
-  slot.main.textContent = (amount >= 0 ? '+' : '') + amount + ' XP';
-  if (label) {
+  const hp = label === 'HEALTH';                                                  // UI v2: "+10 HEALTH" in green, XP in gold
+  slot.el.classList.toggle('hp', hp);
+  slot.main.textContent = (amount >= 0 ? '+' : '') + amount + (hp ? ' HEALTH' : ' XP');
+  if (label && !hp) {
     slot.small.textContent = label;
     slot.small.style.display = 'inline';
   } else {
@@ -306,7 +308,7 @@ export function xpPop(amount, label) {
   }
 
   const x = Math.round(vw * 0.5 + 36);
-  const y = Math.round(vh * 0.5 - 10 - (stack % XP_POOL) * 21);
+  const y = Math.round(vh * 0.5 - 10 - (stack % XP_POOL) * 28);
   slot.el.style.setProperty('--x', x + 'px');
   slot.el.style.setProperty('--y', y + 'px');
   slot.el.style.animationName = nextAnim('sz-xp');
@@ -320,13 +322,7 @@ export function streakTick(now) {
   else streak = Math.min(99, streak + 1);
   lastKillAt = t;
 
-  if (streak >= 2) {
-    announce(
-      streak === 2 ? 'DOUBLE KILL' : streak === 3 ? 'TRIPLE KILL' : streak === 4 ? 'QUAD KILL' : 'RAMPAGE',
-      'streak'
-    );
-  }
-  return streak;
+  return streak;                                                                  // the kill banner shows the streak name (UI v2)
 }
 
 export function lowHealth(k) {

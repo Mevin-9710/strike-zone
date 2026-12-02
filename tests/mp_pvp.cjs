@@ -38,7 +38,7 @@ const noErr = (n, c) => { const e = c.pg.errors.filter(x => !/favicon|404/.test(
     // 1. one mode list: five modes, each once, no "online" duplicates; the same five in the pause menu
     const A = await client(browser, { name: 'Alpha' });
     const menu = await A.pg.evaluate(() => { document.getElementById('lmsBtn').click(); return [...document.querySelectorAll('#modeMenu .mmCard')].map(b => b.dataset.m + ':' + b.querySelector('b').textContent); });
-    check('mode menu: BR, TDM, Hill, FFA, Gun Run, once each', menu.join() === 'br:BATTLE ROYALE,tdm:TEAM DEATHMATCH,hill:HOLD THE HILL,dm:FREE FOR ALL,gun:GUN RUN', menu.join());
+    check('mode menu: BR, TDM, Hill, FFA, Gun Run, once each', menu.join() === 'br:BATTLE ROYALE,tdm:TEAM DEATH MATCH,hill:HOLD THE HILL,dm:FREE FOR ALL,gun:GUN RUN', menu.join());
     check('mode menu: no ONLINE duplicates, no old dropdown', await A.pg.evaluate(() => !/ONLINE (TEAM|FREE|GUN|HOLD)/.test(document.getElementById('modeMenu').textContent) && !document.getElementById('lmsList')));
     await A.pg.evaluate(() => document.querySelector('#modeMenu .mmCard[data-m=dm]').click());
     check('picking a card closes the menu and sets the mode', await A.pg.evaluate(() => !document.getElementById('modeMenu').classList.contains('show') && __game.modeKey === 'dm' && /FREE FOR ALL/.test(document.getElementById('lmsBtn').textContent)));
