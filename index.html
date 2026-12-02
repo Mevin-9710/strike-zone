@@ -355,13 +355,13 @@
     </div>
   </div>
 
-  <div id="pause" class="panel"><div class="card">
-    <div class="pzList" id="pzList"></div>
-    <div class="pzMain">
-      <div class="pzHead"><span class="ic2" id="pzIc"></span><b id="pzMap">MAP</b><span id="pzMode">MODE</span><span class="sp"></span><span id="pzTime">0:00</span></div>
-      <div class="pzModes" id="pzModes"></div>
-      <div class="pzFoot"><div class="pzBtns"><button id="pauseMenu">QUIT TO LOBBY</button></div><div class="pzRight"><div class="dcH" id="pzLoH">LOADOUT</div><div class="lo" id="pzLo"></div><button id="resume" class="go">RESUME</button></div></div>
-    </div>
+  <div id="pause" class="panel b2 b2pan"><div class="b2-stage">
+    <div class="pzList b2-pn" id="pzList"></div>
+    <div class="pzHead"><span class="pzIc" id="pzIc"></span><div><b id="pzMode">MODE</b><span class="b2-lbl" id="pzMap">MAP</span></div><span id="pzTime">0:00</span></div>
+    <div class="pzModes" id="pzModes"></div>
+    <div class="pzBtns"><button id="pauseMenu" class="b2-bt b2-br"><span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>QUIT TO LOBBY</span></button></div>
+    <div class="pzLoW" id="pzLoW"><span class="b2-lbl" id="pzLoH">LOADOUT · APPLIES NEXT SPAWN</span><div class="pzLo" id="pzLo"></div></div>
+    <button id="resume" class="b2-bt b2-by"><span><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor"/></svg>RESUME</span></button>
   </div></div>
 
   <div id="end" class="panel"><div class="card" style="max-width:min(720px,94vw)">

@@ -2067,14 +2067,14 @@ function settingsUI() {                                                         
 UI2.screen('settings', 'setV2');                                                // created up front: other menus close it by id
 // ---------- sound on/off: lobby + pause buttons, M key, toast ----------
 const SPK = on => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="4 9 8 9 13 5 13 19 8 15 4 15 4 9"/>${on ? '<path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/>' : '<line x1="17" y1="9" x2="22" y2="14"/><line x1="22" y1="9" x2="17" y2="14"/>'}</svg>`;
-function muteIcons() { for (const id of ['lMute', 'pzMute']) { const b = $(id); if (b) { b.innerHTML = SPK(!audio.muted) + (id === 'pzMute' ? (audio.muted ? ' SOUND OFF' : ' SOUND ON') : ''); b.setAttribute('aria-label', audio.muted ? 'Unmute' : 'Mute'); b.classList.toggle('off', audio.muted); } } }
+function muteIcons() { for (const id of ['lMute', 'pzMute']) { const b = $(id); if (b) { b.innerHTML = id === 'pzMute' ? `<span>${UI2.ico(audio.muted ? 'mute' : 'sound', 20)}${audio.muted ? 'SOUND OFF' : 'SOUND ON'}</span>` : SPK(!audio.muted); b.setAttribute('aria-label', audio.muted ? 'Unmute' : 'Mute'); b.classList.toggle('off', audio.muted); } } }
 function muteToast(muted) {
   muteIcons(); let t = $('muteToast');
   if (!t) { t = document.createElement('div'); t.id = 'muteToast'; t.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;padding:8px 16px;border-radius:8px;background:rgba(10,14,20,.82);color:#fff;font:600 14px/1.2 inherit;letter-spacing:.08em;display:flex;gap:8px;align-items:center;pointer-events:none;transition:opacity .3s'; document.body.append(t); }
   t.innerHTML = SPK(!muted) + (muted ? 'SOUND OFF · PRESS M' : 'SOUND ON'); t.style.opacity = '1'; clearTimeout(muteToast.t); muteToast.t = setTimeout(() => { t.style.opacity = '0'; }, 1400);
 }
 $('lSettings').insertAdjacentHTML('beforebegin', '<button id="lMute" class="ico" type="button"></button>');
-$('pauseMenu').insertAdjacentHTML('afterend', '<button id="pzMute" type="button"></button>');
+$('pauseMenu').insertAdjacentHTML('afterend', '<button id="pzMute" class="b2-bt" type="button"></button>');
 $('lMute').onclick = () => { unlockAudio(); toggleMute(); muteIcons(); track('ui', { k: 'mute', on: audio.muted ? 1 : 0 }); };
 $('pzMute').onclick = () => { toggleMute(); muteIcons(); track('ui', { k: 'mute', on: audio.muted ? 1 : 0 }); };
 muteIcons();
@@ -2094,7 +2094,6 @@ function startOnboarding(force) {
   });
   return onboard.start({ force });
 }
-{ const b = document.createElement('button'); b.textContent = '⚙ SETTINGS'; b.onclick = settingsUI; $('pause').querySelector('.pzBtns').append(b); }
 
 // ---------- briefing preview: the chosen operative, armed, idling; ability picks play their clip + effect ----------
 let preview = null, lobbyRoom = null;
@@ -3094,22 +3093,23 @@ function killCam(dt) {                                                          
   const ex = e.pos.x - player.pos.x, ez = e.pos.z - player.pos.z, ty = Math.atan2(-ex, -ez), tp = Math.atan2(e.pos.y + 1.2 - player.pos.y - CFG.eye, Math.hypot(ex, ez));
   let d = ty - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.yaw += d * Math.min(1, dt * 4); player.pitch += (tp - player.pitch) * Math.min(1, dt * 4);
 }
-function pauseFill() {
-  const dm = mode === 'dm';
-  $('pzMap').textContent = (mission?.title || '').toUpperCase(); $('pzIc').innerHTML = icon(dm ? 'skull' : 'flag');
-  $('pzMode').textContent = dm ? MODE_NAME[(DM.br ? 'br' : DM.hill ? 'hill' : DM.tdm ? 'tdm' : DM.gun ? 'gun' : 'dm')] : mode === 'survival' ? 'SURVIVAL' : mode === 'daily' ? 'DAILY' : 'STORY';
+function pauseFill() {                                                             // pause (UI v2 artboard 18): players list, mode cards, loadout for next spawn
+  const dm = mode === 'dm', cur = dm ? (DM.br ? 'br' : DM.hill ? 'hill' : DM.tdm ? 'tdm' : DM.gun ? 'gun' : 'dm') : 'story';
+  const IC = { br: 'ring', tdm: 'flag', hill: 'hill', dm: 'cross', gun: 'gun', story: 'flag' };
+  $('pzMap').textContent = (mission?.title || '').toUpperCase(); $('pzIc').innerHTML = UI2.ico(IC[cur], 44);
+  $('pzMode').textContent = dm ? MODE_NAME[cur] : mode === 'survival' ? 'SURVIVAL' : mode === 'daily' ? 'DAILY' : 'STORY';
   $('pzTime').textContent = mmss(mode === 'survival' ? elapsed : clock);
-  $('pzList').innerHTML = dm ? boardHTML(true) : `<div class="bcol"><div class="bt">${(mission?.title || '').toUpperCase()}</div><div class="br me">${icon('user')}<span>YOU</span><b>${stats.kills}</b><i></i></div></div>`;
-  const cur = dm ? (DM.br ? 'br' : DM.hill ? 'hill' : DM.tdm ? 'tdm' : DM.gun ? 'gun' : 'dm') : 'story';
-  $('pzModes').innerHTML = modeList().map(([k, n, ic, sub]) => `<div class="pzm m-${k}${k === cur ? ' cur' : ''}"><div class="art">${icon(ic)}</div><div class="nm">${icon(ic)}<span>${n}<small>${sub}</small></span><button data-m="${k}">${k === cur ? 'RESTART' : 'PLAY'}</button></div></div>`).join('');
+  const rows = dm ? dmRows() : [{ name: 'YOU', k: stats.kills, d: 0, me: true }];
+  $('pzList').innerHTML = rows.map(r => `<div class="pzR${r.me ? ' me' : ''}">${UI2.ico('user', 18)}<b>${UI2.esc(r.name)}</b><i>${r.k}</i><i class="d">${r.d}</i></div>`).join('');
+  $('pzModes').innerHTML = modeList().map(([k, n], i) => `<div class="pzm m-${k}${k === cur ? ' cur' : ''}" style="animation-delay:${i * 40}ms"><div class="pzmIn">${UI2.ico(IC[k], 54, 'stroke-width:1.6')}<b>${n}</b><button class="b2-bt${k === cur ? ' b2-by' : ''}" data-m="${k}"><span>${k === cur ? 'RESTART' : 'PLAY'}</span></button></div></div>`).join('');
   $('pzModes').querySelectorAll('button[data-m]').forEach(b => b.onclick = () => {   // v30.1: restart / mode switch needs a second tap (players lost running matches to one stray click)
     if (b.dataset.arm) { pzPlay(b.dataset.m); return; }
-    const t0 = b.textContent; b.dataset.arm = 1; b.textContent = 'SURE? TAP AGAIN'; b.classList.add('arm'); track('ui', { k: 'pzArm', m: b.dataset.m });
-    setTimeout(() => { delete b.dataset.arm; b.textContent = t0; b.classList.remove('arm'); }, 2500);
+    const t0 = b.innerHTML; b.dataset.arm = 1; b.innerHTML = '<span>SURE? TAP AGAIN</span>'; b.classList.add('arm'); track('ui', { k: 'pzArm', m: b.dataset.m });
+    setTimeout(() => { delete b.dataset.arm; b.innerHTML = t0; b.classList.remove('arm'); }, 2500);
   });
   const lo = $('pzLo'); lo.innerHTML = '';
-  $('pzLoH').style.display = dm ? '' : 'none';
-  if (dm) DM_LOADOUTS.forEach(([name, p], i) => { if (!dcOk(p)) return; const b = document.createElement('button'); b.className = p === (DM.next?.[0] || W.slots[0]) ? 'on' : ''; b.innerHTML = `<img src="${A.icons[p] || ''}" alt=""><span>${name}</span>`; b.onclick = () => { DM.next = [DM_LOADOUTS[i][1], DM_LOADOUTS[i][2]]; dmApplyLoadout(); pauseFill(); track('ui', { k: 'pzLoadout', w: p }); }; lo.append(b); });
+  $('pzLoW').style.display = dm && !DM.gun ? '' : 'none';
+  if (dm && !DM.gun) DM_LOADOUTS.forEach(([name, p], i) => { if (!dcOk(p)) return; const b = document.createElement('button'); b.className = p === (DM.next?.[0] || W.slots[0]) ? 'on' : ''; b.innerHTML = `<img class="gSil" src="${A.icons[p] || ''}" alt=""><b>${name}</b>`; b.onclick = () => { DM.next = [DM_LOADOUTS[i][1], DM_LOADOUTS[i][2]]; pauseFill(); track('ui', { k: 'pzLoadout', w: p }); }; lo.append(b); });
 }
 function pzPlay(k) {
   track('ui', { k: 'pzMode', m: k }); $('pause').classList.remove('show'); paused = false; unlockAudio();
