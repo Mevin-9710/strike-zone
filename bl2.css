@@ -76,6 +76,7 @@
 @keyframes b2-slide-up{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
 @keyframes b2-slide-in-r{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
 @keyframes b2-slide-in-l{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+@keyframes b2-rise{from{opacity:0;translate:0 24px}to{opacity:1;translate:0 0}}   /* uses translate, so skewed elements keep their transform */
 @keyframes b2-fade{from{opacity:0}to{opacity:1}}
 @keyframes b2-shake{20%{transform:translateX(-4px)}40%{transform:translateX(4px)}60%{transform:translateX(-3px)}80%{transform:translateX(2px)}}
 @keyframes b2-slam{0%{opacity:0;transform:scale(1.15)}60%{opacity:1;transform:scale(1)}70%{transform:translateX(-6px)}80%{transform:translateX(6px)}90%{transform:translateX(-3px)}100%{transform:none}}
@@ -105,3 +106,34 @@
 #loading #lbar>i::after{content:"";position:absolute;top:0;bottom:0;left:0;width:22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.65),transparent);animation:b2-shimmer 1.4s linear infinite}
 #loading #lbar::after{display:none!important}
 @media (prefers-reduced-motion:reduce){#loading #lbar>i::after{animation:none;display:none}}
+
+/* ===== shared top-right wallet + BACK (every menu) ===== */
+.b2-tr{right:0;top:0;display:flex;align-items:flex-start}
+.b2-wallet{display:flex;align-items:center;gap:18px;height:56px;padding:0 24px 0 34px;background:#0d1424;clip-path:polygon(18px 0,100% 0,100% 100%,0 100%);border-bottom:3px solid #000}
+.b2-coins{display:inline-flex;align-items:center;gap:8px;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+.b2-lv{font-size:22px;font-weight:800;color:var(--b2-cyan)}
+.b2-tr .b2-back{height:56px;margin:0 22px 0 10px;padding:0 26px;font-size:20px}
+.b2-head{left:44px;top:26px;display:flex;align-items:flex-end;gap:30px}
+.b2-head .b2-title{background:var(--b2-gold);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000)}
+.b2-sub{font:italic 700 24px/1 'Barlow Condensed',sans-serif;color:var(--b2-cyan);letter-spacing:.08em;text-shadow:0 2px 0 #000;text-transform:uppercase;padding-bottom:6px}
+
+/* ===== 02 Select mode ===== */
+#modeMenu.b2-screen{z-index:60}
+#modeMenu .mmCard{top:210px;width:210px;height:330px;padding:0;border:3px solid #000;box-shadow:6px 6px 0 #000;overflow:hidden;transform:skewX(-8deg);text-align:left;
+  animation:b2-rise 280ms ease-out both;transition:translate var(--t-press) ease-out,scale 80ms ease-in,filter var(--t-press) ease-out,outline-color 200ms}
+#modeMenu .mmCard:hover{translate:0 -4px;filter:brightness(1.08)}
+#modeMenu .mmCard.on{outline:4px solid #ffc928;outline-offset:4px;translate:0 -4px}
+#modeMenu .mmCard:active{scale:.97}
+#modeMenu .mmIn{position:absolute;inset:0;padding:18px 18px 16px;display:flex;flex-direction:column;justify-content:space-between;transform:skewX(8deg)}
+#modeMenu .mmOn{position:absolute;left:12px;top:12px;font:italic 800 14px/1 'Barlow Condensed',sans-serif;background:var(--b2-cyan);color:#000;padding:3px 8px;border:2px solid #000}
+#modeMenu .mmIc{align-self:center;margin-top:30px;opacity:.9;color:#000}
+#modeMenu .mmTx{display:flex;flex-direction:column;gap:8px}
+#modeMenu .mmTx b{font:italic 800 34px/.95 'Barlow Condensed',sans-serif;text-transform:uppercase;color:#fff;text-shadow:0 3px 0 #000}
+#modeMenu .mmTx small{color:#fff;text-shadow:0 1px 0 #000;text-transform:uppercase}
+#modeMenu .mmTx em{font:italic 800 16px/1.2 'Barlow Condensed',sans-serif;background:rgba(0,0,0,.45);color:#fff;padding:4px 10px;border:2px solid #000}
+#modeMenu .mmCard.on em{background:#ffc928;color:#000}
+#modeMenu .m-br{background:linear-gradient(170deg,#7a3cff,#3a1a8a)}#modeMenu .m-tdm{background:linear-gradient(170deg,#3d7bff,#1a3bb0)}
+#modeMenu .m-hill{background:linear-gradient(170deg,#34d27a,#117a45)}#modeMenu .m-dm{background:linear-gradient(170deg,#ff4d5e,#9a1426)}
+#modeMenu .m-gun{background:linear-gradient(170deg,#ff9a2e,#a8470a)}
+#modeMenu .mmNote{left:52px;top:600px;width:1176px;text-align:center;font-size:18px;color:#d5dcec}
+@media (prefers-reduced-motion:reduce){#modeMenu .mmCard{animation:b2-fade 90ms linear both}}

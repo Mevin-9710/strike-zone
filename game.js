@@ -34,6 +34,7 @@ import { track, at, onQuit, stage, flush as tFlush } from './game/telemetry.js';
 import { director } from './game/director.js';
 import * as QUESTS from './game/quests.js';
 import { icon } from './game/icons.js';
+import * as UI2 from './game/ui2.js';
 import { createNet, serverUrl } from './game/net.js';
 import { DROP, rideEnd, openAt, shipPath, shipAt, shipS, alongPath, buildShip, buildGlider, disposeObj } from './game/drop.js';
 const TUT = { dt: 0, look: 0, moved: false, walked: false, jumped: false, slid: false, fired: false, aiming: false, reloaded: false, swapped: false, ab0: false, ab1: false, kills: 0, interacting: false };
@@ -2967,7 +2968,7 @@ const hillOn = () => teamsOn() && !!store.get('sz_hill', 0);                    
 const brOn = () => onlineOn() && !!store.get('sz_br', 0);
 const modeKey = () => brOn() ? 'br' : hillOn() ? 'hill' : teamsOn() ? 'tdm' : gunOn() ? 'gun' : 'dm';
 const MODE_NAME = { br: 'BATTLE ROYALE', tdm: 'TEAM DEATHMATCH', hill: 'HOLD THE HILL', dm: 'FREE FOR ALL', gun: 'GUN RUN' };
-const PVP_MODES = [['br', 'BATTLE ROYALE', 'skull', 'UP TO 50 · LAST ONE STANDING'], ['tdm', 'TEAM DEATHMATCH', 'squad', 'TEAM VS TEAM · MOST KILLS'], ['hill', 'HOLD THE HILL', 'flag', 'TEAM VS TEAM · STAND IN THE ZONE'], ['dm', 'FREE FOR ALL', 'skull', 'EVERY KILL COUNTS'], ['gun', 'GUN RUN', 'assault-rifle', 'EVERY KILL, A NEW GUN']];
+const PVP_MODES = [['br', 'BATTLE ROYALE', 'skull', 'UP TO 50 · LAST ONE STANDING'], ['tdm', 'TEAM DEATH MATCH', 'squad', 'TEAM VS TEAM · MOST KILLS'], ['hill', 'HOLD THE HILL', 'flag', 'TEAM VS TEAM · STAND IN THE ZONE'], ['dm', 'FREE FOR ALL', 'skull', 'EVERY KILL COUNTS'], ['gun', 'GUN RUN', 'assault-rifle', 'EVERY KILL, A NEW GUN']];
 const modeList = () => onlineOn() ? PVP_MODES : PVP_MODES.filter(m => m[0] !== 'br');   // battle royale needs the server (offline builds: the other four)
 function setModeKey(k) { k = String(k).replace(/^o(br|tdm|hill|dm|gun)$/, '$1'); store.set('sz_br', k === 'br' ? 1 : 0); playMode = 'dm'; store.set('sz_mode', 'dm'); store.set('sz_teams', k === 'tdm' || k === 'hill' ? 1 : 0); store.set('sz_gun', k === 'gun' ? 1 : 0); store.set('sz_hill', k === 'hill' ? 1 : 0); }
 function playMatch(def = false) { if (onlineOn()) netStart(def); else dmStart(def); }   // every PLAY / rematch / mode switch: look for real players first
@@ -3063,15 +3064,17 @@ function lobbyModes() {                                                         
   }
 }
 
-function modeMenu(on) {                                                            // full-screen mode picker (Blastline design system: skewed ink-outlined cards, yellow = selected)
+function modeMenu(on) {                                                            // full-screen mode picker (UI v2 artboard 02: five skewed colour cards, yellow outline = selected)
   let el = $('modeMenu');
   if (!on) { el?.classList.remove('show'); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'modeMenu'; document.body.append(el); el.addEventListener('pointerdown', e => { if (e.target === el) modeMenu(false); }); }
-  const cur = modeKey();
-  el.innerHTML = `<div class="mmBox"><div class="mmHead"><h2>SELECT MODE</h2>${onlineOn() ? `<span class="mmTag"><i></i>ONLINE PVP${netOnlineN ? ` · ${netOnlineN} ONLINE` : ''}</span>` : ''}<button class="mmX">BACK</button></div>`
-    + `<div class="mmGrid">${modeList().map(([k, n, ic, sub]) => `<button class="mmCard m-${k}${k === cur ? ' on' : ''}" data-m="${k}"><span class="mmIc">${icon(ic)}</span><b>${n}</b><small>${sub}</small><em>${k === cur ? 'SELECTED' : 'SELECT'}</em></button>`).join('')}</div>`
-    + `<p class="mmNote">${onlineOn() ? 'Real players first. Bots only fill in when nobody is found.' : 'Play against bots.'}</p></div>`;
-  el.querySelector('.mmX').onclick = () => modeMenu(false);
+  const st = UI2.screen('modeMenu'); el = $('modeMenu');
+  const cur = modeKey(), L = modeList(), x0 = 640 - (L.length * 236 - 26) / 2;
+  const IC = { br: 'ring', tdm: 'flag', hill: 'hill', dm: 'cross', gun: 'gun' };
+  st.innerHTML = `<div class="b2-head"><div class="b2-title">SELECT MODE</div>${onlineOn() ? `<span class="b2-sub">ONLINE PVP${netOnlineN ? ` · ${netOnlineN} ONLINE` : ''}</span>` : ''}</div>`
+    + UI2.topRight({ coins: META.profile.coins, lv: META.level() })
+    + L.map(([k, n, , sub], i) => `<button class="mmCard m-${k}${k === cur ? ' on' : ''}" data-m="${k}" style="left:${x0 + i * 236}px;animation-delay:${i * 60}ms"><span class="mmIn">${k === 'br' && onlineOn() ? '<span class="mmOn">ONLINE</span>' : ''}<span class="mmIc">${UI2.ico(IC[k], 92, 'stroke-width:1.6')}</span><span class="mmTx"><b>${n}</b><small class="b2-cap">${sub}</small><em>${k === cur ? 'SELECTED' : 'SELECT'}</em></span></span></button>`).join('')
+    + `<div class="mmNote b2-cap">${onlineOn() ? 'Real players first. Bots only fill in when nobody is found.' : 'Play against bots.'}</div>`;
+  st.querySelector('[data-act=back]').onclick = () => modeMenu(false);
   el.querySelectorAll('.mmCard').forEach(b => b.onclick = () => { const k = b.dataset.m; setModeKey(k); track('ui', { k: 'mode', m: k }); modeMenu(false); lobbyV14(); });
   el.classList.add('show');
 }

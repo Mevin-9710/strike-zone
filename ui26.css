@@ -389,33 +389,7 @@ body.brDrop #cross, body.brDrop #abil, body.brDrop #wslots, body.brDrop #wep, bo
 #lModeSel .lms>span:nth-child(2){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #lModeSel .lms small{display:block;font-size:calc(var(--u)*.78);color:#36d6f0;letter-spacing:.1em}
 #lModeSel .lms .ch{font-size:calc(var(--u)*.85);color:#111;background:#36d6f0;border:2px solid #111;padding:1px calc(var(--u)*.5);letter-spacing:.08em;flex:none}
-#modeMenu{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(14,20,30,.94);padding:calc(var(--u)*1.2);font-family:Oswald,'Arial Narrow',Impact,sans-serif}
-#modeMenu.show{display:flex}
-#modeMenu .mmBox{width:min(100%,calc(var(--u)*86));max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:calc(var(--u)*1.2);padding:calc(var(--u)*.6)}
-#modeMenu .mmHead{display:flex;align-items:center;gap:calc(var(--u)*1.2)}
-#modeMenu h2{margin:0;font-style:italic;font-weight:700;font-size:calc(var(--u)*3);letter-spacing:.04em;color:#ffd23b;text-shadow:3px 3px 0 #111;transform:skewX(-8deg)}
-#modeMenu .mmTag{display:inline-flex;align-items:center;gap:.5em;font-style:italic;font-weight:700;font-size:calc(var(--u)*.95);letter-spacing:.1em;color:#111;background:#33c46a;border:2px solid #111;box-shadow:2px 2px 0 #111;padding:2px calc(var(--u)*.6);transform:skewX(-8deg)}
-#modeMenu .mmTag i{width:.55em;height:.55em;border-radius:50%;background:#111;animation:mmBlink 1.2s steps(2) infinite}
-@keyframes mmBlink{50%{opacity:.2}}
-#modeMenu .mmX{margin:0 0 0 auto;font-family:inherit;font-style:italic;font-weight:700;font-size:calc(var(--u)*1.2);letter-spacing:.08em;color:#fff;background:#25304a;border:3px solid #111;border-radius:0;box-shadow:3px 3px 0 #111;padding:calc(var(--u)*.3) calc(var(--u)*1.2);transform:skewX(-8deg);cursor:pointer}
-#modeMenu .mmX:hover{outline:2px solid #36d6f0;outline-offset:2px}
-#modeMenu .mmGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--u)*1.1)}
-#modeMenu .mmCard{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:calc(var(--u)*.4);min-width:0;margin:0;padding:calc(var(--u)*1) calc(var(--u)*.9) calc(var(--u)*.8);background:#1a2232;color:#fff;border:3px solid #111;border-radius:0;box-shadow:5px 5px 0 #111;transform:skewX(-8deg);text-align:left;font-family:inherit;cursor:pointer;transition:transform .08s}
-#modeMenu .mmCard>*{transform:skewX(8deg)}
-#modeMenu .mmCard:hover{outline:2px solid #36d6f0;outline-offset:3px}
-#modeMenu .mmCard:active{transform:skewX(-8deg) translate(2px,2px);box-shadow:3px 3px 0 #111}
-#modeMenu .mmIc{display:grid;place-items:center;width:calc(var(--u)*4);height:calc(var(--u)*4);background:#25304a;border:2px solid #111;color:#ffd23b;margin-bottom:calc(var(--u)*.4)}
-#modeMenu .mmIc .ic,#modeMenu .mmIc svg{width:62%;height:62%}
-#modeMenu .mmCard b{font-style:italic;font-weight:700;font-size:calc(var(--u)*1.45);line-height:1.05;letter-spacing:.03em}
-#modeMenu .mmCard small{font-family:'Trebuchet MS',Arial,sans-serif;font-weight:700;font-size:calc(var(--u)*.72);letter-spacing:.06em;color:#b8c2cc;line-height:1.3}
-#modeMenu .mmCard em{margin-top:auto;padding-top:calc(var(--u)*.6);font-style:italic;font-weight:700;font-size:calc(var(--u)*.85);letter-spacing:.1em;color:#36d6f0}
-#modeMenu .mmCard.on{background:#ffd23b;color:#111}
-#modeMenu .mmCard.on small{color:#111}#modeMenu .mmCard.on em{color:#111}
-#modeMenu .mmCard.on .mmIc{background:#111;color:#ffd23b}
-#modeMenu .mmCard.m-br .mmIc{color:#ff8a1f}#modeMenu .mmCard.on.m-br .mmIc{color:#ffd23b}
-#modeMenu .mmNote{margin:0;font-family:'Trebuchet MS',Arial,sans-serif;font-weight:700;font-size:calc(var(--u)*.9);color:#b8c2cc}
-@media (max-width:760px) and (orientation:portrait){#modeMenu .mmGrid{grid-template-columns:repeat(2,1fr)}#modeMenu .mmCard.m-br{grid-column:span 2}#modeMenu h2{font-size:calc(var(--u)*2.2)}}
-@media (max-height:430px){#modeMenu{padding:calc(var(--u)*.6)}#modeMenu .mmBox{gap:calc(var(--u)*.8)}#modeMenu .mmIc{width:calc(var(--u)*3);height:calc(var(--u)*3)}#modeMenu h2{font-size:calc(var(--u)*2.2)}}
+/* #modeMenu moved to bl2.css (UI v2, 2 Dec 2026) */
 #lMission:empty{display:none}
 @media (max-height:430px){#lModeSel .lms{font-size:calc(var(--u)*1.25)!important}}
 /* end screen: next match notice with CANCEL (Blastline style) */
