@@ -1679,7 +1679,8 @@ function startMissionNow(idx, opts) {
 }
 function giftToast(g) {
   const d = document.createElement('div'); d.className = 'questToast';
-  d.innerHTML = `${icon('check')}<b>${g.cls} CLASS UNLOCKED</b><span></span>`; d.lastChild.textContent = `${WEAPONS[g.id].name} is yours to keep.`;
+  d.className = 'questToast gift';
+  d.innerHTML = `<b>${g.cls} CLASS UNLOCKED</b><span></span>`; d.lastChild.textContent = `${WEAPONS[g.id].name} is yours to keep`;
   document.body.append(d); sfx.coin?.(); setTimeout(() => d.remove(), 5000);
 }
 $('dcGo').onclick = dcRespawnNow;
@@ -2080,8 +2081,8 @@ const SPK = on => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" s
 function muteIcons() { for (const id of ['lMute', 'pzMute']) { const b = $(id); if (b) { b.innerHTML = id === 'pzMute' ? `<span>${UI2.ico(audio.muted ? 'mute' : 'sound', 20)}${audio.muted ? 'SOUND OFF' : 'SOUND ON'}</span>` : SPK(!audio.muted); b.setAttribute('aria-label', audio.muted ? 'Unmute' : 'Mute'); b.classList.toggle('off', audio.muted); } } }
 function muteToast(muted) {
   muteIcons(); let t = $('muteToast');
-  if (!t) { t = document.createElement('div'); t.id = 'muteToast'; t.style.cssText = 'position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:60;padding:8px 16px;border-radius:8px;background:rgba(10,14,20,.82);color:#fff;font:600 14px/1.2 inherit;letter-spacing:.08em;display:flex;gap:8px;align-items:center;pointer-events:none;transition:opacity .3s'; document.body.append(t); }
-  t.innerHTML = SPK(!muted) + (muted ? 'SOUND OFF · PRESS M' : 'SOUND ON'); t.style.opacity = '1'; clearTimeout(muteToast.t); muteToast.t = setTimeout(() => { t.style.opacity = '0'; }, 1400);
+  if (!t) { t = document.createElement('div'); t.id = 'muteToast'; t.className = 'b2'; t.style.opacity = '0'; document.body.append(t); }
+  t.innerHTML = UI2.ico(muted ? 'mute' : 'sound', 22) + (muted ? 'SOUND OFF · PRESS M' : 'SOUND ON'); t.style.opacity = '1'; clearTimeout(muteToast.t); muteToast.t = setTimeout(() => { t.style.opacity = '0'; }, 1400);
 }
 $('lSettings').insertAdjacentHTML('beforebegin', '<button id="lMute" class="ico" type="button"></button>');
 $('pauseMenu').insertAdjacentHTML('afterend', '<button id="pzMute" class="b2-bt" type="button"></button>');
@@ -2256,7 +2257,8 @@ function lobbyV14() {
 }
 function loginBanner(lc) {
   const d = document.createElement('div'); d.className = 'loginToast';
-  d.innerHTML = `${icon('supply-drop')} <b>DAY ${lc.day} CRATE</b> +${lc.coins} COINS<small>${[1, 2, 3, 4, 5, 6, 7].map(n => n <= lc.day ? '■' : '□').join(' ')} · tomorrow +${lc.tomorrow}</small>`;
+  d.className = 'loginToast b2';                                                   // UI v2 artboard 28: gold card, 7-day strip (past green, today gold)
+  d.innerHTML = `<div class="ltH">${UI2.ico('box', 30)}<b>DAY ${lc.day} CRATE</b><span>· +${lc.coins}</span></div><div class="ltD">${MODES.LOGIN_COINS.map((c, i) => `<i class="${i + 1 < lc.day ? 'got' : i + 1 === lc.day ? 'now' : ''}">${c}</i>`).join('')}</div><small>TOMORROW +${lc.tomorrow}</small>`;
   document.body.append(d); setTimeout(() => d.remove(), 5000);
 }
 function modeButtons() {
@@ -2553,8 +2555,8 @@ function brSetup() {
   for (const ne of NET.ents.values()) { if (ne.id === NET.me) continue; if (ne.bot && NET.host) netHostBot(ne); else if (ne.alive) netPuppet(ne); }
   brLootBuild(); brZoneFx();
   NET.ready = true; if (!DR.st) netSpawned(); DM.boardDirty = true;                  // on the ship: we spawn (server side) when we jump
-  FX.announce(DR.st === 'ride' ? 'JUMP WHEN YOU WANT · FIND A GUN · STAY IN THE ZONE' : 'DROP IN · FIND A GUN · STAY IN THE ZONE', 'start');
-  if (late) setTimeout(() => DM.br && NET.on && FX.announce('JOINED A MATCH IN PROGRESS · STAY IN THE ZONE', 'objective'), 2600);   // after the match-start banner
+  FX.announce(DR.st === 'ride' ? 'JUMP WHEN YOU WANT · FIND A GUN · STAY IN THE ZONE' : 'DROP IN · FIND A GUN · STAY IN THE ZONE', 'streak');
+  if (late) setTimeout(() => DM.br && NET.on && FX.announce('JOINED A MATCH IN PROGRESS · STAY IN THE ZONE', 'start'), 2600);   // after the match-start banner
 }
 function brSpot() {                                                                // a ground spot far from everyone already on the island
   const others = []; for (const e of [...enemies, ...allies]) if (e.alive) others.push(e.pos);
@@ -2996,7 +2998,7 @@ async function netCount() {                                                     
 }
 
 // ---------- test / debug API ----------
-window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return DM.walkLog || (DM.walk && DM.walk.e ? { walking: +DM.walk.t.toFixed(1), dist: +DM.walk.e.pos.distanceTo(DM.walk.spot).toFixed(1) } : { walk: DM.walk, grace: DM.grace }); }, get allies() { return allies; }, tdmScore, ui: { board: showBoard, msg: netMsgBox, pause: () => { if (!running) return; doPause(); } },
+window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return DM.walkLog || (DM.walk && DM.walk.e ? { walking: +DM.walk.t.toFixed(1), dist: +DM.walk.e.pos.distanceTo(DM.walk.spot).toFixed(1) } : { walk: DM.walk, grace: DM.grace }); }, get allies() { return allies; }, tdmScore, ui: { board: showBoard, msg: netMsgBox, toasts: { login: loginBanner, gift: giftToast, mute: muteToast, quest: questToast }, pause: () => { if (!running) return; doPause(); } },
   errors, get ready() { return !!A.enemies; }, MISSIONS, WEAPONS, ABILITIES,
   async brPreview() { await brLoad(); const t0 = performance.now(); startMission(0, { route: 'default', abilities: [], mode: 'dm', dmMap: BR_IDX }); return { ms: Math.round(performance.now() - t0), nav: world.nav?.nodes?.length || 0 }; },
   view(x, y, z, tx, ty, tz, all = false) { manual = true; render.noCull = all; if (all) { for (const r of map.regions || []) for (const ob of r.objs) ob.visible = true; scene.fog.near = 2000; scene.fog.far = 3000; camera.far = 1200; camera.near = 1; camera.updateProjectionMatrix(); } camera.position.set(x, y, z); camera.lookAt(tx, ty, tz); camera.updateMatrixWorld(); if (!all && map?.cull) map.cull(camera.position); renderer.info.autoReset = false; renderer.info.reset(); renderer.clear(); renderer.render(scene, camera); return { calls: renderer.info.render.calls, tris: renderer.info.render.triangles }; },

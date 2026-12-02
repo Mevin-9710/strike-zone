@@ -284,7 +284,7 @@ export function announce(text, kind) {
   a.style.opacity = '';
   a.textContent = text == null ? '' : text;
   a.style.color = KIND_COLOR[kind] || KIND_COLOR.info;
-  a.classList.toggle('go', a.textContent.endsWith('GO!'));
+  a.classList.toggle('go', a.textContent.endsWith('GO!') || a.textContent.startsWith('WELCOME BACK'));
   a.style.animationName = nextAnim('sz-ann');
   a.classList.add('on');
 }

@@ -76,9 +76,6 @@ body *{font-style:italic}
 
 /* ---------- toasts ---------- */
 @keyframes qtIn{from{transform:translateX(120%)}}
-.loginToast{background:var(--kp)!important;color:#fff!important;border:2px solid var(--ky)!important;box-shadow:none!important;font-family:"Oswald",Impact,sans-serif!important;border-radius:6px}
-.loginToast .ic{color:var(--ky);width:1.6em;height:1.6em}
-.loginToast small{font-family:"Oswald",Impact,sans-serif!important;color:var(--kt)}
 
 /* ---------- HUD (kit) ---------- */
 #hud .pnl{background:var(--kp);border:1px solid var(--kl);box-shadow:none;color:#fff}
