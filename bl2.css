@@ -410,3 +410,39 @@ body.brOut #hud::after{content:"";position:fixed;inset:0;box-shadow:inset 0 0 ca
 #hud #hpl{font-size:13px!important}
 #hud #wslots .ws,#hud #wep,#hud #vit,#hud #abil .slot,#hud #feed>div,#hud #sStrip>div,#hud #prompt{box-sizing:border-box!important}
 #hud #vit .bar{position:relative!important;overflow:hidden!important;display:block!important}#hud #vit .bar i{position:absolute!important;left:0!important;top:0!important;bottom:0!important;right:auto!important;height:auto!important}
+
+/* ===== 15 / 16 Scoreboards (#tabBoard; the same panels are reused on the pause screen) ===== */
+#hud:has(#tabBoard.show)::before{content:"";position:fixed;inset:0;background:rgba(5,8,16,.55);z-index:24;pointer-events:none;animation:b2-fade 180ms ease-out backwards}
+#hud:has(#tabBoard.show) :is(#mmp,#feed,#abil,#wslots,#wep,#vit,#prompt,#cross){visibility:hidden}
+#hud #tabBoard{zoom:var(--b2-k);left:0!important;top:100px!important;width:1280px;transform:none!important;display:none;justify-content:center;align-items:flex-start;gap:20px!important;z-index:25;font-style:normal}
+#hud #tabBoard.show{display:flex}
+#tabBoard>.sbP,#tabBoard>.sbM{animation:b2-rise 180ms ease-out backwards}
+.sbP{width:420px;background:linear-gradient(170deg,#1f2a44,#0b1020);border:3px solid #000;box-shadow:6px 6px 0 #000;color:#fff;font-style:normal;text-align:left}
+.sbP.ta{border-top:10px solid #3d7bff}.sbP.tb{border-top:10px solid #ff4d5e}
+.sbP.sbF{width:520px}
+.sbT{display:flex;justify-content:space-between;align-items:baseline;padding:12px 18px}
+.sbF .sbT{justify-content:flex-start;gap:14px;padding:14px 18px}
+.sbTn{font:italic 800 30px/1.2 'Barlow Condensed',sans-serif;text-transform:uppercase}
+.ta .sbTn{color:#3d7bff}.tb .sbTn{color:#ff4d5e}
+.sbT b{font:italic 800 44px/1 'Barlow Condensed',sans-serif}
+.sbG{font:italic 800 38px/1.2 'Barlow Condensed',sans-serif;text-transform:uppercase;background:var(--b2-gold);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000)}
+.sbS{font:italic 800 20px/1 'Barlow Condensed',sans-serif;color:#2dd4e4;text-transform:uppercase}
+.sbH,.sbR{display:flex;align-items:center;gap:10px;padding:0 14px}
+.sbH{padding-bottom:6px}
+.sbH>*{font:600 15px/1 'Saira',Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#aab4c8;font-style:normal}
+.sbI{width:22px;display:flex;color:#fff}
+.sbN{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbH b,.sbH i,.sbR b,.sbR i{width:40px;text-align:right;font-style:normal}
+.sbR{height:42px;background:#26334f;border-bottom:2px solid #000;font:italic 800 20px/1 'Barlow Condensed',sans-serif;text-transform:uppercase}
+.sbR>*{font:inherit}
+.sbR i{opacity:.8}
+.sbR.me{background:#ffc928;color:#000}.sbR.me .sbI{color:#000}
+.sbR.dead .sbI{color:#e5384a}
+.sbM{width:300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;align-self:center;margin-top:20px}
+.sbM .sbG{font-size:40px}
+.sbMap{font:italic 800 22px/1 'Barlow Condensed',sans-serif;color:#2dd4e4}
+.sbClock{font:italic 800 56px/1 'Barlow Condensed',sans-serif;color:#fff}
+.sbM .b2-lbl{color:#aab4c8}
+.sbHint{position:fixed;left:0;right:0;top:676px;text-align:center;font-size:15px!important;color:#aab4c8}
+body.touch .sbHint{display:none}
+#hud:has(#tabBoard.show) #sStrip{z-index:26}

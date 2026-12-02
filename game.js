@@ -3064,16 +3064,16 @@ function boardRows() {
   const bots = (DM.roster || []).map(r => ({ name: r.name, k: r.k, d: r.d, ally: !!r.ally, dead: !(r.e && r.e.alive) }));
   return [me, ...bots].sort((a, b) => b.k - a.k || a.d - b.d);
 }
-function boardHTML(compact) {
-  const rows = boardRows(), row = r => `<div class="br${r.me ? ' me' : ''}${r.dead ? ' dead' : ''}">${icon(r.dead ? 'skull' : 'user')}<span>${r.name}</span><b>${r.k}</b><i>${r.d}</i></div>`;
-  const head = '<div class="br bh"><span></span><span>PLAYER</span><b>K</b><i>D</i></div>';
-  if (!DM.tdm) return `<div class="bcol"><div class="bt">${DM.gun ? 'GUN RUN · ' + dmTarget() + ' GUNS' : 'FREE FOR ALL · FIRST TO ' + dmTarget()}</div>${head}${rows.map(row).join('')}</div>`;
-  const col = (ally, name, sc) => `<div class="bcol ${ally ? 'ta' : 'tb'}"><div class="bt"><span>${name}</span><b>${sc}</b></div>${compact ? '' : head}${rows.filter(r => r.ally === ally).map(row).join('')}</div>`;
-  return col(true, 'BLUE TEAM', DM.score.A) + (compact ? '' : `<div class="bmid"><em>TEAM DEATHMATCH</em><span>${(mission?.title || '').toUpperCase()}</span><small>${mmss(clock)}</small><span>FIRST TO ${dmTarget()}</span></div>`) + col(false, 'RED TEAM', DM.score.B);
+function boardHTML(compact) {                                                      // UI v2 artboards 15/16: team panels with a coloured top edge, you = yellow row, dead = red skull
+  const rows = boardRows(), row = r => `<div class="sbR${r.me ? ' me' : ''}${r.dead ? ' dead' : ''}"><span class="sbI">${UI2.ico(r.dead ? 'skull' : 'user', 18)}</span><span class="sbN">${r.me ? 'YOU' : r.name}</span><b>${r.k}</b><i>${r.d}</i></div>`;
+  const head = '<div class="sbH"><span class="sbI"></span><span class="sbN">PLAYER</span><b>K</b><i>D</i></div>';
+  if (!DM.tdm) return `<div class="sbP sbF"><div class="sbT"><span class="sbG">${DM.gun ? 'GUN RUN' : DM.br ? 'BATTLE ROYALE' : 'FREE FOR ALL'}</span><span class="sbS">${DM.br ? `${NET.alive || ''} ALIVE` : `FIRST TO ${dmTarget()}`}</span></div>${head}${rows.map(row).join('')}</div>`;
+  const col = (ally, name, sc) => `<div class="sbP ${ally ? 'ta' : 'tb'}"><div class="sbT"><span class="sbTn">${name}</span><b>${sc}</b></div>${head}${rows.filter(r => r.ally === ally).map(row).join('')}</div>`;
+  return col(true, 'BLUE TEAM', DM.score.A) + (compact ? '' : `<div class="sbM"><span class="sbG">${DM.hill ? 'HOLD THE HILL' : 'TEAM DEATHMATCH'}</span><span class="sbMap">${(mission?.title || '').toUpperCase()}</span><span class="sbClock">${mmss(clock)}</span><span class="b2-lbl">FIRST TO ${dmTarget()}</span></div>`) + col(false, 'RED TEAM', DM.score.B);
 }
 function showBoard(on) {
   const el = $('tabBoard'); if (!el) return;
-  if (on && mode === 'dm' && !matchOver) { el.innerHTML = boardHTML(false); el.classList.add('show'); clearInterval(showBoard.t); showBoard.t = setInterval(() => { if (el.classList.contains('show')) el.innerHTML = boardHTML(false); }, 500); }
+  if (on && mode === 'dm' && !matchOver) { el.innerHTML = boardHTML(false) + '<div class="sbHint b2-cap">Hold TAB to open · tap the score strip on phone</div>'; el.classList.add('show'); clearInterval(showBoard.t); showBoard.t = setInterval(() => { if (el.classList.contains('show')) el.innerHTML = boardHTML(false) + '<div class="sbHint b2-cap">Hold TAB to open · tap the score strip on phone</div>'; }, 500); }
   else { el.classList.remove('show'); clearInterval(showBoard.t); }
 }
 document.addEventListener('keydown', e => { if (e.code === 'Tab' && running) showBoard(true); });
