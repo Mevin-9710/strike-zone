@@ -724,3 +724,10 @@ Source: `/mnt/project-files/design/ui-redesign-2dec/` (mockups + animation guide
 - Legacy CSS for the replaced screens was deleted from index.html, ui26.css and v14.css instead of overridden.
 - Behaviour changes that follow the mockups: pause loadout now applies on the next spawn (was instant); the kill banner shows the streak name (DOUBLE/TRIPLE KILL) with "n STREAK · +xp XP" instead of a second centre announcement; damage numbers read "-24" / "-48!"; end screens drop the "LEVEL n CLEARED" text (animation guide: never add a level-cleared notice), the rematch button reads NEXT MATCH / REMATCH.
 - Still open (waiting on Mevin): lobby + phone lobby, friends/party, gems, name tag/skins, new guns, ASSIST and SCORE stats (the result tiles show K/D and STREAK in those slots for now), daily box.
+
+## 2026-12-02 · UI v2 part 2: lobby, storage room, team-colour agents, ASSIST + SCORE
+- Lobby rebuilt to artboard 00 (desktop) and 29 (phone 844x390): tabs top-left, settings/friends/news icons, coins + "Lv." top-right, blue DAILY BOX card, name tag from the CrazyGames username, two ADD FRIEND circles and JOIN PARTY BY ID ("coming soon" toast), quest strip bottom-left (phone: quests panel), SELECT MODE bar + slanted PLAY bottom-right. Old lobby CSS in ui26/v14/menu/index.html deleted; new styles in bl2.css sections 32-33. Weapon cards left the lobby (they live in LOADOUT).
+- DAILY BOX: the day's login coins are now claimed by tapping the box (was auto-claimed after the first match); the 7-day strip shows in the toast.
+- world/lobby-room.js: storage room ported from the mockup's scene (shelves, couch, cork board, door + EXIT sign, ammo crate, dresser), pointer parallax; phone landscape frames the agent larger.
+- game/agent-skin.js: operatives recoloured at load on a canvas: skin/hair -> dark balaclava and gloves, dark gear kept, off-hue trims -> yellow, suit -> team colour (blue for you and allies, red for enemies). Done once per texture and team, materials cached.
+- ASSIST (+25 XP, damaged a bot in the last 10 s that someone else killed) and SCORE (kills x100 + assists x50 + 500 for a win) on the results screen.

@@ -97,33 +97,15 @@ body.touch #wslots,body.touch #abil{display:none}
 /* ---------- pause menu ---------- */
 
 /* ---------- lobby ---------- */
-#lNav{display:flex;gap:calc(var(--u)*1.6);margin-left:calc(var(--u)*2)}
-#lNav button{margin:0;background:none!important;border:0!important;box-shadow:none!important;transform:none!important;color:#fff!important;font-size:calc(var(--u)*1.7)!important;font-weight:800;letter-spacing:.06em;padding:0!important;text-shadow:0 2px 4px rgba(0,0,0,.6)}
-#lNav button.on{color:var(--ky)!important}
-#lNav button:hover{color:var(--ky)!important}
-#lobby.v14 #lobbyTop{height:calc(var(--u)*4.4)!important;background:linear-gradient(180deg,rgba(8,12,18,.7),rgba(8,12,18,0))!important}
-#lRail{display:none!important}
-#lSide{left:calc(var(--u)*1.2)!important;top:calc(var(--u)*5.2)!important}
-#lMain{top:auto!important;bottom:calc(var(--u)*1.2)!important;right:calc(var(--u)*1.2)!important;width:calc(var(--u)*24)!important}
-#lMission{text-align:right;order:-2}
-#lMode{display:none!important}
-#lobby.v14 #lPlay{font-size:calc(var(--u)*4.6)!important;padding:calc(var(--u)*.4) 0!important;clip-path:polygon(6% 0,100% 0,100% 100%,0 100%)}
-#lExtra{justify-content:flex-end}
-#lWeps{left:calc(var(--u)*1.2)!important;right:calc(var(--u)*27)!important;justify-content:flex-start!important}
 @media (orientation:portrait){
-  #lNav{display:none}
-  #lMain{left:calc(var(--u)*1.2)!important;width:auto!important;bottom:calc(var(--u)*7)!important}
-  #lWeps{right:calc(var(--u)*1)!important}
 }
 @media (max-height:430px){
-  #lNav button{font-size:calc(var(--u)*1.2)!important}#lNav{gap:calc(var(--u)*1)}
   #dcard{padding-top:calc(var(--u)*5)}#dcard .dcL{width:calc(var(--u)*18)}#dcard .dcR{width:calc(var(--u)*19)}#dcGo{font-size:calc(var(--u)*1.6)!important}
 }
 /* fixes after first look */
 #wslots .ws img{height:calc(var(--u)*3.6);width:calc(var(--u)*9.6)}
 body:has(#dcard.show) #abil,body:has(#dcard.show) #wslots,body:has(#dcard.show) #wep,body:has(#dcard.show) #prompt,body:has(#dcard.show) #cross{visibility:hidden}
 #pause{z-index:40}
-#lMission{white-space:nowrap;font-size:calc(var(--u)*1)!important}
 body:has(#dcard.show) #touch{visibility:hidden}
 body:has(#pause.show) #hud{visibility:hidden}
 /* v26.1 touch: smaller fire button tucked low, aim button high on the right edge, so the right half stays free for drag-to-aim */
@@ -175,26 +157,8 @@ body.touch #mmlabel{display:none}
   body.touch #touch #taim,body.touch #touch #treload{background:rgba(47,107,255,.55)!important}
 }
 /* v41 lobby: 7-day reward strip inside the crate panel */
-#lCrate{flex-direction:column;align-items:stretch!important;gap:calc(var(--u)*.4)!important}
-#lCrate .dh{display:flex;align-items:center;gap:8px}
-#lCrate .days{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
-#lCrate .d{display:flex;flex-direction:column;align-items:center;justify-content:center;font-style:normal;border-radius:4px;padding:3px 0;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);min-width:0}
-#lCrate .d b{font-size:calc(var(--u)*.55);letter-spacing:.02em;color:var(--kt);white-space:nowrap}
-#lCrate .d em{font-style:normal;font-size:calc(var(--u)*.8);color:var(--ky);font-weight:800}
-#lCrate .d .ic{width:calc(var(--u)*1.1);height:calc(var(--u)*1.1);color:#3ad07a}
-#lCrate .d.got{background:rgba(58,208,122,.18);border-color:rgba(58,208,122,.5)}
-#lCrate .d.now{background:var(--ky);border-color:var(--ky)}#lCrate .d.now b,#lCrate .d.now em{color:#111}
-#lCrate .d.nx{border-color:#36d6f0;background:rgba(54,214,240,.15)}#lCrate .d.nx b{color:#36d6f0}
-#lCrate .d.big:not(.got):not(.now){background:linear-gradient(180deg,rgba(255,154,60,.35),rgba(227,20,27,.25));border-color:#ff9a3c}
 /* v46 phone declutter (Mevin 28 Nov: lobby panels overlapped, end-screen feedback cut off). Short landscape screens only. */
 @media (orientation:landscape) and (max-height:430px){
-  #lobby.v14 #lobbyTop .logo{white-space:nowrap;font-size:calc(var(--u)*1.7)!important;letter-spacing:.08em}
-  #lWeps{display:none!important}                      /* weapons live in LOADOUT; the strip covered the daily reward */
-  #lSide{top:calc(var(--u)*4.2)!important;bottom:calc(var(--u)*1);gap:calc(var(--u)*.5)!important;justify-content:flex-start}
-  #lQuests{padding:calc(var(--u)*.45) calc(var(--u)*.7)!important}
-  #lQuests .q{margin-top:calc(var(--u)*.3);font-size:calc(var(--u)*.85);line-height:1.15}
-  #lQuests .q.claimed,#lQuests .q:nth-of-type(n+5){display:none}   /* 3 rows max on phones, claimed ones hidden */
-  #lCrate .d b{font-size:calc(var(--u)*.5)}
 }
 
 /* rebrand: story campaign cut, story-only entry points hidden */
@@ -225,73 +189,9 @@ body.touch #vit{right:calc(50% + 98px)!important}
 #loading .blLogo{display:block;width:min(560px,78vw);height:auto;margin:0 auto}
 #loading #ltext{color:#b8c2cc}
 #loading #lbar{background:#1a2232!important;border-color:#111!important}#loading #lbar>i{background:#ffd23b!important}
-#lobbyTop .logo .blLogo{display:block;height:calc(var(--u)*2.6);width:auto}
-#lobby.v14 #lobbyTop .logo{padding:0;overflow:visible}
-#lobbyTop .logo::after{display:none!important}
 
-/* ===== Blastline design system: home screen (lobby) skin =====
-   Tokens from the Blastline design system: blast yellow + ink comic outlines, hard offset shadows, -8deg UI skew,
-   -12deg hero skew, solid night panels, cyan = interactive, go = done, loot = reward. */
-#lobby.v14{--bl-blast:#ffd23b;--bl-blast-hot:#ffb703;--bl-ink:#111;--bl-night:#0e141e;--bl-panel:#1a2232;--bl-raised:#25304a;--bl-text:#fff;--bl-muted:#b8c2cc;
-  --bl-cyan:#36d6f0;--bl-go:#33c46a;--bl-loot:#ff8a1f;--bl-sm:3px 3px 0 #111;--bl-md:5px 5px 0 #111;--bl-lg:8px 8px 0 #111;
-  background:radial-gradient(ellipse at 50% 55%,transparent 45%,rgba(14,20,30,.55) 100%)!important}
-#lobby.v14 #lobbyTop{background:var(--bl-night)!important;border-bottom:3px solid var(--bl-ink);box-shadow:0 3px 0 var(--bl-blast)}
-#lobby.v14 #lNav{gap:6px!important}
-#lobby.v14 #lNav button{font-family:Oswald,'Arial Narrow',Impact,sans-serif!important;font-style:italic;font-weight:700;letter-spacing:.06em;color:var(--bl-text)!important;background:transparent!important;
-  border:3px solid transparent!important;border-radius:0!important;transform:skewX(-8deg);padding:2px 8px!important;box-shadow:none!important;text-shadow:2px 2px 0 var(--bl-ink)}
-#lobby.v14 #lNav button:hover{color:var(--bl-cyan)!important}
-#lobby.v14 #lNav button.on{background:var(--bl-blast)!important;color:var(--bl-ink)!important;border-color:var(--bl-ink)!important;box-shadow:var(--bl-sm)!important;text-shadow:none}
-#lobby.v14 #lvl,#lobby.v14 #coins{background:var(--bl-panel)!important;border:3px solid var(--bl-ink)!important;border-radius:0!important;box-shadow:var(--bl-sm)!important;transform:skewX(-8deg);
-  font-family:Oswald,'Arial Narrow',Impact,sans-serif!important;font-style:italic;font-weight:700;color:var(--bl-text)!important}
-#lobby.v14 #coins{color:var(--bl-blast)!important}
-#lobby.v14 #coins svg{color:var(--bl-loot)}
-#lobby.v14 #lvlbar{background:rgba(255,255,255,.15)!important;border-radius:0!important}
-#lobby.v14 #lvlbar i{background:var(--bl-blast)!important;border-radius:0!important}
-#lobby.v14 #lobbyTop .ico{background:var(--bl-raised)!important;border:3px solid var(--bl-ink)!important;border-radius:0!important;box-shadow:var(--bl-sm)!important;color:var(--bl-text)!important;transform:skewX(-8deg)}
-#lobby.v14 #lobbyTop .ico:hover{outline:2px solid var(--bl-cyan);outline-offset:2px}
-/* side panels: quests + daily reward */
-#lobby.v14 #lQuests,#lobby.v14 #lCrate{background:var(--bl-panel)!important;border:3px solid var(--bl-ink)!important;border-radius:0!important;box-shadow:var(--bl-md)!important;backdrop-filter:none!important}
-#lobby.v14 #lQuests .qh span,#lobby.v14 #lCrate .dh span{color:var(--bl-blast)!important;font-family:Oswald,'Arial Narrow',Impact,sans-serif!important;font-style:italic;font-weight:700;letter-spacing:.04em}
-#lobby.v14 #lQuests .qh small{color:var(--bl-cyan)!important}
-#lobby.v14 #lQuests .q{color:var(--bl-text)!important}
-#lobby.v14 #lQuests .qb{background:rgba(255,255,255,.12)!important;border-radius:0!important;height:6px!important}
-#lobby.v14 #lQuests .qb i{background:var(--bl-blast)!important;border-radius:0!important}
-#lobby.v14 #lQuests .q.done .qb i,#lobby.v14 #lQuests .q.claimed .qb i{background:var(--bl-go)!important}
-#lobby.v14 #lCrate.ready{outline:3px solid var(--bl-blast);outline-offset:2px}
-#lobby.v14 #lCrate .dh svg{color:var(--bl-loot)!important}
-#lobby.v14 #lCrate .dh small{color:var(--bl-muted)!important}
-#lobby.v14 #lCrate .d{background:var(--bl-raised)!important;border:2px solid var(--bl-ink)!important;border-radius:0!important;transform:skewX(-8deg)}
-#lobby.v14 #lCrate .d b{color:var(--bl-muted)!important}
-#lobby.v14 #lCrate .d em{color:var(--bl-loot)!important;font-family:Oswald,'Arial Narrow',Impact,sans-serif;font-style:italic}
-#lobby.v14 #lCrate .d.got{background:var(--bl-go)!important}#lobby.v14 #lCrate .d.got b,#lobby.v14 #lCrate .d.got em{color:var(--bl-ink)!important}
-#lobby.v14 #lCrate .d.now{background:var(--bl-blast)!important;box-shadow:var(--bl-sm)}#lobby.v14 #lCrate .d.now b,#lobby.v14 #lCrate .d.now em{color:var(--bl-ink)!important}
-#lobby.v14 #lCrate .d.nx{border-color:var(--bl-cyan)!important;background:var(--bl-raised)!important}#lobby.v14 #lCrate .d.nx b{color:var(--bl-cyan)!important}
-#lobby.v14 #lCrate .d.big:not(.got):not(.now){background:var(--bl-loot)!important}#lobby.v14 #lCrate .d.big:not(.got):not(.now) b,#lobby.v14 #lCrate .d.big:not(.got):not(.now) em{color:var(--bl-ink)!important}
-/* mode select + PLAY block */
-#lobby.v14 #lMission{color:var(--bl-text)!important;font-family:Oswald,'Arial Narrow',Impact,sans-serif!important;font-style:italic;font-weight:700;letter-spacing:.08em;text-shadow:2px 2px 0 var(--bl-ink)}
-#lobby.v14 #lModeSel .lms{background:var(--bl-raised)!important;border:3px solid var(--bl-ink)!important;border-radius:0!important;box-shadow:var(--bl-sm)!important;backdrop-filter:none!important}
-#lobby.v14 #lModeSel .lms:hover{outline:2px solid var(--bl-cyan);outline-offset:2px}
-#lobby.v14 #lModeSel .lms small{color:var(--bl-cyan)!important}
-#lobby.v14 #lPlay{background:var(--bl-blast)!important;color:var(--bl-ink)!important;border:3px solid var(--bl-ink)!important;border-radius:0!important;box-shadow:var(--bl-lg)!important;
-  clip-path:none!important;transform:skewX(-12deg)!important}
-#lobby.v14 #lPlay:hover{background:var(--bl-blast-hot)!important}
-/* pulse on a ring, not the button itself: a moving button never settles for taps (and Playwright waits for it to be stable) */
-#lobby.v14 #lPlay::after{border-color:var(--bl-blast)!important}
-#lobby.v14 #lExtra .kmini{background:var(--bl-raised)!important;border:3px solid var(--bl-ink)!important;border-radius:0!important;box-shadow:var(--bl-sm)!important;color:var(--bl-text)!important;transform:skewX(-8deg)}
-/* weapon cards */
-#lobby.v14 #lWeps{gap:10px!important}
-#lobby.v14 #lWeps .wcard{background:var(--bl-panel)!important;border:3px solid var(--bl-ink)!important;border-radius:0!important;box-shadow:var(--bl-sm)!important;transform:skewX(-8deg);color:var(--bl-text)!important;backdrop-filter:none!important}
-#lobby.v14 #lWeps .wcard.eq{background:var(--bl-blast)!important;color:var(--bl-ink)!important}
-#lobby.v14 #lWeps .wcard.eq .wb{background:rgba(17,17,17,.25)!important}#lobby.v14 #lWeps .wcard.eq .wb i{background:var(--bl-ink)!important}
-#lobby.v14 #lWeps .wcard .wb i{background:var(--bl-cyan)!important;border-radius:0!important}
-#lobby.v14 #lWeps .wcard.lock{background:var(--bl-raised)!important;color:var(--bl-muted)!important}
-#lobby.v14 #lWeps .wcard.lock u{color:var(--bl-loot)!important}
-#lobby.v14 #lWeps .wcard:hover{outline:2px solid var(--bl-cyan);outline-offset:2px}
+/* (the old lobby skin lived here; UI v2 lobby styles are in bl2.css section 32) */
 @media (max-height:560px),(max-width:1000px){
-  #lobby.v14 #lNav{gap:2px!important}
-  #lobby.v14 #lNav button{padding:1px 7px!important;border-width:2px!important}
-  #lobby.v14 #lvl,#lobby.v14 #coins,#lobby.v14 #lobbyTop .ico{border-width:2px!important;box-shadow:2px 2px 0 #111!important}
-  #lobby.v14 #lPlay{box-shadow:var(--bl-md)!important}
 }
 
 /* battle royale: red storm vignette while you stand outside the zone */
@@ -300,15 +200,4 @@ body.brDrop #cross, body.brDrop #abil, body.brDrop #wslots, body.brDrop #wep, bo
 @keyframes brPulse { from { opacity: .65; } to { opacity: 1; } }
 
 /* mode menu (Blastline design system): one card per mode, all online PvP; SELECT MODE button sits above PLAY */
-#lModeSel{position:relative;order:-1}
-#lModeSel .lms{width:100%;margin:0;display:flex;align-items:center;gap:calc(var(--u)*.9);background:#1a2232!important;border:3px solid #111!important;border-radius:0!important;color:#fff!important;box-shadow:3px 3px 0 #111!important;transform:skewX(-8deg)!important;padding:calc(var(--u)*.45) calc(var(--u)*.9)!important;font-family:Oswald,'Arial Narrow',Impact,sans-serif!important;font-style:italic;font-weight:700;font-size:calc(var(--u)*1.5)!important;letter-spacing:.04em;text-align:left;cursor:pointer}
-#lModeSel .lms>*{transform:skewX(8deg)}
-#lModeSel .lms:hover{outline:2px solid #36d6f0;outline-offset:2px}
-#lModeSel .lms .ar{display:grid;place-items:center;width:calc(var(--u)*2.4);height:calc(var(--u)*2.4);background:#ffd23b;color:#111;border:2px solid #111;flex:none}
-#lModeSel .lms .ar .ic,#lModeSel .lms .ar svg{width:70%;height:70%}
-#lModeSel .lms>span:nth-child(2){flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#lModeSel .lms small{display:block;font-size:calc(var(--u)*.78);color:#36d6f0;letter-spacing:.1em}
-#lModeSel .lms .ch{font-size:calc(var(--u)*.85);color:#111;background:#36d6f0;border:2px solid #111;padding:1px calc(var(--u)*.5);letter-spacing:.08em;flex:none}
 /* #modeMenu moved to bl2.css (UI v2, 2 Dec 2026) */
-#lMission:empty{display:none}
-@media (max-height:430px){#lModeSel .lms{font-size:calc(var(--u)*1.25)!important}}

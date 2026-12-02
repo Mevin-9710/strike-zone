@@ -782,3 +782,96 @@ body.touch #pause .pzBtns .b2-bt{width:158px;height:44px;font-size:16px}
 }
 #end #endAds{left:0;right:0;top:550px;display:flex;justify-content:center;gap:12px}
 #end #endAds .b2-bt{height:42px;margin:0;font-size:17px}
+
+/* ---------- 32 lobby (artboard 00): 3D storage room behind, tabs top-left, DAILY BOX top-right, PLAY bottom-right ---------- */
+#lobby.lb2{padding:0;background:radial-gradient(ellipse at 50% 55%,transparent 55%,rgba(7,10,18,.45) 100%);align-items:stretch;justify-content:stretch;overflow:hidden;pointer-events:none;color:#fff}
+#lobby.lb2.show{display:block}
+#lobby.lb2 .b2-stage>*{pointer-events:auto}
+#lobby.lb2 button{font-family:Oswald,Impact,'Arial Narrow',sans-serif!important;margin:0;cursor:pointer;color:inherit}
+#lobby.lb2 button,#lobby.lb2 button:not(:disabled):hover,#lobby.lb2 button:not(:disabled):active{transform:none}
+#lobby .lbHid,#lobby #lMission,#lobby #lMute,#lobby #lvl .pre,#lobby #lvlbar,#lobby .logo{display:none}
+#lobbyTop{left:28px;top:22px;display:flex;align-items:center;gap:20px}
+#lNav{display:flex;gap:30px}
+#lNav button{position:relative;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;color:#fff;font:600 27px/1 Oswald,Impact,sans-serif;letter-spacing:.03em;text-transform:uppercase;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+#lNav button:hover{color:#36d6f0}#lNav button.on{color:#ffd23b}
+#lNav .dot{position:absolute;right:-9px;top:-3px;width:9px;height:9px;border-radius:50%;background:#dc2a34}
+#lIcons{left:28px;top:70px;display:flex;gap:16px}
+#lIcons button{background:none!important;border:0!important;box-shadow:none!important;padding:0!important;color:#fff;display:block;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))}
+#lIcons button:hover{color:#36d6f0}
+#lIcons svg{width:34px;height:34px;stroke-width:2}
+#lTopR{right:28px;top:20px;display:flex;align-items:center;gap:22px;font:600 24px/1 Oswald,Impact,sans-serif;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+#lTopR #coins{display:flex;align-items:center;gap:8px}
+#lTopR #coins svg{width:30px;height:30px}
+#lTopR #lvl{order:2;display:flex;align-items:baseline;gap:4px}
+#lTopR #lvl b{font-weight:600}#lTopR #lvl .suf{font-size:14px;color:#d6dde2}
+#lIcR{order:3;display:flex;gap:10px}
+#lCrate{right:28px;top:68px;width:220px;height:100px;padding:0;background:#2a5cf0;border:3px solid #111;box-shadow:4px 4px 0 #111;overflow:hidden;text-align:left}
+#lCrate .dbT{position:absolute;left:10px;top:8px;font:700 18px/1 Oswald,Impact,sans-serif;letter-spacing:.04em}
+#lCrate svg{position:absolute;left:56px;top:26px;transition:transform .2s}
+#lCrate .dbF{position:absolute;right:10px;bottom:6px;font:italic 700 20px/1 Oswald,Impact,sans-serif;color:#ffd23b}
+#lCrate.ready{animation:lbBox 1.4s ease-in-out infinite}
+#lCrate.ready:hover svg{transform:translateY(-3px) rotate(-3deg)}
+#lCrate:hover{filter:brightness(1.12)}
+#lCrate.got{background:#25304a}#lCrate.got .dbF{font-size:15px;color:#b8c2cc}#lCrate.got svg{opacity:.55}
+@keyframes lbBox{50%{box-shadow:4px 4px 0 #111,0 0 0 5px rgba(255,210,59,.45)}}
+#lName{left:600px;top:92px;width:200px;text-align:center;font:600 20px/1 Oswald,Impact,sans-serif;letter-spacing:.04em;color:#fff;text-shadow:0 2px 4px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none!important}
+.lbFr{top:300px;width:132px;height:132px;border-radius:50%;border:3px solid rgba(255,255,255,.7)!important;background:rgba(7,10,18,.55)!important;box-shadow:none!important;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0}
+.lbFr span{font:italic 600 18px/1 Oswald,Impact,sans-serif;letter-spacing:.06em;text-shadow:0 2px 4px #000}
+.lbFr:hover{border-color:#36d6f0!important;background:rgba(7,10,18,.7)!important}
+#lQuests{left:28px;bottom:28px;padding:10px 16px;background:rgba(14,20,30,.78);border:1px solid rgba(255,255,255,.16)}
+#lQuests .qh,#lQuests .q:not(.cur){display:none}
+#lQuests .q{margin:0;display:flex;align-items:center;gap:14px;font:700 16px/1 Oswald,Impact,sans-serif;letter-spacing:.08em;color:#fff;opacity:1}
+#lQuests .qb{display:block;flex:none;width:120px;height:8px;background:rgba(255,255,255,.2)}
+#lQuests .qb i{display:block;height:8px;background:#ffd23b}
+#lQuests em{font-style:normal;color:#ffd23b;letter-spacing:0}
+#lQuests .q.done .qb i{background:#33c46a}
+#lQuests button{height:26px;padding:0 10px!important;background:#ffd23b!important;color:#111!important;border:2px solid #111!important;box-shadow:2px 2px 0 #111!important;font:700 15px/1 Oswald,Impact,sans-serif!important;letter-spacing:.04em}
+#lCol{right:0;bottom:0;width:330px;display:flex;flex-direction:column;align-items:flex-end}
+#lParty{width:260px;height:38px;margin-bottom:4px!important;border:0!important;box-shadow:none!important;background:#36d6f0!important;color:#111!important;font:italic 600 18px/1 Oswald,Impact,sans-serif!important;letter-spacing:.04em;clip-path:polygon(8% 0,100% 0,100% 100%,0 100%);padding:0 22px 0 0}
+#lModeSel{position:relative}
+#lmsBtn{width:300px;height:56px;margin-bottom:4px!important;border:0!important;box-shadow:none!important;background:#0b0f14!important;color:#fff;clip-path:polygon(7% 0,100% 0,100% 100%,0 100%);display:flex;align-items:center;gap:14px;padding:0 24px 0 44px;text-align:left}
+#lmsBtn>span{display:flex;flex-direction:column;gap:3px;min-width:0}
+#lmsBtn b{font:italic 700 24px/1 Oswald,Impact,sans-serif}
+#lmsBtn small{font:600 13px/1 Oswald,Impact,sans-serif;letter-spacing:.08em;color:#b8c2cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lmsBtn .ch{display:none}
+#lParty:hover,#lmsBtn:hover{filter:brightness(1.15)}
+#lobby .lpW{width:330px;animation:tPulse 1.2s ease-in-out infinite;transform-origin:100% 100%}
+@keyframes tPulse{50%{transform:scale(1.03)}}
+#lPlay{display:block;width:330px;height:104px;border:0!important;box-shadow:none!important;background:#ffd23b!important;color:#111!important;clip-path:polygon(13% 0,100% 0,100% 100%,0 100%);font:italic 700 84px/1 Oswald,Impact,sans-serif!important;letter-spacing:.02em;padding:0 0 0 50px}
+#lPlay:hover{background:#ffe27a!important}
+#lobby button:focus-visible{outline:3px solid #36d6f0;outline-offset:2px}
+#soonToast.b2{position:fixed;left:50%;top:18%;translate:-50% 0;z-index:60;display:flex;gap:10px;align-items:center;padding:calc(8px * var(--b2-k)) calc(18px * var(--b2-k));background:rgba(7,10,18,.85);border:2px solid rgba(255,255,255,.18);color:#fff;font:italic 800 calc(18px * var(--b2-k))/1 'Barlow Condensed',sans-serif;letter-spacing:.06em;pointer-events:none;transition:opacity .25s;opacity:0}
+#soonToast.b2 svg{width:calc(22px * var(--b2-k));height:calc(22px * var(--b2-k))}
+@media (prefers-reduced-motion:reduce){#lobby .lpW,#lCrate.ready{animation:none}}
+
+/* ---------- 33 phone lobby (artboard 29, 844x390): logo + tabs, quests panel left, LV/coins/sound/settings right ---------- */
+body.touch #lobby .b2-stage{width:844px;height:390px;transform:translate(-50%,-50%) scale(var(--b2-kp,1))}
+body.touch #lobby .logo{display:block;font-size:26px;font-weight:800}
+body.touch #lobbyTop{left:16px;top:10px}
+body.touch #lNav{gap:20px}
+body.touch #lNav button{font:italic 700 20px/1 'Barlow Condensed',Impact,sans-serif;text-shadow:0 2px 0 #000}
+body.touch #lNav button.on{color:#ffc928}
+body.touch #lNav .dot{right:-7px;width:7px;height:7px}
+body.touch #lFriends,body.touch #lNews,body.touch .lbFr,body.touch #lParty,body.touch #lCrate,body.touch #lName{display:none}
+body.touch #lIcons{left:auto;right:10px;top:8px}
+body.touch #lTopR{right:52px;top:8px;gap:10px;font:italic 800 16px/1 'Barlow Condensed',sans-serif;text-shadow:none}
+body.touch #lTopR #lvl,body.touch #lTopR #coins{order:0;padding:5px 10px;background:rgba(7,10,18,.6);border:2px solid rgba(255,255,255,.18)}
+body.touch #lTopR #lvl{order:-1;color:#2dd4e4}body.touch #lTopR #lvl .pre{display:inline}body.touch #lTopR #lvl .suf{display:none}body.touch #lTopR #lvl b{font-weight:800}
+body.touch #lTopR #coins svg{width:18px;height:18px}
+body.touch #lobby #lMute,body.touch #lIcons #lSettings{display:flex;width:32px;height:32px;padding:0!important;border-radius:50%;background:rgba(7,10,18,.6)!important;border:2px solid rgba(255,255,255,.3)!important;box-shadow:none!important;align-items:center;justify-content:center;color:#fff}
+body.touch #lobby #lMute svg,body.touch #lIcons #lSettings svg{width:18px;height:18px}
+body.touch #lQuests{left:16px;top:56px;bottom:auto;width:230px;box-sizing:border-box;padding:10px 14px;display:flex;flex-direction:column;gap:8px;background:linear-gradient(170deg,#1f2a44,#0b1020);border:3px solid #000;box-shadow:6px 6px 0 #000}
+body.touch #lQuests .qh{display:block;font:italic 800 18px/1 'Barlow Condensed',sans-serif;color:#ffc928;letter-spacing:0;text-transform:uppercase}
+body.touch #lQuests .q{display:grid;grid-template-columns:1fr auto;row-gap:4px;font:italic 800 13px/1 'Barlow Condensed',sans-serif;letter-spacing:0}
+body.touch #lQuests .q.claimed,body.touch #lQuests .q:nth-of-type(n+5){display:none}
+body.touch #lQuests .qb{grid-column:1/-1;grid-row:2;width:auto;height:6px}body.touch #lQuests .qb i{height:6px;background:#ffc928}
+body.touch #lQuests em{color:#ffc928}
+body.touch #lQuests button{height:auto;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;color:#ffc928!important;font:italic 800 13px/1 'Barlow Condensed',sans-serif!important}
+body.touch #lCol{width:300px;gap:4px}
+body.touch #lobby #lMission{display:block;font:italic 700 13px/1 'Barlow Condensed',sans-serif;color:#e8edf5;padding-right:12px;text-shadow:0 1px 0 #000;text-transform:uppercase}
+body.touch #lmsBtn{width:270px;height:46px;margin:0!important;background:#0d1424!important;clip-path:polygon(8% 0,100% 0,100% 100%,0 100%);padding-left:34px;gap:10px}
+body.touch #lmsBtn>svg,body.touch #lmsBtn small{display:none}
+body.touch #lmsBtn b{font:italic 800 18px/1 'Barlow Condensed',sans-serif}
+body.touch #lmsBtn .ch{display:inline-block;font:italic 800 12px/1 'Barlow Condensed',sans-serif;background:#ffc928;color:#000;padding:2px 6px}
+body.touch #lobby .lpW{width:300px}
+body.touch #lPlay{width:300px;height:80px;font:italic 800 64px/1 'Barlow Condensed',sans-serif!important;padding-left:34px;background:#ffc928!important}

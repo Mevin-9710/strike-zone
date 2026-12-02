@@ -12,6 +12,7 @@ import { DM_MAPS, loadDmMap, dmMapReady, buildDmMap } from './world/dm-maps.js';
 import { buildBrIsland, BR_MAP_IDS, BR_SIZE, BR_C } from './world/br-map.js';
 import { makeLoader } from './world/gltf.js';
 import { buildLobbyRoom } from './world/lobby-room.js';
+import { teamSkin } from './game/agent-skin.js';
 import { AbilityFX } from './fx/abilities.js';
 import { WEAPONS, PRIMARIES, SIDEARMS, Viewmodel, starTex } from './game/weapons.js';
 import { ENEMY_TYPES, Enemy, loadEnemyAssets, calibrateGun, buildCharAssets } from './game/enemies.js';
@@ -466,6 +467,7 @@ function fire() {
     const head = best.h.part === 'head';
     const mult = head ? (best.h.mult || w.head) : best.h.mult;
     const amount = w.dmg * mult * META.dmgMult(cur()) * (mode === 'dm' && DM.odT > 0 ? 1.6 : 1) * (DM.br && cur() === W.slots[0] ? BR_RAR[BR.rr | 0].m : 1);   // BR: loot rarity
+    best.e._hitT = elapsed;                                                       // UI v2: assist = you hit it, someone else finished it (10 s)
     const killed = NET.on ? (best.e.nid && NET.hit(NET.me, best.e.nid, amount, head, cur()), false) : best.e.damage(amount, player.pos.clone(), best.h.part);   // online: the server applies damage + confirms the kill
     { const sp = toScreen(end); if (sp.on) FX.damageNumber(sp.x, sp.y, Math.round(amount * (DM.br && NET.on ? RC.brDmg ?? 0.5 : 1)), { head, kill: killed }); FX.hitPunch(head ? 1 : 0.5); }
     if (killed) { const n = FX.streakTick(performance.now()); FX.killBanner(head ? 'HEADSHOT' : 'ELIMINATED', { head, streak: n, xp: META.XP.kill + (head ? META.XP.head : 0) }); FX.xpPop(META.XP.kill + (head ? META.XP.head : 0), head ? 'HEADSHOT' : 'KILL'); }
@@ -537,8 +539,12 @@ function tdmScore(team) {                                                       
   if (!DM.tdm || matchOver || DM.hill || NET.on) return; DM.score[team]++; DM.boardDirty = true;
   if (DM.score[team] >= dmTarget()) dmEnd(team === 'A');
 }
+function dmAssist(victim) {                                                       // you damaged it in the last 10 s and someone else got the kill
+  if (!victim || mode !== 'dm' || matchOver || !(elapsed - (victim._hitT ?? -99) < 10)) return;
+  victim._hitT = -99; DM.ast++; matchXP.assist = (matchXP.assist || 0) + META.XP.assist; FX.xpPop(META.XP.assist, 'ASSIST');
+}
 function botKill(killer, victim) {                                                 // bot fragged bot: score + feed
-  if (victim.ident) victim.ident.d++;
+  if (victim.ident) victim.ident.d++; if (!victim.ally) dmAssist(victim);
   DM.boardDirty = true; feed(`${killer.callsign || 'BOT'} ▸ ${victim.callsign || 'BOT'}`, false);
   if (DM.tdm) { if (killer.ident) killer.ident.k++; tdmScore(killer.ally ? 'A' : 'B'); return; }
   if (killer.ident) { killer.ident.k++; if (killer.ident.k >= dmTarget() && !matchOver && !NET.on) dmEnd(false); }
@@ -735,7 +741,7 @@ function dmBot(ident) {
   e.hp = 100; e.root.scale.setScalar(RC.dmBotScale);                          // same 100 HP as the player; drawn bigger so they read at range
   if (ident) { ident.type = type; ident.e = e; e.ident = ident; e.callsign = ident.name; e.jumper = ident.jumper; if (ident.nid) e.nid = ident.nid; }
   else e.callsign = CALLSIGNS[DM.nameI % CALLSIGNS.length];
-  toonify(e.root, { rim: ally ? 0x6ab8ff : 0xff6a5a }); outline(e.root, { thick: 0.025, color: ally ? 0x2f9bff : 0xff2a3a, force: true }); nameTag(e);   // v27.1: clean team outline (the additive glow hull looked blobby)
+  teamSkin(e.root, ally ? 'blue' : 'red'); toonify(e.root, { rim: ally ? 0x6ab8ff : 0xff6a5a }); outline(e.root, { thick: 0.025, color: ally ? 0x2f9bff : 0xff2a3a, force: true }); nameTag(e);   // v27.1: clean team outline (the additive glow hull looked blobby)
   if (ally) { const f = ffaRival(e); if (f) { e.alert(f.pos, 1); if (!e.T.static) e.goTo(spreadGoal(e, f.pos), G); } return; }
   if (DM.br && NET.on && dropBotStart(e)) return;                                // BR: rides the drop ship like everyone else
   if (NET.on) { const f = ffaRival(e); if (f) { e.alert(f.pos, 1); if (!e.T.static) e.goTo(spreadGoal(e, f.pos), G); } return; }
@@ -757,7 +763,7 @@ function dmSetup() {
   DM.tdm = teamsOn(); DM.score = { A: 0, B: 0 }; DM.hits = []; SS.ssA = null; document.body.classList.toggle('teams', DM.tdm);
   DM.gun = !DM.tdm && gunOn(); DM.hill = DM.tdm && hillOn(); DM.target = DM.gun ? GUN_LADDER.length : DM.hill ? RC.hillScore : dmGoal(dmLevel); DM.level = dmLevel; DM.gunI = 0;
   { const n = Number(store.get('sz_dm_played', 0)) || 0; DM.grace = n < RC.dmGraceMatches; DM.graceN = n; DM.walk = DM.grace && RC.dmFirstFoe !== false ? 0 : -1; DM.ease = Math.min(RC.dmEaseMax, RC.dmEaseStep * (Number(store.get('sz_dm_losses', 0)) || 0)); store.set('sz_dm_played', n + 1); if (DM.grace) track('dm', { k: 'grace', n }); }   // new players: first matches are gentler
-  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
+  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, ast: 0, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
   DM.pool = dmPool(); DM.recent = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: -99 })); DM.recentI = 0;
   const names = CALLSIGNS.slice().sort(() => Math.random() - 0.5);
   const team = touch ? RC.tdmTeamTouch : RC.tdmTeam, nB = DM.tdm ? team : RC.dmBots, nA = DM.tdm ? team - 1 : 0;   // team DM: you + (team-1) allies vs team
@@ -945,7 +951,8 @@ function dmEnd(won) {
   const lvl = dmLevel; if (won && !NET.on) { dmLevel++; store.set('sz_dm_level', dmLevel); META.profile.upPoints++; META.saveProfile(); } track('dm', { k: 'level', l: lvl, won });
   $('end').classList.add('dm'); $('rankBadge').dataset.t = tier; $('rankBadge').classList.toggle('won', !!won);   // UI v2 artboard 27: "WIN | GOLD" chip (no level-cleared notice)
   $('rankBadge').innerHTML = `${UI2.ico('cup', 30)}<b>${UI2.esc(DM.br ? (won ? 'LAST ONE STANDING' : `#${DM.place} OF ${DM.nRows}`) : won ? 'WIN' : DM.tdm ? (DM.draw ? `DRAW ${DM.score.A}–${DM.score.B}` : `RED TEAM WINS ${DM.score.B}–${DM.score.A}`) : `#${DM.place} · ${DM.winner} WINS`)}</b><em>${tier}</em>`;
-  $('tK').textContent = k; $('tD').textContent = DM.d; $('tKD').textContent = (k / Math.max(1, DM.d)).toFixed(1); $('tSt').textContent = DM.best; $('tC').textContent = dmC;
+  DM.sc = k * 100 + DM.ast * 50 + (won ? 500 : 0);                                   // UI v2 score: kills x100 + assists x50 + win bonus
+  $('tK').textContent = k; $('tD').textContent = DM.d; $('tAs').textContent = DM.ast; $('tSc').textContent = UI2.fmt(DM.sc); $('tKD').textContent = (k / Math.max(1, DM.d)).toFixed(1); $('tSt').textContent = DM.best; $('tC').textContent = dmC;
   $('beatBest').textContent = rec ? '★ NEW PERSONAL BEST ★' : `${best - k + 1} more kill${best - k ? 's' : ''} to beat your best (${best})`; $('beatBest').classList.toggle('rec', rec);
   const stand = DM.tdm ? `BLUE ${DM.score.A}  ·  RED ${DM.score.B}` : dmRows().slice(0, 4).map((r, i) => `${i + 1}. ${r.name} ${r.k}`).join('  ·  ');
   showEnd(DM.br ? (won ? 'VICTORY · LAST ONE STANDING' : `ELIMINATED · #${DM.place} OF ${DM.nRows}`) : won ? `VICTORY · LEVEL ${lvl}` : DM.tdm ? (DM.draw ? `DRAW · ${tier} RANK` : `DEFEAT · RED TEAM WINS · ${tier} RANK`) : `DEFEAT · #${DM.place} OF ${DM.nRows} · ${tier} RANK`, `${stand}\n${k} KILLS · ${DM.d} deaths · K/D ${(k / Math.max(1, DM.d)).toFixed(1)} · best streak ${DM.best}\n+${dmC} ◎ · peak threat ${Math.round(director.peak * 7)}` + (rec ? '\n\n★ NEW PERSONAL BEST ★' : `\n\n${best - k + 1} more kill${best - k ? 's' : ''} to beat your best (${best})`), null, { failed: true });
@@ -1476,7 +1483,7 @@ function render() {
   updateCamera();
   renderer.info.autoReset = false; renderer.info.reset();
   renderer.clear();
-  if (lobbyRoom?.on && !running) { if (lobbyRoom.asp !== camera.aspect) { lobbyRoom.asp = camera.aspect; lobbyRoom.frame(camera.aspect); } renderer.render(lobbyRoom.scene, lobbyRoom.cam); return; }
+  if (lobbyRoom?.on && !running) { lobbyRoom.tick(TEST); if (lobbyRoom.asp !== camera.aspect) { lobbyRoom.asp = camera.aspect; lobbyRoom.frame(camera.aspect); } renderer.render(lobbyRoom.scene, lobbyRoom.cam); return; }
   if (scene) {
     camera.updateMatrixWorld(); _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pv);
     const far2 = camera.far * camera.far;
@@ -1799,7 +1806,7 @@ function outro(title, then) {                                                   
   const word = title.split(' · ')[0], lose = /DEFEAT|FAILED|OVER|ELIMINATED/.test(word), dm = mode === 'dm';
   let el = $('outro'); if (!el) { el = document.createElement('div'); el.id = 'outro'; el.className = 'b2'; document.body.append(el); }
   const t = (k, id, c = '') => `<div class="${c}"><span>${k}</span><b>${$(id).textContent}</b></div>`;
-  el.innerHTML = `<div class="b2-stage"><b class="oW">${UI2.esc(word)}</b>${dm ? `<span class="oY">YOUR SCORE</span><div class="oP">${t('KILLS', 'tK')}${t('DEATHS', 'tD')}${t('K/D', 'tKD')}${t('STREAK', 'tSt', 'c')}</div>` : ''}</div>`;
+  el.innerHTML = `<div class="b2-stage"><b class="oW">${UI2.esc(word)}</b>${dm ? `<span class="oY">YOUR SCORE</span><div class="oP">${t('KILLS', 'tK')}${t('DEATHS', 'tD')}${t('ASSIST', 'tAs')}${t('SCORE', 'tSc', 'c')}</div>` : ''}</div>`;
   el.className = 'b2' + (lose ? ' lose' : ''); void el.offsetWidth; el.classList.add('on');
   outroT = 0; clearTimeout(outro.t); FX.announce('', 'info');
   outro.t = setTimeout(() => { el.classList.add('off'); outroT = -1; then(); setTimeout(() => { el.className = 'b2'; }, 400); }, dm ? 2600 : 1700);
@@ -2084,7 +2091,7 @@ function muteToast(muted) {
   if (!t) { t = document.createElement('div'); t.id = 'muteToast'; t.className = 'b2'; t.style.opacity = '0'; document.body.append(t); }
   t.innerHTML = UI2.ico(muted ? 'mute' : 'sound', 22) + (muted ? 'SOUND OFF · PRESS M' : 'SOUND ON'); t.style.opacity = '1'; clearTimeout(muteToast.t); muteToast.t = setTimeout(() => { t.style.opacity = '0'; }, 1400);
 }
-$('lSettings').insertAdjacentHTML('beforebegin', '<button id="lMute" class="ico" type="button"></button>');
+$('lIcR').insertAdjacentHTML('beforeend', '<button id="lMute" type="button"></button>');
 $('pauseMenu').insertAdjacentHTML('afterend', '<button id="pzMute" class="b2-bt" type="button"></button>');
 $('lMute').onclick = () => { unlockAudio(); toggleMute(); muteIcons(); track('ui', { k: 'mute', on: audio.muted ? 1 : 0 }); };
 $('pzMute').onclick = () => { toggleMute(); muteIcons(); track('ui', { k: 'mute', on: audio.muted ? 1 : 0 }); };
@@ -2122,7 +2129,7 @@ async function setPreview() {
   if (preview) { preview.root.parent?.remove(preview.root); preview.mixer.stopAllAction(); }
   const inRoom = lobbyRoom?.on;
   if (running || (!scene && !inRoom)) return;
-  const root = SkeletonUtils.clone(gltf.scene); toonify(root, { rim: 0x8fd8ff }); outline(root, { thick: 0.02 });
+  const root = SkeletonUtils.clone(gltf.scene); teamSkin(root, 'blue'); toonify(root, { rim: 0x8fd8ff }); outline(root, { thick: 0.02 });
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
   root.visible = !$('brief').classList.contains('show');                         // UI v2 loadout shows the flat agent instead (room blurred behind)
   const wid = loadout.primary, pist = SIDEARMS.includes(wid);
@@ -2173,9 +2180,9 @@ function operativeButtons() {                                                   
 // ---------- lobby / shop / pass / profile ----------
 const PANELS = ['lobby', 'pick', 'quick', 'brief', 'shop', 'pass', 'profile', 'tutPick', 'guide', 'end', 'pause', 'loading'];
 function only(id) { for (const p of PANELS) $(p).classList.toggle('show', p === id); $('hud').classList.remove('on'); }
-function chips() {
-  $('lvl').firstChild.textContent = `LV ${META.level()} `; $('lvlbar').firstElementChild.style.width = `${META.levelProgress() * 100}%`;
-  $('coins').innerHTML = `${icon('coin')} ${META.profile.coins.toLocaleString()}`;
+function chips() {                                                                 // UI v2 artboard 00: "6 Lv." + coins top-right
+  $('lvl').innerHTML = `<small class="pre">LV </small><b>${META.level()}</b><small class="suf">Lv.</small><span id="lvlbar"><i style="width:${META.levelProgress() * 100}%"></i></span>`;
+  $('coins').innerHTML = `${UI2.ico('coin', 30)}${UI2.fmt(META.profile.coins)}`;
   $('lobbyOp').textContent = `${OPERATIVES[loadout.operative].toUpperCase()} · ${WEAPONS[loadout.primary].name.toUpperCase()} · ${META.CHARMS[META.profile.charm].name.toUpperCase()} CHARM`;
 }
 // PLAY: one screen, one tap. Next mission with the saved kit; loadout / mission pickers are optional.
@@ -2208,8 +2215,6 @@ function openLobby() {
   if (NET.ws) netLeave(); clearInterval(autoNextT); nextBar(null);
   music.pause(false); music.menu(); ambience.stop();
   only('lobby'); at('lobby'); stage('lobby');
-  const lc = TEST || !startMissionNow.n ? null : MODES.loginClaim();             // v14: login reward lands after the first match, not on boot
-  if (lc) { META.profile.coins += lc.coins; META.saveProfile(); sfx.coin?.(); loginBanner(lc); track('ui', { k: 'login', d: lc.day }); }
   lobbyRoom ??= buildLobbyRoom(); lobbyRoom.on = true;   // v40: the lobby has its own fixed room, not the frozen last match
   lobbyDaylight(); chips(); setPreview(); modeButtons(); lobbyV14(); loadBotSkins(); if (mpUrl()) netCount();
 }
@@ -2220,40 +2225,34 @@ function lobbyDaylight() {                                                      
   scene.traverse(o => { if (o.isHemisphereLight) { o.color.set(L.hemi[0]); o.intensity = 1.9; } else if (o.isDirectionalLight && o === sun) { o.color.set(L.sun[0]); o.intensity = 2.4; } });
 }
 const WICON = { pistol: 'pistol', revolver: 'pistol', assault: 'assault-rifle', 'machine gun': 'assault-rifle', sniper: 'sniper-rifle' };
-function lobbyV14() {
-  $('lMission').textContent = onlineOn() ? '' : hillOn() ? `HOLD THE HILL · LEVEL ${dmLevel} · FIRST TO ${RC.hillScore}` : gunOn() ? `GUN RUN · LEVEL ${dmLevel} · ${GUN_LADDER.length} GUNS` : `${MODE_NAME[modeKey()]} · LEVEL ${dmLevel} · FIRST TO ${dmGoal(dmLevel, teamsOn())}`;
-  $('lPlay').innerHTML = `<span>${icon('play')} PLAY</span>`;
-  { const b = store.get('sz_dm_best', 0); $('mStory').innerHTML = `${icon('flag')} STORY<small></small>`; $('mDm').innerHTML = `${icon('skull')} DEATHMATCH<small>${b ? 'BEST ' + b : ''}</small>`; }
+function lobbyV14() {                                                              // UI v2 artboard 00 (desktop) / 29 (phone)
+  const cur = modeKey();
+  $('lMission').textContent = hillOn() ? `HOLD THE HILL · FIRST TO ${RC.hillScore}` : gunOn() ? `GUN RUN · ${GUN_LADDER.length} GUNS` : brOn() ? 'BATTLE ROYALE · LAST ONE STANDING' : `${MODE_NAME[cur]} · FIRST TO ${dmGoal(dmLevel, teamsOn())}`;
+  $('lPlay').textContent = 'PLAY';
+  { const b = store.get('sz_dm_best', 0); $('mStory').textContent = 'STORY'; $('mDm').textContent = `DEATHMATCH${b ? ' BEST ' + b : ''}`; }
   $('mStory').classList.toggle('on', playMode !== 'dm'); $('mDm').classList.toggle('on', playMode === 'dm'); lobbyModes();
-  // quests
+  lobbyName();
+  // quests: desktop shows the first open one as a strip, phone shows the panel
   if (RC.quests) {
-    const qs = QUESTS.all();
-    $('lQuests').innerHTML = `<div class="qh"><span>QUESTS</span><small>NEW IN ${QUESTS.resetsIn()}</small></div>` + qs.map(q => `<div class="q${q.done ? ' done' : ''}${q.claimed ? ' claimed' : ''}">${q.id === 'w0' ? 'WEEKLY · ' : ''}${q.t.toUpperCase()} · ${q.p}/${q.n}<div class="qr"><div class="qb"><i style="width:${Math.round(q.p / q.n * 100)}%"></i></div>${q.done && !q.claimed ? `<button data-q="${q.id}">CLAIM +${q.coins}</button>` : q.claimed ? icon('check') : ''}</div></div>`).join('');
+    const qs = QUESTS.all(), ci = Math.max(0, qs.findIndex(q => !q.claimed));
+    $('lQuests').innerHTML = `<div class="qh">QUESTS · NEW IN ${QUESTS.resetsIn()}</div>` + qs.map((q, i) => `<div class="q${q.done ? ' done' : ''}${q.claimed ? ' claimed' : ''}${i === ci ? ' cur' : ''}"><span class="qt">${q.id === 'w0' ? 'WEEKLY · ' : ''}${UI2.esc(q.t.toUpperCase())}</span><span class="qb"><i style="width:${Math.round(q.p / q.n * 100)}%"></i></span><em>${q.done && !q.claimed ? `<button data-q="${q.id}">CLAIM +${q.coins}</button>` : q.claimed ? 'DONE' : `${q.p} / ${q.n}`}</em></div>`).join('');
     $('lQuests').querySelectorAll('button[data-q]').forEach(b => b.onclick = () => { const r = QUESTS.claim(b.dataset.q); if (!r) return; META.profile.coins += r.coins; const paid = META.addXP(r.xp); META.saveProfile(); sfx.coin?.(); track('quest', { k: 'claim', q: b.dataset.q }); if (paid.length) FX.announce('TIER UP', 'start'); chips(); lobbyV14(); });
   } else $('lQuests').style.display = 'none';
-  // crate (login calendar)
-  { const st = store.get('sz_login', { last: '', day: 0 }), today = new Date().toISOString().slice(0, 10), got = st.last === today;
-    // v41: 7-day reward strip under the crate line: paid days ticked, today lit, tomorrow tagged
-    const wk = MODES.loginWeek(), cells = MODES.LOGIN_COINS.map((c, i) => { const d = i + 1, paid = d < wk.cur || (d === wk.cur && wk.got), now = d === wk.cur && !wk.got, nx = wk.got && d === wk.cur % 7 + 1;
-      return `<i class="d${paid ? ' got' : ''}${now ? ' now' : ''}${nx ? ' nx' : ''}${d === 7 ? ' big' : ''}"><b>${nx ? 'NEXT' : now ? 'TODAY' : 'DAY ' + d}</b>${paid ? icon('check') : `<em>${c}</em>`}</i>`; }).join('');
-    $('lCrate').innerHTML = `<div class="dh">${icon('supply-drop')}<span>${got ? 'DAILY REWARD CLAIMED' : 'DAILY REWARD'}<small>${got ? `DAY ${st.day} OF 7 · COME BACK TOMORROW +${MODES.loginTomorrow()}` : 'FINISH 1 MATCH TO CLAIM'}</small></span></div><div class="days">${cells}</div>`;
-    $('lCrate').classList.toggle('ready', !got); }
-  // weapon cards: equipped + next ones; locked ones offer a 1-level trial
-  const un = META.unlocked(progress).weapons, list = PRIMARIES.slice(0, 5);
+  // DAILY BOX: one free box a day (the 7-day strip shows in the toast when it opens)
+  { const wk = MODES.loginWeek();
+    $('lCrate').innerHTML = `<span class="dbT">DAILY BOX</span><svg width="130" height="70" viewBox="0 0 130 70" aria-hidden="true"><g stroke="#111" stroke-width="3" stroke-linejoin="round"><path d="M8 30L60 12L122 30L122 58L60 66L8 58Z" fill="#7cc8ff"/><path d="M8 30L60 44L122 30" fill="none"/><path d="M60 44V66" fill="none"/><rect x="50" y="38" width="20" height="12" fill="#ffd23b"/></g></svg><span class="dbF">${wk.got ? `TOMORROW +${MODES.loginTomorrow()}` : 'FREE X1'}</span>`;
+    $('lCrate').classList.toggle('ready', !wk.got); $('lCrate').classList.toggle('got', wk.got); }
+  // weapons live in LOADOUT now (UI v2 decision 5); the hidden strip only keeps the trial offer reachable for old links
   $('lWeps').innerHTML = '';
-  for (const id of list) {
-    const w = WEAPONS[id], own = un.has(id) || DEBUG, eq = loadout.primary === id && !trialWeapon, tr = trialWeapon === id;
-    const d = document.createElement('button'); d.className = `wcard${eq ? ' eq' : ''}${own ? '' : ' lock'}${tr ? ' trial' : ''}`;
-    d.innerHTML = `${icon(own ? WICON[w.cls] || 'assault-rifle' : 'lock')} ${w.name.toUpperCase()}` + (own ? `<div class="wb"><i style="width:${Math.min(100, Math.round(w.dmg * w.rpm / 220))}%"></i></div>` : `<span class="tr">${tr ? 'TRIAL READY · NEXT MATCH' : RC.trials ? `TRY 1 LEVEL: <u data-k="ad">AD</u> · <u data-k="c">${RC.trialCost} COINS</u>` : 'LOCKED'}</span>`);
-    d.onclick = ev => {
-      if (own) { loadout.primary = id; trialWeapon = null; store.set('sz_loadout', loadout); setPreview(); lobbyV14(); return; }
-      if (!RC.trials || tr) return;
-      if (ev.target.closest('[data-k=c]')) { if (META.profile.coins < RC.trialCost) { FX.announce('NOT ENOUGH COINS', 'objective'); return; } META.profile.coins -= RC.trialCost; META.saveProfile(); trialWeapon = id; track('trial', { k: 'coins', w: id }); chips(); lobbyV14(); return; }
-      track('trial', { k: 'offer', w: id });
-      rewardedAd(() => { trialWeapon = id; track('trial', { k: 'watch', w: id }); sfx.coin?.(); lobbyV14(); });
-    };
-    $('lWeps').append(d);
-  }
+}
+function lobbyName() {                                                             // name tag above the agent: the CrazyGames username
+  const el = $('lName'); el.textContent = el.textContent || store.get('sz_name', '') || 'PLAYER';
+  crazy.username?.().then(n => { if (n) el.textContent = n; }).catch(() => {});
+}
+function soonToast(what) {                                                         // friends / parties are not built yet (UI v2 decision 1)
+  let t = $('soonToast'); if (!t) { t = document.createElement('div'); t.id = 'soonToast'; t.className = 'b2'; document.body.append(t); }
+  t.innerHTML = `${UI2.ico('users', 22)}${what} · COMING SOON`; t.style.opacity = '1'; clearTimeout(soonToast.t); soonToast.t = setTimeout(() => { t.style.opacity = '0'; }, 1600);
+  track('ui', { k: 'soon', w: what });
 }
 function loginBanner(lc) {
   const d = document.createElement('div'); d.className = 'loginToast';
@@ -2343,10 +2342,14 @@ $('lPlay').onclick = () => {                                                    
   track('lobby', { k: 'play', m: playMode, o: onlineOn() ? 1 : 0 });
   playMatch(!store.get('sz_mode', null));
 }; $('mDm').onclick = () => { playMode = 'dm'; store.set('sz_mode', playMode); lobbyV14(); };
-$('lCrate').onclick = () => { if (!startMissionNow.n) { unlockAudio(); $('lPlay').click(); } };
-{ const R = { lShop: ['cart', 'SHOP'], lLoadout: ['backpack', 'LOADOUT'], lPass: ['star', 'PASS'], lProfile: ['rank', 'PROFILE'] };
-  for (const [id, [ic, t]] of Object.entries(R)) $(id).innerHTML = `${icon(ic)}<span>${t}</span>`;
-  $('lSettings').innerHTML = icon('settings'); }
+$('lCrate').onclick = () => {                                                     // open today's box: coins now, the 7-day strip in the toast
+  unlockAudio(); const lc = MODES.loginClaim(); if (!lc) { FX.announce(`NEXT BOX TOMORROW · +${MODES.loginTomorrow()}`, 'info'); return; }
+  META.profile.coins += lc.coins; META.saveProfile(); sfx.coin?.(); loginBanner(lc); track('ui', { k: 'login', d: lc.day }); chips(); lobbyV14();
+};
+document.querySelectorAll('#lobby [data-soon]').forEach(b => b.onclick = () => soonToast(b.dataset.soon));
+$('lNews').onclick = () => openGuide();
+$('lSettings').innerHTML = UI2.ico('gear', 34); $('lFriends').innerHTML = UI2.ico('users', 34); $('lNews').innerHTML = UI2.ico('list', 34);
+$('lNav').querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.id) $(b.dataset.id).click(); });
 $('lLoadout').onclick = () => { openBriefing('agent'); };
 $('lDaily').onclick = () => { unlockAudio(); const d = MODES.dailyToday(progress, MISSIONS.length); selected = d.idx; startMission(d.idx, { route: MISSIONS[d.idx].routes ? d.route : 'default', abilities: [], mode: 'daily' }); };
 $('lSurv').onclick = () => { unlockAudio(); const i = (Math.random() * Math.min(progress, MISSIONS.length)) | 0; selected = i; startMission(i, { route: MISSIONS[i].routes ? 'assault' : 'default', abilities: [], mode: 'survival' }); };
@@ -2503,7 +2506,7 @@ function netSetup() {                                                           
   DM.tdm = true; document.body.classList.add('teams'); DM.gun = false; DM.hill = NET.mode === 'hill';
   DM.score = { A: NET.score[NET.team] || 0, B: NET.score[otherTeam(NET.team)] || 0 }; DM.hits = []; SS.ssA = null;
   DM.target = NET.target; DM.level = dmLevel; DM.gunI = 0; DM.grace = false; DM.graceN = 9; DM.walk = -1; DM.ease = 0;
-  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
+  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, ast: 0, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
   DM.pool = dmPool(); DM.recent = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: -99 })); DM.recentI = 0;
   DM.pool = DM.pool.length ? DM.pool : map.guards.map(g => g.clone()); DM.side = dmSides(DM.pool); DM.home = dmHomes(DM.pool, DM.side);
   DM.roster = [];
@@ -2515,7 +2518,7 @@ function netSetup() {                                                           
 function netSoloSetup() {                                                          // online free for all / Gun Run: everyone for themselves, respawns, the server counts the kills
   DM.tdm = false; document.body.classList.remove('teams'); DM.hill = false; DM.gun = NET.mode === 'gun';
   DM.score = { A: 0, B: 0 }; DM.hits = []; SS.ssA = null; DM.target = NET.target; DM.level = dmLevel; DM.gunI = 0; DM.grace = false; DM.graceN = 9; DM.walk = -1; DM.ease = 0;
-  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
+  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, ast: 0, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
   DM.pool = dmPool(); DM.recent = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: -99 })); DM.recentI = 0;
   DM.pool = DM.pool.length ? DM.pool : map.guards.map(g => g.clone()); DM.side = null; DM.home = null; DM.roster = [];
   for (const ne of NET.ents.values()) { if (ne.id === NET.me) continue; if (ne.bot && NET.host) netHostBot(ne); else if (ne.alive) netPuppet(ne); }
@@ -2542,7 +2545,7 @@ function brClear() {
 function brSetup() {
   DM.tdm = false; document.body.classList.remove('teams'); DM.gun = false; DM.hill = false;
   DM.score = { A: 0, B: 0 }; DM.hits = []; SS.ssA = null; DM.target = 0; DM.level = dmLevel; DM.gunI = 0; DM.grace = false; DM.graceN = 9; DM.walk = -1; DM.ease = 0;
-  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: true });
+  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, ast: 0, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: true });
   DM.pool = dmPool(); DM.recent = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: -99 })); DM.recentI = 0; DM.pool = DM.pool.length ? DM.pool : map.guards.map(g => g.clone());
   DM.side = null; DM.home = null; DM.roster = [];
   Object.assign(BR, { ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1, rr: 0, near: null, prompt: '' });
@@ -2836,7 +2839,7 @@ function netPuppet(ne) {                                                        
   e.net = true; e.nid = ne.id; e.human = !ne.bot; e.hp = ne.hp ?? 100; e.abCD = 1e9; e.callsign = ne.name; e.ident = ne; e.shotK = -9;
   e.root.scale.setScalar(RC.dmBotScale); e.root.visible = false;
   if (ally) { e.ally = true; allies.push(e); } else enemies.push(e);
-  toonify(e.root, { rim: ally ? 0x6ab8ff : 0xff6a5a }); outline(e.root, { thick: 0.025, color: ally ? 0x2f9bff : 0xff2a3a, force: true }); nameTag(e);
+  teamSkin(e.root, ally ? 'blue' : 'red'); toonify(e.root, { rim: ally ? 0x6ab8ff : 0xff6a5a }); outline(e.root, { thick: 0.025, color: ally ? 0x2f9bff : 0xff2a3a, force: true }); nameTag(e);
   return e;
 }
 function netDrop(e) { scene.remove(e.root); if (e.tag) { e.tag.material.map.dispose(); e.tag.material.dispose(); } enemies = enemies.filter(o => o !== e); allies = allies.filter(o => o !== e); }
@@ -2934,7 +2937,7 @@ function netOnMsg(m) {
       const s = NET.ents.get(m.s), v = NET.ents.get(m.v), ve = m.v === NET.me ? null : netObj(m.v, true);
       if (ve && ve.alive) { ve.hp = 0; ve.die(); }
       if (m.v === NET.me && player.alive) { player.hp = 0; sfx.death(); director.death(); LS.byE = netObj(m.s, true); dmDeath(); }
-      if (m.s === NET.me) netMyKill(ve, m.hd);
+      if (m.s === NET.me) netMyKill(ve, m.hd); else if (ve) dmAssist(ve);
       if (s && v) feed(`${s.id === NET.me ? 'YOU' : s.name} ▸ ${v.id === NET.me ? 'YOU' : v.name}${m.hd ? ' ✦' : ''}`, m.hd);
       else if (!m.s && v) feed(`ZONE ▸ ${v.id === NET.me ? 'YOU' : v.name}`, false);
       if (DM.br && m.v === NET.me) { BR.place = m.pl; setTimeout(() => { if (DM.br && NET.on && !matchOver) dmEnd(false); }, 2200); }
@@ -3129,17 +3132,11 @@ function pzPlay(k) {
   track('ui', { k: 'pzMode', m: k }); $('pause').classList.remove('show'); paused = false; unlockAudio();
   setModeKey(k); endMatch(); if (NET.ws) netLeave(); playMatch(false);
 }
-function lobbyModes() {                                                            // lobby: SELECT MODE button above PLAY opens the mode menu (one card per mode, all online)
-  const cur = modeKey();
-  let el = $('lModeSel'); if (!el) { el = document.createElement('div'); el.id = 'lModeSel'; $('lMain').insertBefore(el, $('lPlay')); }
-  el.innerHTML = `<button id="lmsBtn" class="lms"><span class="ar">${icon(PVP_MODES.find(m => m[0] === cur)?.[2] || 'skull')}</span><span>${MODE_NAME[cur]}<small>${onlineOn() ? `ONLINE PVP${netOnlineN ? ` · ${netOnlineN} ONLINE` : ''}` : 'SELECT MODE'}</small></span><span class="ch">CHANGE</span></button>`;
+function lobbyModes() {                                                            // SELECT MODE bar above PLAY opens the mode menu (one card per mode, all online)
+  const cur = modeKey(), t = touch ? RC.tdmTeamTouch : RC.tdmTeam;
+  const sub = brOn() ? 'UP TO 50 PLAYERS' : teamsOn() ? `${t} V ${t}` : `${RC.dmBots + 1} PLAYERS`;
+  $('lModeSel').innerHTML = `<button id="lmsBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 8l8 10 8-10z"/></svg><span><b>SELECT MODE</b><small>${MODE_NAME[cur]} · ${sub}${onlineOn() && netOnlineN ? ` · ${netOnlineN} ONLINE` : ''}</small></span><i class="ch">CHANGE</i></button>`;
   $('lmsBtn').onclick = () => { track('ui', { k: 'modeMenu' }); modeMenu(true); };
-  let nav = $('lNav'); if (!nav) {
-    nav = document.createElement('div'); nav.id = 'lNav';
-    nav.innerHTML = [['PLAY', null], ['LOADOUT', 'lLoadout'], ['SHOP', 'lShop'], ['PASS', 'lPass'], ['PROFILE', 'lProfile']].map(([n, id], i) => `<button class="${i ? '' : 'on'}" data-id="${id || ''}">${n}</button>`).join('');
-    nav.querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.id) $(b.dataset.id).click(); });
-    $('lobbyTop').insertBefore(nav, $('lobbyTop').querySelector('.sp'));
-  }
 }
 
 function modeMenu(on) {                                                            // full-screen mode picker (UI v2 artboard 02: five skewed colour cards, yellow outline = selected)

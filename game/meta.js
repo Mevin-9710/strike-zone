@@ -4,7 +4,7 @@ import * as THREE from 'three';
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } } };
 
 export const XP_PER_LEVEL = 800, PASS_TIERS = 40;
-export const XP = { kill: 50, head: 25, objective: 150, breach: 40, intel: 100, barrel: 30, win: 600, firstClear: 400 };
+export const XP = { assist: 25, kill: 50, head: 25, objective: 150, breach: 40, intel: 100, barrel: 30, win: 600, firstClear: 400 };
 export const tierCoins = t => (t % 5 === 0 ? 500 : 150);
 
 export const profile = Object.assign({ xp: 0, coins: 0, owned: ['charm_none', 'spray_gg'], charm: 'charm_none', spray: 'spray_gg', intel: [], claimed: 0, upgrades: {}, upPoints: 0, totals: { kills: 0, wins: 0, heads: 0, breaches: 0 } }, store.get('sz_profile', {}));
