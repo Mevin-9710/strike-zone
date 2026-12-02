@@ -8,7 +8,7 @@ body *{font-style:italic}
 
 /* ---------- kit primitives ---------- */
 .kpanel{background:var(--kp);border:1px solid var(--kl);border-radius:4px;color:#fff;box-shadow:none}
-.kbtn,#end .go,#pause .go{background:linear-gradient(90deg,var(--ky),var(--ky2))!important;color:#2a2200!important;border:2px solid #222!important;border-radius:7px;box-shadow:0 3px 0 rgba(0,0,0,.35)!important;transform:skewX(-8deg);font-weight:800;letter-spacing:.18em}
+.kbtn{background:linear-gradient(90deg,var(--ky),var(--ky2))!important;color:#2a2200!important;border:2px solid #222!important;border-radius:7px;box-shadow:0 3px 0 rgba(0,0,0,.35)!important;transform:skewX(-8deg);font-weight:800;letter-spacing:.18em}
 .kbtn>*{transform:skewX(8deg)}
 .kgrey,#menuBtn{background:linear-gradient(90deg,#a3a3a3,#6c6c6c)!important;color:#1b1b1b!important;border:2px solid #222!important;border-radius:7px;box-shadow:0 3px 0 rgba(0,0,0,.35)!important;transform:skewX(-8deg);font-weight:800;letter-spacing:.14em}
 .kbtn:hover,.kgrey:hover{filter:brightness(1.07)}
@@ -75,8 +75,6 @@ body *{font-style:italic}
 @media (prefers-reduced-motion:reduce){#lCrate.ready{animation:none}}
 
 /* ---------- toasts ---------- */
-.questToast{position:fixed;right:calc(var(--u)*1);top:30%;z-index:45;display:flex;align-items:center;gap:8px;background:rgba(34,110,64,.94);border-left:4px solid var(--kgr);color:#fff;padding:8px 14px;font-weight:800;font-size:calc(var(--u)*1.1);pointer-events:none;animation:qtIn .35s cubic-bezier(.2,1.3,.4,1)}
-.questToast span{font-weight:600;color:#d8f5dc;font-size:calc(var(--u)*.9)}
 @keyframes qtIn{from{transform:translateX(120%)}}
 .loginToast{background:var(--kp)!important;color:#fff!important;border:2px solid var(--ky)!important;box-shadow:none!important;font-family:"Oswald",Impact,sans-serif!important;border-radius:6px}
 .loginToast .ic{color:var(--ky);width:1.6em;height:1.6em}
@@ -123,19 +121,6 @@ body *{font-style:italic}
 #dcard #dcGo{width:100%;font-size:calc(var(--u)*1.6);padding:8px 0;margin:0}
 
 /* ---------- end screen ---------- */
-#end.v14e .card{background:rgba(18,26,34,.94);color:#fff;border:1px solid var(--kl);box-shadow:none;border-radius:8px}
-#end.v14e h1{color:var(--ky);letter-spacing:.18em;font-weight:800}
-#end.v14e .help,#end.v14e #endText{color:#d4dbe0}
-#end.v14e #endXP{color:#fff;font-weight:700}
-#end.v14e button{border-radius:6px}
-#end.v14e #dmEnd .tiles div{background:var(--kp);border:1px solid var(--kl)}
-#endCoins{font-size:calc(var(--u)*2.2);font-weight:800;margin:4px 0}#endCoins .ic{color:var(--ky)}
-#endCoins:empty{display:none}
-#endQ{margin:8px 0;text-align:left}
-#endQ:empty{display:none}
-#dbl{display:flex;align-items:center;gap:8px;width:100%;margin:6px 0;background:rgba(80,50,140,.92)!important;color:#fff!important;border:1px solid #b48cff!important;box-shadow:none!important;font-weight:800;justify-content:center}
-#dbl b{background:var(--ky);color:#2a2200;padding:1px 8px;border-radius:4px}
-#end.v14e #next,#end.v14e #again.go{font-size:calc(var(--u)*1.8)}
 
 /* ---------- kill feedback (feel.js elements, kit look) ---------- */
 body .sz-banner{background:var(--kp);border:1px solid var(--kl);box-shadow:none;border-radius:5px;transform:translateX(-50%)}
@@ -156,13 +141,6 @@ body .sz-ann{font-family:"Oswald",Impact,sans-serif!important;letter-spacing:.18
 #tknob{background:var(--ky)!important;border-color:#222!important}
 #tstick{background:rgba(255,255,255,.12)!important;border-color:rgba(255,255,255,.45)!important}
 /* end screen: one compact column so NEXT / PLAY AGAIN is always on screen */
-#end.v14e .card{max-width:min(700px,96vw)!important;max-height:96vh;padding:calc(var(--u)*1) calc(var(--u)*1.4)}
-#end.v14e h1{font-size:calc(var(--u)*3);margin:0 0 4px;line-height:1.05}
-#end.v14e #debrief{display:none}
-#end.v14e #endText{font-size:calc(var(--u)*.95);margin:2px 0;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
-#end.v14e #endStats,#end.v14e #endXP{margin:2px 0;font-size:calc(var(--u)*.95)}
-#end.v14e #endQ .q{margin-top:3px;font-size:calc(var(--u)*.85)}
-#end.v14e .row{flex-wrap:wrap;margin-top:6px}
 #vit{background:var(--kp)!important;border:1px solid var(--kl)!important;border-radius:5px;padding:calc(var(--u)*.35) calc(var(--u)*.8)!important}
 
 /* ---------- v15 minimal mobile HUD: stick, FIRE, AIM, JUMP, RELOAD, pause, HP, ammo, objective ---------- */
@@ -187,7 +165,7 @@ body.touch #prog{display:none}
 body.tdm #dmBoard{display:block}
 #dmBoard div{display:flex;justify-content:space-between;gap:10px}#dmBoard div.me{color:var(--ky)}
 body.touch.tdm #dmBoard{top:calc(var(--u)*4.2);font-size:calc(var(--u)*.8)}
-.kseg:hover,.kmini:hover,#lRail .rail:hover,.wcard:hover,#lobby.v14 button.ico:hover,#lCrate:hover,#dcard .lo button:hover,#dbl:hover{background:#fff6cc!important;color:#111!important}
+.kseg:hover,.kmini:hover,#lRail .rail:hover,.wcard:hover,#lobby.v14 button.ico:hover,#lCrate:hover,#dcard .lo button:hover{background:#fff6cc!important;color:#111!important}
 .kseg:hover small,.wcard:hover .tr,#lCrate:hover small,#lCrate:hover .ic{color:#5a4600!important}
 .q button:hover{color:#111!important}
 /* ---------- v17 landscape touch layout: fixed thumb cluster, nothing overlaps ---------- */

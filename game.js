@@ -943,15 +943,16 @@ function dmEnd(won) {
   questP('finish'); if (won) questP('win'); if (k >= 15) questP('rank');
   store.set('sz_dm_losses', won ? 0 : (Number(store.get('sz_dm_losses', 0)) || 0) + 1);   // v29.7: each loss in a row eases the next match a bit
   const lvl = dmLevel; if (won && !NET.on) { dmLevel++; store.set('sz_dm_level', dmLevel); META.profile.upPoints++; META.saveProfile(); } track('dm', { k: 'level', l: lvl, won });
-  $('end').classList.add('dm'); $('rankBadge').dataset.t = tier; $('rankBadge').textContent = DM.br ? (won ? 'LAST ONE STANDING · #1' : `#${DM.place} OF ${DM.nRows}`) : won ? `LEVEL ${lvl} CLEARED · ${tier}` : DM.tdm ? (DM.draw ? `DRAW ${DM.score.A}–${DM.score.B}` : `RED TEAM WINS ${DM.score.B}–${DM.score.A}`) : `#${DM.place} · ${DM.winner} WINS`;
-  $('tK').textContent = k; $('tKD').textContent = (k / Math.max(1, DM.d)).toFixed(1); $('tSt').textContent = DM.best; $('tC').textContent = dmC;
+  $('end').classList.add('dm'); $('rankBadge').dataset.t = tier; $('rankBadge').classList.toggle('won', !!won);   // UI v2 artboard 27: "WIN | GOLD" chip (no level-cleared notice)
+  $('rankBadge').innerHTML = `${UI2.ico('cup', 30)}<b>${UI2.esc(DM.br ? (won ? 'LAST ONE STANDING' : `#${DM.place} OF ${DM.nRows}`) : won ? 'WIN' : DM.tdm ? (DM.draw ? `DRAW ${DM.score.A}–${DM.score.B}` : `RED TEAM WINS ${DM.score.B}–${DM.score.A}`) : `#${DM.place} · ${DM.winner} WINS`)}</b><em>${tier}</em>`;
+  $('tK').textContent = k; $('tD').textContent = DM.d; $('tKD').textContent = (k / Math.max(1, DM.d)).toFixed(1); $('tSt').textContent = DM.best; $('tC').textContent = dmC;
   $('beatBest').textContent = rec ? '★ NEW PERSONAL BEST ★' : `${best - k + 1} more kill${best - k ? 's' : ''} to beat your best (${best})`; $('beatBest').classList.toggle('rec', rec);
   const stand = DM.tdm ? `BLUE ${DM.score.A}  ·  RED ${DM.score.B}` : dmRows().slice(0, 4).map((r, i) => `${i + 1}. ${r.name} ${r.k}`).join('  ·  ');
   showEnd(DM.br ? (won ? 'VICTORY · LAST ONE STANDING' : `ELIMINATED · #${DM.place} OF ${DM.nRows}`) : won ? `VICTORY · LEVEL ${lvl}` : DM.tdm ? (DM.draw ? `DRAW · ${tier} RANK` : `DEFEAT · RED TEAM WINS · ${tier} RANK`) : `DEFEAT · #${DM.place} OF ${DM.nRows} · ${tier} RANK`, `${stand}\n${k} KILLS · ${DM.d} deaths · K/D ${(k / Math.max(1, DM.d)).toFixed(1)} · best streak ${DM.best}\n+${dmC} ◎ · peak threat ${Math.round(director.peak * 7)}` + (rec ? '\n\n★ NEW PERSONAL BEST ★' : `\n\n${best - k + 1} more kill${best - k ? 's' : ''} to beat your best (${best})`), null, { failed: true });
-  const againLbl = won ? `▶ NEXT LEVEL ${dmLevel} · ${DM.hill ? 'HOLD THE HILL' : DM.gun ? GUN_LADDER.length + ' GUNS' : dmGoal(dmLevel) + (DM.tdm ? ' TEAM' : '') + ' KILLS'}` : `↻ RETRY LEVEL ${dmLevel} (REMATCH)`;
-  $('again').textContent = againLbl; $('again').className = 'go';
+  const againLbl = won ? 'NEXT MATCH' : 'REMATCH';
+  $('again').textContent = againLbl; $('again').className = 'b2-bt b2-by';
   if (!won) $('upBox').style.display = 'none';                                   // weapon upgrades are a victory reward
-  if (NET.on && DM.br && !won) { $('again').textContent = '▶ PLAY AGAIN · NEW MATCH'; $('again').className = 'go'; return; }
+  if (NET.on && DM.br && !won) { $('again').textContent = 'PLAY AGAIN'; $('again').className = 'b2-bt b2-by'; return; }
   if (NET.on) { netEndScreen(); return; }
   if (!TEST || RC.testNext) {                                                   // one more match after a notice (CANCEL = lobby), unless the player touches the end screen
     let n = Math.max(RC.dmRematch, RC.nextMatchWait ?? 10) + 1; const tick = () => { if (--n <= 0) { clearInterval(autoNextT); nextBar(null); $('again').click(); } else { $('again').textContent = `${againLbl} (${n})`; nextBar(n, false); } };
@@ -1737,10 +1738,11 @@ function upgradeUI() {
   const box = $('upBox'); box.style.display = META.profile.upPoints > 0 ? '' : 'none'; if (META.profile.upPoints <= 0) return;
   const id = upgradeUI.sel && W.slots.includes(upgradeUI.sel) ? upgradeUI.sel : W.slots[0]; upgradeUI.sel = id;
   const u = META.upg(id), w = WEAPONS[id];
-  $('upTitle').innerHTML = `WEAPON UPGRADE · ${META.profile.upPoints} POINT${META.profile.upPoints > 1 ? 'S' : ''} · ` + W.slots.map(x => `<button class="upw${x === id ? ' on' : ''}" data-id="${x}">${WEAPONS[x].name.toUpperCase()}</button>`).join('');
+  $('upTitle').innerHTML = `<span class="upH"><b>WEAPON UPGRADE</b><em>${META.profile.upPoints} POINT${META.profile.upPoints > 1 ? 'S' : ''}</em></span>` + W.slots.map(x => `<button class="upw${x === id ? ' on' : ''}" data-id="${x}">${WEAPONS[x].name.toUpperCase()}</button>`).join('');
   $('upTitle').querySelectorAll('.upw').forEach(b => b.onclick = () => { upgradeUI.sel = b.dataset.id; upgradeUI(); });
-  $('upDmg').textContent = u.dmg >= META.UP_MAX ? 'DAMAGE MAXED' : `+ DAMAGE  ${Math.round(w.dmg * META.dmgMult(id))} → ${Math.round(w.dmg * (1 + (u.dmg + 1) * META.UP_DMG))}  (${u.dmg}/${META.UP_MAX})`;
-  $('upAmmo').textContent = u.ammo >= META.UP_MAX ? 'AMMO MAXED' : `+ AMMO  ${META.reserveFor(id, w.reserve)} → ${Math.round(w.reserve * (1 + (u.ammo + 1) * META.UP_AMMO))} RESERVE  (${u.ammo}/${META.UP_MAX})`;
+  const row = (t, max) => `<span>${t}</span><em>${max ? 'MAXED' : 'UPGRADE'}</em>`;
+  $('upDmg').innerHTML = row(u.dmg >= META.UP_MAX ? '+ DAMAGE' : `+ DAMAGE ${Math.round(w.dmg * META.dmgMult(id))} → ${Math.round(w.dmg * (1 + (u.dmg + 1) * META.UP_DMG))} <i>(${u.dmg}/${META.UP_MAX})</i>`, u.dmg >= META.UP_MAX);
+  $('upAmmo').innerHTML = row(u.ammo >= META.UP_MAX ? '+ AMMO' : `+ AMMO ${META.reserveFor(id, w.reserve)} → ${Math.round(w.reserve * (1 + (u.ammo + 1) * META.UP_AMMO))} <i>(${u.ammo}/${META.UP_MAX})</i>`, u.ammo >= META.UP_MAX);
   $('upDmg').disabled = u.dmg >= META.UP_MAX; $('upAmmo').disabled = u.ammo >= META.UP_MAX;
   $('upDmg').onclick = () => { if (META.upgrade(id, 'dmg')) { sfx.coin(); upgradeUI(); } };
   $('upAmmo').onclick = () => { if (META.upgrade(id, 'ammo')) { sfx.coin(); upgradeUI(); } };
@@ -1776,7 +1778,7 @@ function showEnd(title, text, nextIdx, { death = false, failed = false } = {}) {
   RADIO.debrief($('debrief'), mission.id, !title.startsWith('MISSION FAILED'));
   $('next').style.display = nextIdx !== null ? '' : 'none';
   $('trySurv').style.display = failed && !mode && (fails[missionIdx] || 0) >= 2 && progress >= 1 ? '' : 'none';
-  $('again').textContent = mode === 'dm' ? '↻ REMATCH' : failed ? '↻ RETRY' : 'REPLAY'; $('again').className = failed ? 'go' : '';
+  $('again').textContent = mode === 'dm' ? 'REMATCH' : failed ? 'RETRY' : 'REPLAY'; $('again').className = 'b2-bt' + (failed ? ' b2-by' : '');
   clearInterval(autoNextT);
   if (nextIdx !== null && !TEST) {                                              // win: next mission starts by itself unless the player touches anything
     let n = RC.autoNextSeconds + 1; const tick = () => { if (--n <= 0) { clearInterval(autoNextT); $('next').click(); } else $('next').textContent = `NEXT MISSION (${n})`; };
@@ -1785,55 +1787,61 @@ function showEnd(title, text, nextIdx, { death = false, failed = false } = {}) {
   } else $('next').textContent = 'NEXT MISSION';
   $('next').onclick = () => { unlockAudio(); selected = nextIdx; const nm = MISSIONS[nextIdx]; const route = !nm.routes ? 'default' : nm.routes[selRoute] ? selRoute : 'stealth'; startMission(nextIdx, { route, abilities: [] }); };   // straight in with the current kit; LOBBY to change it
   if (RC.v14ui) endV14(add); else $('end').classList.remove('v14e');
-  if (mode === 'dm') $('dmEnd').after($('endPlay')); else $('endQ').after($('endPlay'));
-  giftCard();   // v30: DM rematch/lobby sit right under the result tiles, always on screen (phones too)
-  const show = () => { endPage(1); $('end').classList.add('show'); $('end').querySelector('.card').scrollTop = 0; };
+  giftCard(); endXpFill(add);
+  const show = () => { endPage(1); $('end').classList.add('show'); };
   if (TEST) show(); else outro(title, show);
 }
 // v39: the match does not cut to the result. The world slows to a stop under a fading VICTORY / DEFEAT, then the result screen
 // comes in; CONTINUE (or 5 s) moves on to the what-next screen. Two short screens, no scrolling.
 let outroT = -1;
-function outro(title, then) {
-  const word = title.split(' · ')[0], lose = /DEFEAT|FAILED|OVER/.test(word);
-  let el = $('outro'); if (!el) { el = document.createElement('div'); el.id = 'outro'; el.innerHTML = '<b></b>'; document.body.append(el); }
-  el.className = lose ? 'lose' : ''; el.firstChild.textContent = word; void el.offsetWidth; el.classList.add('on');
+function outro(title, then) {                                                      // UI v2 artboards 24/25: VICTORY / DEFEAT word + YOUR SCORE panel
+  const word = title.split(' · ')[0], lose = /DEFEAT|FAILED|OVER|ELIMINATED/.test(word), dm = mode === 'dm';
+  let el = $('outro'); if (!el) { el = document.createElement('div'); el.id = 'outro'; el.className = 'b2'; document.body.append(el); }
+  const t = (k, id, c = '') => `<div class="${c}"><span>${k}</span><b>${$(id).textContent}</b></div>`;
+  el.innerHTML = `<div class="b2-stage"><b class="oW">${UI2.esc(word)}</b>${dm ? `<span class="oY">YOUR SCORE</span><div class="oP">${t('KILLS', 'tK')}${t('DEATHS', 'tD')}${t('K/D', 'tKD')}${t('STREAK', 'tSt', 'c')}</div>` : ''}</div>`;
+  el.className = 'b2' + (lose ? ' lose' : ''); void el.offsetWidth; el.classList.add('on');
   outroT = 0; clearTimeout(outro.t); FX.announce('', 'info');
-  outro.t = setTimeout(() => { el.classList.add('off'); outroT = -1; then(); setTimeout(() => { el.className = ''; }, 400); }, 1700);
+  outro.t = setTimeout(() => { el.classList.add('off'); outroT = -1; then(); setTimeout(() => { el.className = 'b2'; }, 400); }, dm ? 2600 : 1700);
 }
 const outroScale = () => outroT < 0 ? 1 : Math.max(0, 1 - outroT / 1.3);
 function endPage(n) {
   const E = $('end'); E.dataset.pg = n; clearTimeout(endPage.t);
   if (n === 1 && !TEST) { endPage.t = setTimeout(() => { if (E.dataset.pg === '1' && E.classList.contains('show')) endPage(2); }, 5000); }
-  if (n === 2) { const c = E.querySelector('.card'); c.style.animation = 'none'; void c.offsetWidth; c.style.animation = ''; }
 }
 $('endMore').onclick = () => endPage(2);
+$('eLobby').onclick = () => $('menuBtn').click();
+$('ePick').onclick = () => { sfx.coin?.(); $('end').classList.add('picked'); setTimeout(() => endPage(2), 380); };
+function endXpFill(add) {                                                          // UI v2 artboard 26: level hexagon + XP bar filling from where the match started
+  const L = META.XP_PER_LEVEL, xp = META.profile.xp, lv = META.level(), now = xp % L, from = Math.max(0, now - add), bar = $('eXpBar');
+  $('eLv').textContent = lv; $('eXpV').textContent = UI2.fmt(now); $('eXpMax').textContent = `/ ${UI2.fmt(L)} XP`; $('eXpAdd').textContent = add > 0 ? `+${UI2.fmt(add)} THIS MATCH` : '';
+  bar.style.transition = 'none'; bar.style.width = `${(from / L) * 100}%`; void bar.offsetWidth; bar.style.transition = ''; bar.style.width = `${(now / L) * 100}%`;
+}
 $('end').addEventListener('pointerdown', e => { if (e.target.closest?.('button') && e.target.id !== 'endMore' && $('end').dataset.pg === '1') clearTimeout(endPage.t); });   // busy with upgrades / double offer: stay
 function giftCard() {                                                              // v31: the unlock waiting tomorrow, right under the play buttons
   const el = $('endGift'), un = META.unlocked(progress).weapons, g = MODES.nextGift(id => un.has(id));
-  $('endPlay').after(el);
   if (!g) { el.style.display = 'none'; return; }
-  el.style.display = ''; el.innerHTML = `<img src="${A.icons[g.id] || ''}" alt=""><span><b>COME BACK TOMORROW</b><small>The ${g.cls} class unlocks: ${WEAPONS[g.id].name}, yours to keep</small></span>`;
+  el.style.display = ''; el.innerHTML = `<img class="gSil" src="${A.icons[g.id] || ''}" alt=""><span><b>COME BACK TOMORROW</b><small>The ${g.cls} class unlocks: ${WEAPONS[g.id].name}, yours to keep.</small></span>`;
   if (!giftCard.sent) { giftCard.sent = 1; track('gift', { k: 'shown', id: g.id }); }
 }
 function endV14(add) {                                                              // v14 end screen: coin count-up, timed double offer, quest bars
   const E = $('end'); E.classList.add('v14e'); $('adXP').style.display = 'none';
   const c = matchCoins, el = $('endCoins'); clearInterval(dblT);
-  if (c > 0) { let v = 0; const t0 = performance.now(); const up = () => { v = Math.min(c, Math.round(c * (performance.now() - t0) / 900)); el.innerHTML = `${icon('coin')} +${v}`; if (v < c && E.classList.contains('show')) requestAnimationFrame(up); }; el.innerHTML = `${icon('coin')} +0`; requestAnimationFrame(up); } else el.textContent = '';
+  if (c > 0) { let v = 0; const t0 = performance.now(); const up = () => { v = Math.min(c, Math.round(c * (performance.now() - t0) / 900)); el.textContent = `+${v}`; if (v < c && E.classList.contains('show')) requestAnimationFrame(up); }; el.textContent = '+0'; requestAnimationFrame(up); } else el.textContent = '';
   const b = $('dbl');
   if ((c > 0 || add > 0) && !xpDoubled) {
-    let n = 6; const tick = () => { if (--n <= 0) { clearInterval(dblT); b.style.display = 'none'; return; } b.innerHTML = `${icon('video')} DOUBLE COINS + XP <b>CLAIM ${n}S</b>`; };
+    let n = 6; const tick = () => { if (--n <= 0) { clearInterval(dblT); b.style.display = 'none'; return; } b.innerHTML = `<span>${UI2.ico('video', 20)}INCREASE X2 <b>${n}</b></span>`; };
     b.style.display = ''; tick(); dblT = setInterval(tick, 1000); track('dbl', { k: 'offer' });
     b.onclick = () => { clearInterval(dblT); b.style.display = 'none'; track('dbl', { k: 'watch' }); rewardedAd(() => {
       xpDoubled = true; META.profile.coins += c; const p2 = META.addXP(add); META.saveProfile(); if (p2.length) sfx.coin();
-      matchCoins = c * 2; el.innerHTML = `${icon('coin')} +${c * 2} · DOUBLED`; $('endXP').textContent = xpLine(add * 2, p2) + ' · DOUBLED'; track('dbl', { k: 'ok' }); }); };
+      matchCoins = c * 2; el.textContent = `+${c * 2}`; E.classList.add('doubled'); $('endXP').textContent = xpLine(add * 2, p2) + ' · DOUBLED'; track('dbl', { k: 'ok' }); }); };
   } else b.style.display = 'none';
-  if (RC.quests) { const qs = QUESTS.all(); $('endQ').innerHTML = `<div class="qh"><span>QUESTS</span><small>${qs.some(q => q.done && !q.claimed) ? 'CLAIM IN THE LOBBY' : 'NEW IN ' + QUESTS.resetsIn()}</small></div>` + qs.map(q => `<div class="q${q.done ? ' done' : ''}">${q.t.toUpperCase()} · ${q.p}/${q.n}<div class="qr"><div class="qb"><i style="width:${Math.round(q.p / q.n * 100)}%"></i></div></div></div>`).join(''); }
+  if (RC.quests) { const qs = QUESTS.all(); $('endQ').innerHTML = '<b class="eH2">QUESTS</b>' + qs.map(q => `<div class="q${q.done ? ' done' : ''}"><span>${q.id === 'w0' ? 'WEEKLY · ' : ''}${UI2.esc(q.t.toUpperCase())}</span><em>${q.done ? (q.claimed ? 'CLAIMED' : 'CLAIM IN THE LOBBY') : `${q.p} / ${q.n}`}</em><div class="qb"><i style="width:${Math.round(q.p / q.n * 100)}%"></i></div></div>`).join(''); }
   else $('endQ').textContent = '';
   const fbN = startMissionNow.n || 0, fbChips = !store.get('sz_fb_r', 0), fbText = fbN >= 2 && !store.get('sz_fb_done', 0) && !store.get('sz_fb_end', 0);
   $('fbEnd')?.remove();
   if (!TEST && (fbChips || fbText)) {   // v29.8 one-time one-tap reason chips (from match 1) + v29.2 one-time text line (from match 2)
     const f = document.createElement('div'); f.id = 'fbEnd';
-    if (fbChips) { f.append(fbChipRow('How was that match?', FB_END, 'end')); track('ui', { k: 'fbChips', where: 'end' }); }
+    if (fbChips) { f.append(fbChipRow('HOW WAS THAT MATCH?', FB_END, 'end')); track('ui', { k: 'fbChips', where: 'end' }); }
     if (fbText) {
       store.set('sz_fb_end', 1); track('ui', { k: 'fbEnd' });
       const w = document.createElement('div'); w.className = 'fbT';
@@ -1841,9 +1849,8 @@ function endV14(add) {                                                          
       f.append(w); w.querySelector('input').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') w.querySelector('button').click(); });
       w.querySelector('button').onclick = () => { const t = $('fbEndT').value.trim(); if (!t) return; sendFeedback(t, 'end'); w.innerHTML = '<span class="ok">Thanks! We read every message.</span>'; };
     }
-    $('adXP').parentElement.after(f);   // below RETRY/LOBBY so feedback never pushes the play buttons off a phone screen
+    f.className = 'b2-pn'; $('eR').append(f);   // UI v2 artboard 27: right column, under the quests
   }
-  $('menuBtn').classList.add('kgrey');
 }
 function pause() { if (!running || TEST || touch) return; doPause(); }
 function doPause() { if (!running) return; LS.pz++; music.pause(true); touch?.show(false); running = false; paused = true; mouse.l = false; showBoard(false); pauseFill(); $('pause').classList.add('show'); crazy.gameplay(false); }
@@ -2966,7 +2973,7 @@ function netBecomeHost() {                                                      
 }
 function netEndScreen() {                                                          // the same room plays on: count down to the server's next round
   const lbl = n => `NEXT ROUND IN ${n}`; let n = Math.max(1, Math.round(NET.next || 12));
-  $('again').textContent = lbl(n); $('again').className = 'go';
+  $('again').textContent = lbl(n); $('again').className = 'b2-bt b2-by';
   nextBar(n, true);
   clearInterval(autoNextT); autoNextT = setInterval(() => { n = Math.max(0, n - 1); $('again').textContent = n ? lbl(n) : 'STARTING…'; nextBar(n, true); if (!n) clearInterval(autoNextT); }, 1000);
 }

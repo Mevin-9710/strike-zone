@@ -146,26 +146,12 @@ body.touch #mm{border-radius:4px}
 body.touch #mmp,body.touch.tdm #mmp{display:block!important;transform:none!important;top:calc(var(--u)*5.2)!important;left:calc(var(--u)*.6)!important;padding:2px!important}
 body.touch #mm{width:calc(var(--u)*6.4)!important;height:calc(var(--u)*6.4)!important}
 body.touch #mmlabel{display:none}
-/* v29.2 end-screen feedback line */
-#fbEnd{margin:8px 0;text-align:left;color:#fff;font-size:calc(var(--u)*.95)}
-#fbEnd label small{color:#9aa6b2}
-#fbEnd .fbT>div{display:flex;gap:6px;margin-top:4px}
-#fbEnd input{flex:1;min-width:0;background:rgba(255,255,255,.08);border:1px solid var(--line);color:#fff;font:600 calc(var(--u)*1) system-ui,sans-serif!important;font-style:normal!important;padding:6px 8px;border-radius:3px}
-#fbEnd .fbT button{margin:0;padding:4px 14px!important;font-size:calc(var(--u)*1)!important}
-#fbEnd .ok{color:var(--kgr)}
 /* v29.8 one-tap feedback reasons (end screen + quit dialog) */
 .fbChips{margin:6px 0 8px;text-align:left;color:#fff;font-size:calc(var(--u)*.95)}
 .fbChips>div{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .fbChips button{margin:0!important;padding:5px 10px!important;font-size:calc(var(--u)*.85)!important;background:rgba(255,255,255,.08)!important;color:#fff!important;border:1px solid var(--line)!important;box-shadow:none!important;transform:none!important;min-height:32px}
 .fbChips button.on{background:var(--ky)!important;color:#111!important}
 .fbChips[data-done] button:not(.on){opacity:.4}
-#fbEnd .fbT{margin-top:6px}
-/* v31: return gift card on the end screen (what unlocks tomorrow) */
-#endGift{display:flex;align-items:center;gap:12px;margin:8px auto 2px;max-width:520px;padding:6px 14px;border:2px solid #ffcf3a;border-radius:8px;background:linear-gradient(90deg,rgba(255,207,58,.18),rgba(255,207,58,.04));text-align:left}
-#endGift img{width:96px;height:36px;object-fit:contain;flex:none}
-#endGift b{display:block;color:#ffcf3a;font-weight:800;letter-spacing:.14em;font-size:15px}
-#endGift small{display:block;color:#e8edf0;font-size:13px}
-@media (max-height:420px){#endGift{margin:4px auto 0;padding:3px 10px}#endGift img{width:72px;height:27px}#endGift b{font-size:13px}#endGift small{font-size:11px}}
 
 /* v36 (cryzen study item 6): Tab board with solid team-colour headers, a navy centre panel, your row in cyan */
 #tabBoard .bcol{background:rgba(30,35,51,.88);border:0;border-radius:6px;overflow:hidden}
@@ -177,19 +163,6 @@ body.touch #mmlabel{display:none}
 #tabBoard .bmid span{color:#c9d2e3;font-size:calc(var(--u)*.85)}
 #tabBoard .bmid small{color:#fff;font-size:calc(var(--u)*2.4)}
 
-/* v39: the end screen is two screens that never scroll. 1 = result (tiles, coins, XP, upgrades) + CONTINUE, 2 = what next (rematch, gift, quests, ads, feedback) */
-#end .card{overflow:hidden!important}
-#end:not([data-pg="2"]) :is(#endPlay,#endGift,#endQ,#fbEnd,#upBox){display:none!important}
-#end[data-pg="2"] :is(.tiles,#beatBest,#endCoins,#endXP,#dbl,#endMore,#endText,#endStats,#debrief,#endAds){display:none!important}
-#end.dm #endText,#end.dm #endStats{display:none!important}
-#endMore{display:block;margin:12px auto 4px;font-size:calc(var(--u)*1.8);padding:10px 48px}
-#end .card{animation:szEndIn .35s ease-out}#end[data-pg="2"] .card{animation:szEndIn2 .3s ease-out}
-@keyframes szEndIn{from{opacity:0;transform:translateY(18px) scale(.97)}}@keyframes szEndIn2{from{opacity:0;transform:translateX(30px)}}
-@media (max-height:480px),(max-height:700px) and (orientation:portrait){
-  #end[data-pg="2"] #endQ{display:none!important}
-}
-#end[data-pg="2"]:has(#upBox:not([style*="none"])) #endQ{display:none!important}   /* an upgrade to spend: quests wait for the lobby */
-@media (max-height:480px){#end[data-pg="1"] #endMore{margin:4px auto 0;padding:6px 40px}#end[data-pg="1"] #dbl{margin-top:2px}}
 /* v41 phone landscape: round action buttons on an arc around a big FIRE button (cryzen-style thumb arc, our palette) */
 @media (orientation:landscape){
   body.touch #touch .tb{left:auto!important;top:auto!important;border-radius:50%!important}
@@ -222,14 +195,6 @@ body.touch #mmlabel{display:none}
   #lQuests .q{margin-top:calc(var(--u)*.3);font-size:calc(var(--u)*.85);line-height:1.15}
   #lQuests .q.claimed,#lQuests .q:nth-of-type(n+5){display:none}   /* 3 rows max on phones, claimed ones hidden */
   #lCrate .d b{font-size:calc(var(--u)*.5)}
-  #end[data-pg] #dmEnd{gap:6px;margin-bottom:2px}
-  #end[data-pg] #rankBadge{font-size:calc(var(--u)*2.3);padding:4px 22px;white-space:nowrap;border-width:3px;box-shadow:4px 4px 0 #111}
-  #end[data-pg="2"]:has(#fbEnd) #upBox{display:none!important}   /* one-time feedback row gets the space; upgrades are in LOADOUT */
-  #end[data-pg="2"] #endPlay{margin-top:2px}
-  #fbEnd{margin:4px 0}.fbChips{margin:2px 0 4px}.fbChips button{padding:4px 9px!important}
-  body:has(#end.show) .questToast{top:6px;padding:5px 12px}   /* keep the toast off the end-screen buttons */
-  body .sz-ann{font-size:calc(var(--u)*2.6)!important;top:27%!important;letter-spacing:.12em!important}   /* match calls no longer span the whole screen */
-  body .sz-banner{bottom:24%!important}body .sz-banner .sz-bt{font-size:calc(var(--u)*1.7)!important}
 }
 
 /* rebrand: story campaign cut, story-only entry points hidden */
@@ -347,16 +312,3 @@ body.brDrop #cross, body.brDrop #abil, body.brDrop #wslots, body.brDrop #wep, bo
 /* #modeMenu moved to bl2.css (UI v2, 2 Dec 2026) */
 #lMission:empty{display:none}
 @media (max-height:430px){#lModeSel .lms{font-size:calc(var(--u)*1.25)!important}}
-/* end screen: next match notice with CANCEL (Blastline style) */
-#nextBar{position:fixed;left:50%;top:calc(var(--u)*1);transform:translateX(-50%) skewX(-8deg);z-index:45;display:none;align-items:center;gap:calc(var(--u)*.8);background:#1a2232;border:3px solid #111;box-shadow:5px 5px 0 #111;padding:calc(var(--u)*.5) calc(var(--u)*.8);font-family:Oswald,'Arial Narrow',Impact,sans-serif;max-width:calc(100vw - var(--u)*2.4)}
-#nextBar.show{display:flex}
-body:not(:has(#end.show)) #nextBar{display:none}
-#nextBar>*{transform:skewX(8deg)}
-#nextBar .nbT{display:flex;flex-direction:column;min-width:0}
-#nextBar b{font-style:italic;font-weight:700;font-size:calc(var(--u)*1.5);letter-spacing:.04em;color:#ffd23b;white-space:nowrap}
-#nextBar small{font-family:'Trebuchet MS',Arial,sans-serif;font-weight:700;font-size:calc(var(--u)*.72);letter-spacing:.08em;color:#b8c2cc;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#nextBar button{margin:0;font-family:inherit;font-style:italic;font-weight:700;font-size:calc(var(--u)*1.05)!important;letter-spacing:.08em;border:3px solid #111!important;border-radius:0!important;box-shadow:3px 3px 0 #111!important;padding:calc(var(--u)*.3) calc(var(--u)*.9)!important;cursor:pointer;min-height:36px}
-#nextBar .nbGo{background:#33c46a!important;color:#111!important}
-#nextBar .nbX{background:#ff3b47!important;color:#fff!important}
-#nextBar button:hover{outline:2px solid #36d6f0;outline-offset:2px}
-@media (max-height:430px){body:has(#nextBar.show) #end .card{margin-top:calc(var(--u)*4.2)!important}}
