@@ -20,7 +20,7 @@
 /* ---------- typography helpers (mockup lib) ---------- */
 .b2,.b2 *{box-sizing:border-box}
 .b2{color:#fff;font-family:'Barlow',Arial,sans-serif;font-weight:600;-webkit-font-smoothing:antialiased}
-.b2 button{font-family:inherit;cursor:pointer;color:inherit;margin:0}
+.b2 :where(button){font-family:inherit;cursor:pointer;color:inherit;margin:0}
 .b2-cd{font-family:'Barlow Condensed','Arial Narrow',Impact,sans-serif}
 .b2-it{font-style:italic}.b2-up{text-transform:uppercase}
 .b2-gold{background:var(--b2-gold);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #000)}
@@ -137,3 +137,27 @@
 #modeMenu .m-gun{background:linear-gradient(170deg,#ff9a2e,#a8470a)}
 #modeMenu .mmNote{left:52px;top:600px;width:1176px;text-align:center;font-size:18px;color:#d5dcec}
 @media (prefers-reduced-motion:reduce){#modeMenu .mmCard{animation:b2-fade 90ms linear both}}
+
+/* ===== 09 Settings ===== */
+#settings.b2-screen{z-index:62}
+#setRows{left:0;top:0;width:1280px;height:720px;pointer-events:none}
+#setRows .sPn{position:absolute;padding:18px 24px;pointer-events:auto;animation:b2-pop var(--t-open) ease-out both}
+#setRows .sH{font-size:26px;font-weight:800;color:#ffc928;margin-bottom:8px}
+#setRows .sRow{display:flex;align-items:center;gap:14px;height:44px;margin:0}
+#setRows .sSeg{height:50px}
+#setRows .sL{width:170px;flex:none}
+#setRows .sTrk{flex:1;position:relative;height:12px;background:#0d1424;border:2px solid #000;transform:skewX(-20deg)}
+#setRows .sFill{position:absolute;left:0;top:0;height:100%;background:#ffc928;transition:width 180ms ease-in-out}
+#setRows .sKnob{position:absolute;top:-8px;width:16px;height:24px;background:#fff;border:3px solid #000;transition:left 180ms ease-in-out}
+#setRows .sTrk input{position:absolute;left:-8px;right:-8px;top:-14px;bottom:-14px;width:calc(100% + 16px);height:auto;margin:0;opacity:0;cursor:pointer}
+#setRows .sTrk:has(input:focus-visible){outline:3px solid var(--b2-cyan);outline-offset:3px}
+#setRows .sV{width:44px;text-align:right;font-size:18px;font-weight:800;color:#ffc928}
+#setRows .sTog{position:relative;width:70px;height:30px;background:#3a4560;border:3px solid #000;transform:skewX(-8deg);cursor:pointer;transition:background 180ms ease-in-out;flex:none}
+#setRows .sTog.on{background:#2fd07a}
+#setRows .sTog i{position:absolute;left:3px;top:2px;width:22px;height:20px;background:#fff;border:2px solid #000;transition:left 180ms ease-in-out}
+#setRows .sTog.on i{left:39px}
+#setRows .sTog input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+#setRows .sTog:has(input:focus-visible){outline:3px solid var(--b2-cyan);outline-offset:2px}
+#setRows .sOpts{display:flex;gap:6px}
+#setRows .sOpts .b2-bt{height:34px;padding:0 14px;font-size:16px;box-shadow:2px 2px 0 #000}
+@media (prefers-reduced-motion:reduce){#setRows .sFill,#setRows .sKnob,#setRows .sTog,#setRows .sTog i{transition:none}}

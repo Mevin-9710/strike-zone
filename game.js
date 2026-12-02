@@ -2020,30 +2020,35 @@ document.addEventListener('mouseout', e => {
 });
 
 // ---------- settings ----------
-document.body.insertAdjacentHTML('beforeend', `<div id="settings" class="panel"><div class="card" style="min-width:min(420px,90vw)"><h2>SETTINGS</h2><div id="setRows"></div><button id="setClose" class="go">DONE</button></div></div>`);
-function settingsUI() {
-  const rows = [
-    ['sens', 'MOUSE SENSITIVITY', 'range', 0.3, 3, 0.05], ['touchSens', 'TOUCH SENSITIVITY', 'range', 0.3, 3, 0.05],
-    ['btnSize', 'BUTTON SIZE', 'range', 0.7, 1.5, 0.05], ['btnOpacity', 'BUTTON OPACITY', 'range', 0.3, 1, 0.05],
-    ['fireMode', 'TOUCH FIRING', 'select', ['button', 'auto']], ['aimAssist', 'AIM ASSIST', 'check'], ['quality', 'QUALITY', 'select', ['auto', 'low', 'high']],
-  ];
-  $('setRows').innerHTML = rows.map(([k, label, type, a, b, st]) => `<p style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span>${label}</span>${
-    type === 'range' ? `<input type="range" data-k="${k}" min="${a}" max="${b}" step="${st}" value="${settings[k]}">` :
-    type === 'check' ? `<input type="checkbox" data-k="${k}" ${settings[k] ? 'checked' : ''}>` :
-    `<select data-k="${k}">${a.map(o => `<option ${settings[k] === o ? 'selected' : ''}>${o}</option>`).join('')}</select>`}</p>`).join('');
-  $('setRows').querySelectorAll('[data-k]').forEach(el => el.oninput = () => {
-    const k = el.dataset.k; settings[k] = el.type === 'checkbox' ? el.checked : el.type === 'range' ? Number(el.value) : el.value;
-    if (k === 'quality') settings.qUser = 1; if (k === 'fireMode') settings.fUser = 1;
-    store.set('sz_settings', settings); touch?.applySettings(); if (k === 'quality') { qLevel = settings.quality === 'high' ? 2 : 1; applyQuality(); }
-  });
-  $('setRows').insertAdjacentHTML('afterbegin', [['master', 'MASTER VOLUME'], ['music', 'MUSIC'], ['sfx', 'EFFECTS']].map(([k, label]) =>
-    `<p style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span>${label}</span><input type="range" data-a="${k}" min="0" max="1" step="0.05" value="${audio[k]}"></p>`).join('') +
-    `<p style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span>MUTE ALL SOUND <small style="opacity:.6">(M)</small></span><input type="checkbox" data-a="muted" ${audio.muted ? 'checked' : ''}></p>`);
-  $('setRows').querySelectorAll('[data-a]').forEach(el => el.oninput = () => { setAudio(el.dataset.a, el.type === 'checkbox' ? el.checked : Number(el.value)); muteIcons(); });
-  $('setRows').insertAdjacentHTML('beforeend', '<p style="display:flex;justify-content:space-between;align-items:center;gap:12px"><span>INTERFACE TOUR</span><button id="setTour" type="button">REPLAY</button></p>');
-  $('setTour').onclick = () => { $('settings').classList.remove('show'); startOnboarding(true); };
-  $('settings').classList.add('show');
+function settingsUI() {                                                          // UI v2 artboard 09: four panels, skewed sliders, slab toggles, segmented buttons
+  const st = UI2.screen('settings', 'setV2'), el = $('settings');
+  const pct = (v, a, b) => Math.max(0, Math.min(100, (v - a) / (b - a) * 100));
+  const fmtV = (k, v) => ['master', 'music', 'sfx'].includes(k) ? Math.round(v * 100) : Number(v).toFixed(1);
+  const slider = (attr, k, label, v, a, b, stp) => `<div class="sRow"><span class="b2-lbl sL">${label}</span><div class="sTrk"><i class="sFill" style="width:${pct(v, a, b)}%"></i><i class="sKnob" style="left:calc(${pct(v, a, b)}% - 8px)"></i><input type="range" ${attr}="${k}" min="${a}" max="${b}" step="${stp}" value="${v}" aria-label="${label}"></div><span class="b2-cd b2-it sV">${fmtV(k, v)}</span></div>`;
+  const toggle = (attr, k, label, on) => `<label class="sRow"><span class="b2-lbl" style="flex:1">${label}</span><span class="sTog${on ? ' on' : ''}"><input type="checkbox" ${attr}="${k}" ${on ? 'checked' : ''} aria-label="${label.replace(/<[^>]+>/g, '')}"><i></i></span></label>`;
+  const seg = (k, label, opts) => `<div class="sRow sSeg"><span class="b2-lbl" style="flex:1">${label}</span><div class="sOpts">${opts.map(o => `<button type="button" class="b2-bt${settings[k] === o ? ' b2-by' : ''}" data-seg="${k}" data-v="${o}"><span>${o.toUpperCase()}</span></button>`).join('')}</div></div>`;
+  const pn = (x, y, w, title, rows) => `<div class="b2-pn sPn" style="left:${x}px;top:${y}px;width:${w}px"><div class="b2-cd b2-it b2-up sH">${title}</div>${rows}</div>`;
+  st.innerHTML = `<div class="b2-head"><div class="b2-title">SETTINGS</div></div>` + UI2.topRight({ coins: META.profile.coins, lv: META.level(), back: false })
+    + `<div id="setRows">`
+    + pn(44, 112, 560, 'AUDIO', slider('data-a', 'master', 'MASTER VOLUME', audio.master, 0, 1, 0.05) + slider('data-a', 'music', 'MUSIC', audio.music, 0, 1, 0.05) + slider('data-a', 'sfx', 'EFFECTS', audio.sfx, 0, 1, 0.05) + toggle('data-a', 'muted', 'MUTE ALL SOUND (M)', audio.muted))
+    + pn(44, 478, 560, 'GRAPHICS &amp; HELP', seg('quality', 'QUALITY', ['auto', 'low', 'high']) + `<div class="sRow sSeg"><span class="b2-lbl" style="flex:1">INTERFACE TOUR</span><button id="setTour" type="button" class="b2-bt b2-bc" style="height:36px;font-size:16px"><span>REPLAY</span></button></div>`)
+    + pn(644, 112, 590, 'MOUSE &amp; AIM', slider('data-k', 'sens', 'MOUSE SENSITIVITY', settings.sens, 0.3, 3, 0.05) + toggle('data-k', 'aimAssist', 'AIM ASSIST', settings.aimAssist))
+    + pn(644, 316, 590, 'TOUCH', slider('data-k', 'touchSens', 'TOUCH SENSITIVITY', settings.touchSens, 0.3, 3, 0.05) + slider('data-k', 'btnSize', 'BUTTON SIZE', settings.btnSize, 0.7, 1.5, 0.05) + slider('data-k', 'btnOpacity', 'BUTTON OPACITY', settings.btnOpacity, 0.3, 1, 0.05) + seg('fireMode', 'TOUCH FIRING', ['button', 'auto']))
+    + `</div><button id="setClose" class="b2-bt b2-by" style="right:44px;bottom:26px;height:52px;padding:0 40px;font-size:24px"><span>DONE</span></button>`;
+  const save = k => { if (k === 'quality') settings.qUser = 1; if (k === 'fireMode') settings.fUser = 1; store.set('sz_settings', settings); touch?.applySettings(); if (k === 'quality') { qLevel = settings.quality === 'high' ? 2 : 1; applyQuality(); } };
+  const paint = inp => {
+    const r = inp.closest('.sRow');
+    if (inp.type === 'range') { const p = pct(+inp.value, +inp.min, +inp.max); r.querySelector('.sFill').style.width = p + '%'; r.querySelector('.sKnob').style.left = `calc(${p}% - 8px)`; r.querySelector('.sV').textContent = fmtV(inp.dataset.k || inp.dataset.a, +inp.value); }
+    else r.querySelector('.sTog').classList.toggle('on', inp.checked);
+  };
+  st.querySelectorAll('[data-k]').forEach(inp => inp.oninput = () => { const k = inp.dataset.k; settings[k] = inp.type === 'checkbox' ? inp.checked : Number(inp.value); paint(inp); save(k); });
+  st.querySelectorAll('[data-a]').forEach(inp => inp.oninput = () => { setAudio(inp.dataset.a, inp.type === 'checkbox' ? inp.checked : Number(inp.value)); paint(inp); muteIcons(); });
+  st.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { const k = b.dataset.seg; settings[k] = b.dataset.v; st.querySelectorAll(`[data-seg=${k}]`).forEach(x => x.classList.toggle('b2-by', x === b)); save(k); });
+  $('setTour').onclick = () => { el.classList.remove('show'); startOnboarding(true); };
+  $('setClose').onclick = () => el.classList.remove('show');
+  el.classList.add('show');
 }
+UI2.screen('settings', 'setV2');                                                // created up front: other menus close it by id
 // ---------- sound on/off: lobby + pause buttons, M key, toast ----------
 const SPK = on => `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="4 9 8 9 13 5 13 19 8 15 4 15 4 9"/>${on ? '<path d="M16.5 8.5a5 5 0 0 1 0 7"/><path d="M19 6a8.5 8.5 0 0 1 0 12"/>' : '<line x1="17" y1="9" x2="22" y2="14"/><line x1="22" y1="9" x2="17" y2="14"/>'}</svg>`;
 function muteIcons() { for (const id of ['lMute', 'pzMute']) { const b = $(id); if (b) { b.innerHTML = SPK(!audio.muted) + (id === 'pzMute' ? (audio.muted ? ' SOUND OFF' : ' SOUND ON') : ''); b.setAttribute('aria-label', audio.muted ? 'Unmute' : 'Mute'); b.classList.toggle('off', audio.muted); } } }
@@ -2074,7 +2079,6 @@ function startOnboarding(force) {
   return onboard.start({ force });
 }
 { const b = document.createElement('button'); b.textContent = '⚙ SETTINGS'; b.onclick = settingsUI; $('pause').querySelector('.pzBtns').append(b); }
-$('setClose').onclick = () => $('settings').classList.remove('show');
 
 // ---------- briefing preview: the chosen operative, armed, idling; ability picks play their clip + effect ----------
 let preview = null, lobbyRoom = null;
