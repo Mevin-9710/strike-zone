@@ -2253,19 +2253,38 @@ function openShop() {
   for (const [id, it] of Object.entries(META.CHARMS)) $('charms').append(card(id, it, `<div class="sw" style="background:#${(it.color ?? 0xdddddd).toString(16).padStart(6, '0')}"></div>`));
   for (const [id, it] of Object.entries(META.SPRAYS)) $('sprays').append(card(id, it, `<img src="${META.sprayDataURL(id)}" alt="">`));
 }
-function openPass() {
+function openPass() {                                                             // UI v2 artboard 06: two rows of skewed tier cards, 20 per page, pager for 21-40
   only('pass');
-  const lv = META.level();
-  $('passInfo').textContent = `LEVEL ${lv} · ${META.profile.xp % META.XP_PER_LEVEL}/${META.XP_PER_LEVEL} XP · every level pays a tier · ◎ ${META.profile.coins}\nEarn XP from kills, headshots, objectives, breaches, intel and wins.`;
-  $('passTrack').innerHTML = Array.from({ length: META.PASS_TIERS }, (_, i) => { const t = i + 1; return `<div class="tier${t <= META.profile.claimed ? ' got' : ''}${t % 5 === 0 ? ' big' : ''}">TIER ${t}<br>◎ ${META.tierCoins(t)}<br>${t <= META.profile.claimed ? '✓' : 'LV ' + (t + 1)}</div>`; }).join('');
+  const lv = META.level(), got = META.profile.claimed, xp = META.profile.xp % META.XP_PER_LEVEL;
+  const card = t => { const taken = t <= got, cur = t === got + 1, big = t % 5 === 0;
+    return `<div class="tier b2-sk${taken ? ' got' : cur ? ' cur' : ''}${big ? ' big' : ''}" style="animation-delay:${((t - 1) % 20) * 60}ms"><div class="b2-un tIn"><span class="b2-cd b2-it tN">TIER ${t}</span>${taken ? UI2.ico('check', 28, 'stroke-width:3') : UI2.ico('coin', 30)}<span class="b2-cd b2-it tV">${taken ? 'TAKEN' : UI2.fmt(META.tierCoins(t))}</span><span class="b2-cd b2-it tL">LV ${t + 1}</span></div></div>`; };
+  const page = n => `<div class="pPage" data-p="${n}"${n === (got >= 20 ? 1 : 0) ? '' : ' hidden'}>${[0, 1].map(r => `<div class="pRow" style="top:${218 + r * 202}px">${Array.from({ length: 10 }, (_, i) => card(n * 20 + r * 10 + i + 1)).join('')}</div>`).join('')}</div>`;
+  const st = $('pass'); st.innerHTML = `<div class="b2-stage"><div class="b2-head"><div class="b2-title">BATTLE PASS</div><span class="b2-sub" style="color:#ffc928;letter-spacing:.04em">SEASON 1</span></div>${UI2.topRight({ coins: META.profile.coins, lv })}`
+    + `<div class="pInfo"><div class="b2-cd b2-it pLine">LEVEL ${lv} · ${xp} / ${META.XP_PER_LEVEL} XP · every level pays a tier · ${UI2.ico('coin', 20)} ${UI2.fmt(META.profile.coins)} &nbsp;<span>Earn XP from kills, headshots and wins.</span></div><div class="b2-bar pBar"><i style="width:${xp / META.XP_PER_LEVEL * 100}%"></i></div></div>`
+    + `<div id="passTrack">${page(0)}${page(1)}</div>`
+    + `<div class="pFoot"><button class="b2-bt pMore"><span></span></button><span class="b2-cap">${META.PASS_TIERS} tiers · coins only, a bonus every 5th tier</span></div></div>`;
+  const more = st.querySelector('.pMore'), lab = () => { const p1 = !st.querySelector('.pPage[data-p="1"]').hidden; more.firstChild.innerHTML = p1 ? `${UI2.ico('back', 20)}TIERS 1 – 20` : `${UI2.ico('next', 20)}TIERS 21 – 40`; };
+  more.onclick = () => { st.querySelectorAll('.pPage').forEach(p => { p.hidden = !p.hidden; }); lab(); }; lab();
+  st.querySelector('[data-act=back]').onclick = openLobby;
 }
-function openProfile() {
+function openProfile() {                                                          // UI v2 artboard 07: agent card, stat slabs that count up, arsenal grid
   only('profile');
-  const T = META.profile.totals, un = META.unlocked(progress);
-  $('profStats').textContent = `LEVEL ${META.level()} · ${META.profile.xp} XP · ◎ ${META.profile.coins}\nWins ${T.wins} · Kills ${T.kills} · Headshots ${T.heads}`;
-  $('profUnlocks').textContent = [...PRIMARIES, ...SIDEARMS].map(w => `${WEAPONS[w].name}${un.weapons.has(w) ? ' ✓' : META.unlockLevel(w) ? ` (LV ${META.unlockLevel(w)})` : ''}`).join(' · ');
-  const open = META.filesOpen();
-  $('files').innerHTML = META.FILES.map(([t, b], i) => `<div class="file${i < open ? '' : ' lock'}"><b>${i < open ? t : '🔒 FILE ' + (i + 1)}</b><br>${i < open ? b : `Recover ${(i + 1) * 3} intel caches to open.`}</div>`).join('');
+  const T = META.profile.totals, un = META.unlocked(progress), lv = META.level(), xp = META.profile.xp % META.XP_PER_LEVEL;
+  const slab = (lab, v, col, coin) => `<div class="prSlab b2-sk"><div class="b2-un"><span class="b2-lbl">${lab}</span><b class="b2-cd b2-it" style="color:${col}">${coin ? UI2.ico('coin', 30) + ' ' : ''}<span data-n="${v}">0</span></b></div></div>`;
+  const arsenal = [...PRIMARIES, ...SIDEARMS].map(w => { const ok = un.weapons.has(w), ul = META.unlockLevel(w);
+    return `<div class="arRow${ok ? '' : ' lock'}"><span class="b2-cd b2-it b2-up">${WEAPONS[w].name}</span><span class="b2-cd b2-it">${ok ? UI2.ico('check', 18, 'stroke-width:3') : UI2.ico('lock', 16) + (ul ? ` LV ${ul}` : '')}</span></div>`; }).join('');
+  const el = $('profile');
+  el.innerHTML = `<div class="b2-stage"><div class="b2-head"><div class="b2-title">PROFILE</div></div>${UI2.topRight({ coins: META.profile.coins, lv })}`
+    + `<div class="b2-pn prCard"><div class="prAgent">${UI2.AGENT_SVG}</div><div class="prName b2-sk"><span class="b2-un b2-cd b2-it">${UI2.esc(store.get('sz_name', '') || 'PLAYER')}</span></div></div>`
+    + `<div class="prCol"><div class="prTop">${slab('LEVEL', lv, '#2dd4e4')}<div class="prXp"><span class="b2-lbl">XP · ${xp} / ${META.XP_PER_LEVEL}</span><div class="b2-bar"><i style="width:0" data-w="${xp / META.XP_PER_LEVEL * 100}%"></i></div></div>${slab('COINS', META.profile.coins, '#ffc928', 1)}</div>`
+    + `<div class="prTop">${slab('WINS', T.wins, '#fff')}${slab('KILLS', T.kills, '#fff')}${slab('HEADSHOTS', T.heads, '#ffc928')}</div>`
+    + `<span class="b2-lbl prH">ARSENAL</span><div class="prArs">${arsenal}</div></div></div>`;
+  el.querySelector('[data-act=back]').onclick = openLobby;
+  crazy.username?.().then(n => { if (n) el.querySelector('.prName span').textContent = n; }).catch(() => {});
+  requestAnimationFrame(() => { el.querySelectorAll('.prXp i').forEach(i => { i.style.width = i.dataset.w; }); });
+  const nums = [...el.querySelectorAll('[data-n]')], t0 = performance.now(), D = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 900;
+  const tick = now => { const k = D ? Math.min(1, (now - t0) / D) : 1, e = 1 - (1 - k) ** 3; for (const n of nums) n.textContent = UI2.fmt(Math.round(+n.dataset.n * e)); if (k < 1 && el.classList.contains('show')) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
 }
 $('lPlay').onclick = () => {                                                       // first launch: PLAY drops straight into the mission-1 drill (tour stays in Settings)
   unlockAudio();

@@ -159,7 +159,7 @@ const WIN = async (pg, i) => pg.evaluate((i) => {
     await pg.click('#shop .back'); await pg.click('#lNav [data-id=lPass]');
     check('pass shows 40 tiers with 4 claimed', (await pg.locator('.tier').count()) === 40 && (await pg.locator('.tier.got').count()) === 4);
     await pg.click('#pass .back'); await pg.click('#lNav [data-id=lProfile]');
-    check('profile lists intel files', (await pg.locator('.file').count()) === 12);
+    check('profile lists the arsenal', (await pg.locator('#profile .arRow').count()) >= 10);
     await pg.click('#profile .back');
     const c = await pg.evaluate(() => {
       const g = __game; g.start(0); g.peace(); g.step(0.3);
