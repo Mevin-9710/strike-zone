@@ -780,3 +780,5 @@ body.touch #pause .pzBtns .b2-bt{width:158px;height:44px;font-size:16px}
   html body.touch #touch #taim,html body.touch #touch #treload,html body.touch #touch #tjump,html body.touch #touch #tpause,html body.touch #touch #tab0,html body.touch #touch #tab1{background:rgba(7,10,18,.6)!important;border:2px solid rgba(255,255,255,.3)!important;color:#fff!important}
   html body.touch #touch #taim.down,html body.touch #touch #treload.down,html body.touch #touch #tjump.down,html body.touch #touch #tab0.down,html body.touch #touch #tab1.down{background:#fff!important;color:#000!important}
 }
+#end #endAds{left:0;right:0;top:550px;display:flex;justify-content:center;gap:12px}
+#end #endAds .b2-bt{height:42px;margin:0;font-size:17px}

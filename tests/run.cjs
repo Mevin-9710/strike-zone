@@ -156,11 +156,11 @@ const WIN = async (pg, i) => pg.evaluate((i) => {
     check('buying a charm spends coins and equips it', s.coins === 850 && s.charm === 'charm_star', JSON.stringify(s));
     await pg.locator('#sprays .item', { hasText: 'HLV CREW' }).locator('button').click();
     check('buying a spray equips it', await pg.evaluate(() => __game.META.profile.spray === 'spray_hlv'));
-    await pg.click('#shop .back'); await pg.click('#lNav [data-id=lPass]');
+    await pg.click('#shop [data-act=back]'); await pg.click('#lNav [data-id=lPass]');
     check('pass shows 40 tiers with 4 claimed', (await pg.locator('.tier').count()) === 40 && (await pg.locator('.tier.got').count()) === 4);
-    await pg.click('#pass .back'); await pg.click('#lNav [data-id=lProfile]');
+    await pg.click('#pass [data-act=back]'); await pg.click('#lNav [data-id=lProfile]');
     check('profile lists the arsenal', (await pg.locator('#profile .arRow').count()) >= 10);
-    await pg.click('#profile .back');
+    await pg.click('#profile [data-act=back]');
     const c = await pg.evaluate(() => {
       const g = __game; g.start(0); g.peace(); g.step(0.3);
       const charm = !!g.charm?.parent; g.equip(1); g.step(0.6); const charm2 = !!g.charm?.parent;
@@ -379,10 +379,10 @@ const WIN = async (pg, i) => pg.evaluate((i) => {
       out.bigBots = g.enemies.every(e => e.root.scale.y > 1.05 &&  e.hp === 100);
       const up0 = g.META.profile.upPoints;
       g.addKills(15); g.step(0.2);
-      out.victory = /VICTORY/.test(document.getElementById('endTitle').textContent) && /NEXT LEVEL 2/.test(document.getElementById('again').textContent);
+      out.victory = /VICTORY/.test(document.getElementById('endTitle').textContent) && /NEXT MATCH/.test(document.getElementById('again').textContent);
       out.upPoint = g.META.profile.upPoints === up0 + 1 && document.getElementById('upBox').style.display !== 'none';
       g.start(0, { mode: 'dm' }); g.step(0.3); out.target2 = g.DM.target;
-      g.timeout(); g.step(0.2); out.defeat = /DEFEAT/.test(document.getElementById('endTitle').textContent) && document.getElementById('upBox').style.display === 'none' && /RETRY LEVEL 2/.test(document.getElementById('again').textContent);
+      g.timeout(); g.step(0.2); out.defeat = /DEFEAT/.test(document.getElementById('endTitle').textContent) && document.getElementById('upBox').style.display === 'none' && /REMATCH/.test(document.getElementById('again').textContent);
       return out;
     });
     check('Blastline DM level 1 = 12 kills; level 2 = 16', r.target1 === 12 && r.lvl1 === 1 && r.target2 === 16, JSON.stringify(r));
