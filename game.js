@@ -148,7 +148,7 @@ if (IS_TOUCH) document.body.classList.add('touch');
 const touch = IS_TOUCH ? new TouchControls(document.body, settings) : null;
 if (touch) touch.onSlot = i => { if (running && player.alive && i !== W.cur && W.slots[i]) equip(i); };   // Blastline: tap a weapon card to switch
 if (touch) document.getElementById('touch')?.addEventListener('touchstart', () => noteInput('touch'), { passive: true });
-if (touch) for (const [id, ic] of [['tfire', 'crosshair'], ['taim', 'ads'], ['tjump', 'extraction'], ['treload', 'reload']]) { const b = document.getElementById(id); if (b) b.innerHTML = icon(ic, 'ic tic'); }   // v14 kit icons
+if (touch) for (const [id, ic, sz] of [['tfire', 'cross', 40], ['taim', 'dot', 24], ['tjump', 'up2', 26], ['treload', 'redo', 26], ['tpause', 'pause', 18]]) { const b = document.getElementById(id); if (b) b.innerHTML = UI2.ico(ic, sz); }   // UI v2 artboard 30 icons
 // Mobile browsers only allow fullscreen inside a user gesture, so request it on every tap until it sticks.
 if (touch) {
   const goFull = () => {
