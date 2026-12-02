@@ -468,7 +468,7 @@ function fire() {
     const amount = w.dmg * mult * META.dmgMult(cur()) * (mode === 'dm' && DM.odT > 0 ? 1.6 : 1) * (DM.br && cur() === W.slots[0] ? BR_RAR[BR.rr | 0].m : 1);   // BR: loot rarity
     const killed = NET.on ? (best.e.nid && NET.hit(NET.me, best.e.nid, amount, head, cur()), false) : best.e.damage(amount, player.pos.clone(), best.h.part);   // online: the server applies damage + confirms the kill
     { const sp = toScreen(end); if (sp.on) FX.damageNumber(sp.x, sp.y, Math.round(amount * (DM.br && NET.on ? RC.brDmg ?? 0.5 : 1)), { head, kill: killed }); FX.hitPunch(head ? 1 : 0.5); }
-    if (killed) { const n = FX.streakTick(performance.now()); FX.killBanner(head ? 'HEADSHOT' : 'ELIMINATED', { head, streak: n }); FX.xpPop(META.XP.kill + (head ? META.XP.head : 0), head ? 'HEADSHOT' : 'KILL'); }
+    if (killed) { const n = FX.streakTick(performance.now()); FX.killBanner(head ? 'HEADSHOT' : 'ELIMINATED', { head, streak: n, xp: META.XP.kill + (head ? META.XP.head : 0) }); FX.xpPop(META.XP.kill + (head ? META.XP.head : 0), head ? 'HEADSHOT' : 'KILL'); }
     stats.hits++; if (head) stats.heads++;
     hitMarker(killed, head); sfx.hit(head); addImpact(end, dir.clone().negate(), true);
     if (killed) { best.e._dv = dir.clone().setY(0).normalize().multiplyScalar(w.dmg > 60 ? 7 : 3.5); if (head) FEEL.hitStop = 0.06; }
@@ -641,9 +641,9 @@ function dmKill() {                                                             
   DM.streak++; DM.best = Math.max(DM.best, DM.streak);
   DM.multi = elapsed - DM.lastK < 4 ? DM.multi + 1 : 1; DM.lastK = elapsed;
   if (DM.multi >= 2) { FX.announce(MULTI[Math.min(DM.multi, 5)], 'objective'); sfx.coin(); const f = $('mkFlash'); f.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); }
-  if (DM.streak === 3) { DM.uavT = 12; FX.announce('UAV ONLINE · 3 STREAK', 'start'); }
-  if (DM.streak === 5) { DM.odT = 12; FX.announce('OVERDRIVE · 5 STREAK', 'start'); }
-  if (DM.streak === 8) { FX.announce('AIRSTRIKE INBOUND · 8 STREAK', 'start'); setTimeout(dmAirstrike, 1500); }
+  if (DM.streak === 3) { DM.uavT = 12; FX.announce('UAV ONLINE · 3 STREAK', 'streak'); }
+  if (DM.streak === 5) { DM.odT = 12; FX.announce('OVERDRIVE · 5 STREAK', 'streak'); }
+  if (DM.streak === 8) { FX.announce('AIRSTRIKE INBOUND · 8 STREAK', 'streak'); setTimeout(dmAirstrike, 1500); }
 }
 function dmAirstrike() {
   if (mode !== 'dm' || matchOver) return; invT = Math.max(invT, 1.5);
@@ -829,7 +829,7 @@ function hillTick(dt) {
   for (const e of enemies) if (e.alive && inHill(e.pos)) b++;
   const own = NET.on ? netHillOwn() : a && !b ? 'A' : b && !a ? 'B' : a && b ? 'X' : '';
   if (own !== DM.hillOwner) {
-    if (own === 'A') { FX.announce('HILL TAKEN', 'start'); sfx.done?.(); } else if (own === 'B') FX.announce('ENEMY ON THE HILL', 'objective'); else if (own === 'X') FX.announce('HILL CONTESTED', 'objective');
+    if (own === 'A') { FX.announce('HILL TAKEN', 'ally'); sfx.done?.(); } else if (own === 'B') FX.announce('ENEMY ON THE HILL', 'warn'); else if (own === 'X') FX.announce('HILL CONTESTED', 'objective');
     DM.hillOwner = own; const c = own === 'A' ? 0x2a5cf0 : own === 'B' ? 0xdc2a34 : own === 'X' ? 0xffffff : 0xffd23b; DM.hillFx.ringM.color.setHex(c); DM.hillFx.colM.color.setHex(c);
   }
   if (own === 'A' || own === 'B') {
@@ -854,13 +854,13 @@ function dmTick(dt) {
   }
   DM.uavT -= dt; DM.odT -= dt;
   { const quiet = elapsed - Math.max(DM.lastK, DM.alive0 || 0);                 // stalling: no kill for a while -> the bots go on a rampage
-    if (!NET.on && !DM.rampage && quiet > RC.dmStall * (DM.grace ? 1.5 : 1)) { DM.rampage = true; FX.announce('BOTS ON A RAMPAGE', 'objective'); sfx.alarm?.(); for (const e of enemies) if (e.alive) { e.alert(player.pos, 1); if (!e.T.static) e.goTo(DM.tdm ? spreadGoal(e, player.pos) : player.pos, G); } track('dm', { k: 'rampage', t: Math.round(elapsed) }); }
+    if (!NET.on && !DM.rampage && quiet > RC.dmStall * (DM.grace ? 1.5 : 1)) { DM.rampage = true; FX.announce('BOTS ON A RAMPAGE', 'start'); sfx.alarm?.(); for (const e of enemies) if (e.alive) { e.alert(player.pos, 1); if (!e.T.static) e.goTo(DM.tdm ? spreadGoal(e, player.pos) : player.pos, G); } track('dm', { k: 'rampage', t: Math.round(elapsed) }); }
     if (DM.rampage) { director.set(director.threat + 0.01 * dt * 10); if (Math.random() < dt * 0.8) for (const e of enemies) if (e.alive && e.state !== 'combat') { e.alert(player.pos, 1); e.goTo(DM.tdm ? spreadGoal(e, player.pos) : player.pos, G); } } }
   if (DM.walk != null && DM.walk !== -1) firstFoe(dt);
   if (DM.hill) hillTick(dt);
   if (RC.dmInfiniteAmmo) for (const id of W.slots) { const s = W.state[id]; if (s && s.reserve < 999) s.reserve = 999; }   // reloads never run dry
   if (DM.uavT > 0) for (const e of enemies) if (e.alive) e.revealT = 0.5;
-  if (!DM.final && clock < 30) { DM.final = true; FX.announce('FINAL 30 SECONDS', 'start'); }
+  if (!DM.final && clock < 30) { DM.final = true; FX.announce('FINAL 30 SECONDS', 'warn'); }
   for (const r of DM.roster) {                                                  // every bot is a persistent player: dies, waits, respawns somewhere new
     if (r.e && r.e.alive) continue;
     if (DM.br) continue;                                                        // battle royale: one life for bots too
@@ -885,7 +885,7 @@ function gunStep(i, quiet) {
   const id = GUN_LADDER[Math.min(i, GUN_LADDER.length - 1)]; DM.gunI = i;
   W.slots = [id, id === 'vex_p9' ? 'harrow_45' : 'vex_p9']; for (const w of W.slots) if (!W.state[w]) W.state[w] = { mag: WEAPONS[w].mag, reserve: META.reserveFor(w, WEAPONS[w].reserve) };
   W.state[id].mag = WEAPONS[id].mag; equip(0, true);
-  if (!quiet) FX.announce(i === GUN_LADDER.length - 1 ? 'FINAL GUN' : `GUN ${i + 1}/${GUN_LADDER.length}`, 'start');
+  if (!quiet) FX.announce(i === GUN_LADDER.length - 1 ? 'FINAL GUN' : `GUN ${i + 1}/${GUN_LADDER.length}`, i === GUN_LADDER.length - 1 ? 'streak' : 'start');
 }
 const DM_LOADOUTS = [['ASSAULT', 'ar7_lance', 'vex_p9'], ['HEAVY', 'hailstorm_mg', 'vex_p9'], ['MARKSMAN', 'longshot_bolt', 'harrow_45'], ['RUSH', 'kestrel_bp', 'bulldog_r6']];
 const CALLSIGNS = ['VIPER', 'ROOK', 'GHOST', 'NOMAD', 'HEX', 'BRAVO_7', 'KILO', 'RAZOR', 'SABLE', 'ONYX', 'WRAITH', 'JINX'];
@@ -1437,7 +1437,7 @@ function controlsCard() {                                                       
   try { localStorage.setItem('sz_tutorial_done', '1'); } catch { /* blocked */ }
   let el = $('ctlCard'); if (!el) { el = document.createElement('div'); el.id = 'ctlCard'; document.body.appendChild(el); }
   const goal = mode === 'dm' ? (DM.hill ? `Hold the Hill: stand in the zone to score. First team to ${dmTarget()} wins` : DM.tdm ? `Team Deathmatch: first team to ${dmTarget()} kills wins` : DM.gun ? `Gun Run: every kill gives you the next gun. A kill with gun ${dmTarget()} wins` : `Free for all: first to ${dmTarget()} kills wins`) : 'Follow the arrow to the objective';
-  el.innerHTML = (touch ? '<b>LEFT STICK</b> move · <b>DRAG</b> aim · <b>FIRE</b> shoot' : '<b>WASD</b> move · <b>MOUSE</b> aim · <b>CLICK</b> shoot · <b>R</b> reload') + '<br>' + goal;
+  el.innerHTML = '<span class="ctl1">' + (touch ? '<b>LEFT STICK</b> move · <b>DRAG</b> aim · <b>FIRE</b> shoot' : '<b>WASD</b> move · <b>MOUSE</b> aim · <b>CLICK</b> shoot · <b>R</b> reload') + '</span>' + goal + '.';
   el.className = 'show'; clearTimeout(controlsCard.t); controlsCard.t = setTimeout(() => el.className = '', 5000);
 }
 function tutorialTick(dt) {
@@ -1588,7 +1588,7 @@ function threatChip(reset) {                                                    
   el.firstChild.textContent = 'THREAT ' + t; el.className = reset ? 'ov' : 'ov up'; el.style.display = RC.adaptive ? '' : 'none';
   if (!reset) { void el.offsetWidth; el.className = 'ov up'; }
 }
-director.onRise = t => { if (running && !matchOver) { threatChip(false); if (t >= 3 && t % 2 === 1) FX.announce('ENEMIES ADAPTING', 'objective'); track('thr', { k: 'up', v: t, m: mission?.id }); } };
+director.onRise = t => { if (running && !matchOver) { threatChip(false); if (t >= 3 && t % 2 === 1) FX.announce('ENEMIES ADAPTING', 'start'); track('thr', { k: 'up', v: t, m: mission?.id }); } };
 function killTick(head, victim) { if (matchOver) return; if (mode === 'dm') { if (victim?.ident) victim.ident.d++; DM.boardDirty = true; if (DM.tdm) tdmScore('A'); if (DM.gun) { const k = stats.kills - DM.k0; if (k < GUN_LADDER.length) gunStep(k); } } director.kill(!!head, elapsed); questP('kill'); if (head) questP('head'); if (mode === 'dm') questP('dmkill'); questP('streak', director.state.streak); if (mode === 'dm') DM.coins += RC.dmCoinsPerKill * director.coinMul(); let n = 0; for (const e of enemies) if (e.alive) n++; if (n === 1) storyEv('last'); else if (n > 0 && n * 2 <= enemies.length && enemies.length > 4) storyEv('half'); }
 function storyEv(key) { if (mode === 'dm') return; RADIO.event(mission.id, key); }
 
@@ -2876,7 +2876,7 @@ function netRows() {
   return rows.sort((a, b) => b.k - a.k || a.d - b.d);
 }
 function netMyKill(v, head) {                                                      // the server confirmed my kill: the usual kill feedback
-  const n = FX.streakTick(performance.now()); FX.killBanner(head ? 'HEADSHOT' : 'ELIMINATED', { head, streak: n }); FX.xpPop(META.XP.kill + (head ? META.XP.head : 0), head ? 'HEADSHOT' : 'KILL');
+  const n = FX.streakTick(performance.now()); FX.killBanner(head ? 'HEADSHOT' : 'ELIMINATED', { head, streak: n, xp: META.XP.kill + (head ? META.XP.head : 0) }); FX.xpPop(META.XP.kill + (head ? META.XP.head : 0), head ? 'HEADSHOT' : 'KILL');
   hitMarker(true, head); if (head) FEEL.hitStop = 0.06;
   dmKill(); stats.kills++; if (stats.kills === 1) track('kill1', { m: mission.id, t: Math.round(elapsed), o: 1 });
   killTick(head, null); matchXP.kills += META.XP.kill; if (head) matchXP.heads += META.XP.head; sfx.kill(stats.kills, head);
