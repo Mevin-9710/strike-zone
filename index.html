@@ -333,36 +333,25 @@
   <div id="shop" class="panel b2 b2pan"></div>
   <div id="pass" class="panel b2 b2pan"></div>
   <div id="profile" class="panel b2 b2pan"></div>
-  <div id="brief" class="panel">
-    <div class="card" id="briefCard">
-      <div class="row" style="justify-content:space-between"><h1 id="stepTitle">MODE</h1><span class="chip" id="stepPips"></span></div>
-      <section class="step" id="stepMode">
-        <p class="help">Choose how to play, then pick a chapter.</p>
-        <div class="row"><button class="modeBtn on" id="modeCampaign">CAMPAIGN<small>Season 1 story missions</small></button></div>
-        <h3>CHAPTER</h3><div class="row" id="chapters"></div>
-      </section>
-      <section class="step" id="stepMission">
-        <div class="cols">
-          <div><h3>MISSION</h3><div class="row" id="missions"></div></div>
-          <div><h3>BRIEFING</h3><p id="brief-text"></p><div id="briefExtra"></div>
-            <div id="routeBox"><h3>ROUTE</h3><div class="row" id="routes"></div></div></div>
-        </div>
-      </section>
+  <div id="brief" class="panel b2 b2pan">
+    <div class="b2-stage" id="briefCard">
+      <div class="b2-head"><div class="b2-title">LOADOUT</div><div class="brTabs"><button type="button" data-s="agent">AGENT</button><button type="button" data-s="loadout">LOADOUT</button></div></div>
+      <div class="b2-tr" id="briefWallet"></div>
+      <section class="step" id="stepMode"><button class="modeBtn on" id="modeCampaign">CAMPAIGN</button><div id="chapters"></div></section>
+      <section class="step" id="stepMission"><div id="missions"></div><p id="brief-text"></p><div id="briefExtra"></div><div id="routeBox"><div id="routes"></div></div></section>
       <section class="step" id="stepAgent">
-        <h3>AGENT</h3><div class="row" id="operatives"></div>
-        <p class="help">Your agent is shown behind this panel.</p>
+        <div class="agRing"></div><div class="agFig" id="agFig"></div>
+        <div class="b2-pn agPn"><div class="agHd"><span id="stepTitle" class="b2-cd b2-it b2-up">AGENT</span><span id="stepPips" class="b2-cd b2-it"></span></div>
+          <div id="operatives"></div><span class="b2-cap">Your agent is shown on the left. Pick one, then choose a loadout.</span><i class="agSp"></i></div>
       </section>
       <section class="step" id="stepLoadout">
-        <div class="cols">
-          <div><h3>PRIMARY</h3><div class="row" id="primaries"></div><h3>SIDEARM</h3><div class="row" id="sidearms"></div><div id="wstats"></div></div>
-          <div><h3>ABILITIES · PICK TWO</h3><div class="row" id="abilities"></div>
-            <p class="help">WASD move · SHIFT walk · SPACE jump · C slide · LMB fire · RMB aim · R reload · 1/2 or wheel switch · E hold to defuse/plant · Q/F abilities · ESC pause</p></div>
-        </div>
+        <div class="loLeft"><div id="loBig"></div><div id="sidearms"></div></div>
+        <div class="loRight"><span class="b2-lbl loH">PRIMARY</span><div id="primaries"></div>
+          <span class="b2-lbl loH" style="margin-top:28px">ABILITIES · PICK TWO</span><div id="abilities"></div><div id="wstats" hidden></div></div>
       </section>
-      <div class="row" style="justify-content:space-between;margin-top:calc(var(--u)*0.8)">
-        <button id="briefBack">◀ BACK</button>
-        <span><button id="briefNext" class="go">NEXT ▶</button><button id="start" class="go">DEPLOY</button></span>
-      </div>
+      <button id="briefBack" class="b2-bt"><span>BACK</span></button>
+      <button id="briefNext" class="b2-bt b2-by"><span>NEXT</span></button>
+      <button id="start" class="b2-bt b2-by b2-pls"><span>DEPLOY</span></button>
     </div>
   </div>
 

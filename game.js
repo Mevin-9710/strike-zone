@@ -1844,17 +1844,18 @@ function showStats(id) {
   $('wstats').innerHTML = `<span style="grid-column:1/3">${w.name.toUpperCase()} · ${w.cls.toUpperCase()}${w.auto ? ' · AUTO' : ''}</span>` +
     statRow(`DAMAGE${META.upg(id).dmg ? ' +' + META.upg(id).dmg : ''}`, w.dmg * META.dmgMult(id) / 1.5) + statRow('FIRE RATE', w.rpm / 9) + statRow('MAGAZINE', w.mag) + statRow('ACCURACY', 100 - w.spread * 1500) + statRow('RANGE', w.range / 3);
 }
-function weaponButtons(el, list, key) {
-  el.innerHTML = '';
-  for (const id of list) {
-    const b = document.createElement('button'); b.className = `wcard${loadout[key] === id ? ' on' : ''}`; b.dataset.id = id;
-    const lock = !META.unlocked(progress).weapons.has(id);
-    b.innerHTML = `<img src="${A.icons[id]}" alt=""><span>${lock ? '🔒 LV ' + META.unlockLevel(id) : WEAPONS[id].name.toUpperCase()}</span>`;
-    if (lock && !DEBUG) { b.disabled = true; b.title = `Unlocks at level ${META.unlockLevel(id)}`; }
+const AB_ICO = { smoke: 'cloud', dash: 'ff', flash: 'burst', sensor: 'radar', shield: 'shield', decoy: 'user', lockdown: 'lock', drone: 'drone' };
+function weaponButtons(el, list, key) {                                            // UI v2 artboard 04: skewed gun cards, the equipped one sits in the big slot
+  const un = META.unlocked(progress).weapons, I = id => `<img class="gSil" src="${A.icons[id]}" alt="">`;
+  const card = (id, cls) => { const lock = !un.has(id) && !DEBUG;
+    return `<button class="gc b2-sk ${cls}${loadout[key] === id ? ' on' : ''}${lock ? ' lock' : ''}" data-id="${id}"${lock ? ` disabled title="Unlocks at level ${META.unlockLevel(id)}"` : ''}><span class="b2-un wIn"><span class="b2-cd b2-it b2-up wN">${WEAPONS[id].name}</span><span class="wG">${I(id)}</span>${lock ? `<span class="b2-cd b2-it wL">${UI2.ico('lock', 16)} LV ${META.unlockLevel(id)}</span>` : ''}</span>${lock || loadout[key] === id ? '' : `<span class="wEd">${UI2.ico('edit', 18, 'stroke:#000;stroke-width:2.6')}</span>`}</button>`; };
+  if (key === 'primary') {
+    $('loBig').innerHTML = `<div class="wBig b2-sk"><div class="b2-un wIn"><span class="b2-cd b2-it b2-up wN">${WEAPONS[loadout.primary].name}</span><span class="wG">${I(loadout.primary)}</span></div></div>`;
+    el.innerHTML = list.filter(id => id !== loadout.primary).map((id, i) => card(id, "wP").replace("class=\"gc", `style="animation-delay:${i * 40}ms" class="gc`)).join('');
+  } else el.innerHTML = list.map(id => card(id, 'wS')).join('');
+  el.querySelectorAll('button').forEach(b => { const id = b.dataset.id;
     b.onclick = () => { loadout[key] = id; store.set('sz_loadout', loadout); weaponButtons(el, list, key); showStats(id); if (key === 'primary') setPreview(); };
-    b.onmouseenter = () => showStats(id);
-    el.append(b);
-  }
+    b.onmouseenter = () => showStats(id); });
 }
 function selectMission(i) {
   selected = i; const m = MISSIONS[i];
@@ -1872,7 +1873,7 @@ function selectMission(i) {
   mission = m; selAbilities = chosenAbilities().slice();
   $('abilities').innerHTML = '';
   for (const id of m.pool) {
-    const b = document.createElement('button'); b.dataset.id = id; b.textContent = `${ABILITIES[id].icon} ${ABILITIES[id].name.toUpperCase()}`;
+    const b = document.createElement('button'); b.dataset.id = id; b.className = 'abT b2-sk'; b.innerHTML = `<span class="b2-un">${UI2.ico(AB_ICO[id], 20)}<span class="b2-cd b2-it">${ABILITIES[id].name.toUpperCase()}</span></span>`;
     b.onclick = () => { const k = selAbilities.indexOf(id); if (k >= 0) selAbilities.splice(k, 1); else { if (selAbilities.length >= 2) selAbilities.shift(); selAbilities.push(id); } loadout.abilities[m.id] = selAbilities.slice(); store.set('sz_loadout', loadout); refreshAb(); preview?.perform('ab_' + id); };
     $('abilities').append(b);
   }
@@ -1892,6 +1893,7 @@ function openBriefing(step = 'agent') {
   buildChapters(); showChapter(Math.floor(selected / 3));
   for (const id of ['end', 'pause', 'loading', 'lobby', 'quick', 'shop', 'pass', 'profile']) $(id).classList.remove('show');
   $('hud').classList.remove('on'); $('brief').classList.add('show');
+  $('briefWallet').outerHTML = UI2.topRight({ coins: META.profile.coins, lv: META.level(), back: false }).replace('class="b2-tr"', 'class="b2-tr" id="briefWallet"');
   operativeButtons(); setPreview();
   flow.open(step);
 }
@@ -1907,6 +1909,8 @@ function buildChapters() {
   }
 }
 // rebrand: no campaign steps (mode/mission skipped)
+$('briefBack').firstChild.innerHTML = UI2.ico('back', 20) + 'BACK'; $('briefNext').firstChild.innerHTML = UI2.ico('next', 20) + 'NEXT'; $('start').firstChild.innerHTML = UI2.ico('play', 20) + 'DEPLOY';
+document.querySelectorAll('#brief .brTabs button').forEach(b => b.onclick = () => flow.open(b.dataset.s));
 const flow = createFlow({ $, skip: id => id === 'mode' || id === 'mission' || (id === 'agent' && [...META.unlocked(progress).operatives].length < 2 && !DEBUG), onExit: () => openLobby() });
 
 // ---------- input ----------
@@ -2098,6 +2102,7 @@ async function setPreview() {
   if (running || (!scene && !inRoom)) return;
   const root = SkeletonUtils.clone(gltf.scene); toonify(root, { rim: 0x8fd8ff }); outline(root, { thick: 0.02 });
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
+  root.visible = !$('brief').classList.contains('show');                         // UI v2 loadout shows the flat agent instead (room blurred behind)
   const wid = loadout.primary, pist = SIDEARMS.includes(wid);
   const key = `${id}:${pist ? 'p' : 'r'}`; A.gunCal ??= {}; A.gunCal[key] ??= calibrateGun(gltf, pist ? 'shoot_pistol' : 'shoot');
   const gun = A.weapons[wid].clone(true); gun.matrixAutoUpdate = false; gun.matrix.copy(A.gunCal[key]); toonify(gun); outline(gun, { thick: 0.012 });
@@ -2133,14 +2138,14 @@ async function setPreview() {
   };
   window.__game.preview = preview;
 }
-function operativeButtons() {
-  $('operatives').innerHTML = '';
-  for (const [id, name] of Object.entries(OPERATIVES)) {
-    const b = document.createElement('button'); b.textContent = name.toUpperCase(); b.classList.toggle('on', loadout.operative === id);
-    if (!META.unlocked(progress).operatives.has(id)) { b.textContent = `🔒 ${name.toUpperCase()} · LV ${META.unlockLevel(id)}`; if (!DEBUG) b.disabled = true; }
-    b.onclick = () => { loadout.operative = id; store.set('sz_loadout', loadout); operativeButtons(); setPreview(); };
-    $('operatives').append(b);
-  }
+const OP_LOOK = { rhea: ['#2a5cf0', 'ASSAULT'], kade: ['#e5384a', 'HEAVY'], yuna: ['#2fd07a', 'RECON'], tomas: ['#ff8f1f', 'BREACHER'], amara: ['#a14bff', 'SCOUT'] };
+function operativeButtons() {                                                      // UI v2 artboard 03: agent rows, yellow = picked; the flat agent takes the picked colour
+  const un = META.unlocked(progress).operatives;
+  $('operatives').innerHTML = Object.entries(OPERATIVES).map(([id, name], i) => { const lock = !un.has(id) && !DEBUG, on = loadout.operative === id, [col, role] = OP_LOOK[id] || ['#2a5cf0', ''];
+    return `<button class="opRow b2-sk${on ? ' on' : ''}${lock ? ' lock' : ''}" data-id="${id}"${lock ? ' disabled' : ''} style="animation-delay:${i * 60}ms"><span class="b2-un opIn"><span class="opDot" style="background:${col}">${UI2.ico('user', 22, 'stroke:#000')}</span><span class="b2-cd b2-it b2-up opN">${name}</span><span class="b2-cd b2-it opR">${lock ? `LV ${META.unlockLevel(id)}` : role}</span>${lock ? UI2.ico('lock', 22) : on ? UI2.ico('check', 22) : ''}</span></button>`; }).join('');
+  $('operatives').querySelectorAll('button').forEach(b => b.onclick = () => { loadout.operative = b.dataset.id; store.set('sz_loadout', loadout); operativeButtons(); setPreview(); });
+  const col = (OP_LOOK[loadout.operative] || OP_LOOK.rhea)[0], f = $('agFig');
+  f.innerHTML = UI2.AGENT_SVG.replace(/#2a5cf0/g, col).replace('width="270" height="430"', 'width="500" height="500"'); f.classList.remove('in'); void f.offsetWidth; f.classList.add('in');
 }
 
 // ---------- lobby / shop / pass / profile ----------
