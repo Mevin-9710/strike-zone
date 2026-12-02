@@ -316,3 +316,97 @@ button.b2-bt,.b2-bt{position:relative;display:inline-flex;margin:0;align-items:c
 #brief .abT.on{background:linear-gradient(170deg,#4fe6f5,#1a7fa0);color:#000}
 #brief .abT>span{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 #brief .abT .b2-cd{font-size:12px;font-weight:800}
+
+/* ===== 12 / 13 / 14 In-match HUD (desktop). Each block uses the mockup's px sizes and zoom:var(--b2-k) so it scales like the artboard. ===== */
+#hud .b2-kb{font-style:normal}
+#hud #sStrip,#hud #mmp,#hud #feed,#hud #abil,#hud #wslots,#hud #wep,#hud #vit,#hud #prompt,#hud #cross{zoom:var(--b2-k)}
+/* score strip */
+#hud #sStrip{left:50%!important;top:14px!important;transform:translateX(-50%)!important;gap:6px!important;align-items:stretch;background:none!important;border:0!important;padding:0!important}
+#hud #sStrip>div{clip-path:none!important;padding:0!important;margin:0!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+#hud #sStrip .sL,#hud #sStrip .sR{display:flex;align-items:center;height:50px;padding:0 22px!important;border:3px solid #000!important;transform:skewX(-8deg);background:#2a5cf0!important}
+#hud #sStrip .sR{background:#e5384a!important}
+body:not(.teams):not(.br) #hud #sStrip .sR{background:#ff8f1f!important}
+body.br #hud #sStrip .sL{background:#7a3cff!important}
+#hud #sStrip .sU{display:flex;align-items:center;gap:10px;transform:skewX(8deg);font:italic 800 18px/1 'Barlow Condensed',sans-serif;letter-spacing:.08em;color:#fff;text-transform:uppercase}
+#hud #sStrip .lb{font:inherit!important;letter-spacing:inherit!important;color:#fff!important}
+#hud #sStrip b{font:italic 800 38px/1 'Barlow Condensed',sans-serif!important;font-variant-numeric:tabular-nums;color:#fff!important;min-width:0!important;text-align:center}
+#hud #sStrip .sC{min-width:120px;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:rgba(7,10,18,.78)!important;border:1px solid rgba(255,255,255,.16)!important;padding:0 10px!important}
+#hud #sStrip .sT{font:italic 800 28px/1 'Barlow Condensed',sans-serif!important;color:#fff;font-variant-numeric:tabular-nums;min-width:0!important;background:none!important;border:0!important;padding:0!important;height:auto!important;display:block!important}
+#hud #sStrip .sT.zc::before{content:"ZONE CLOSING "}
+#hud #sStrip .sT.low{color:#ff6b6b;animation:b2-tick 1s steps(1) infinite}
+@keyframes b2-tick{0%{transform:scale(1.15)}20%{transform:scale(1)}}
+#hud #sStrip .sG{font:italic 700 12px/1 'Barlow Condensed',sans-serif!important;letter-spacing:.1em!important;color:#aab4c8!important;text-transform:uppercase;flex-basis:auto!important;padding:0!important;display:block!important}
+/* minimap */
+#hud #mmp{left:18px!important;top:18px!important;right:auto!important;bottom:auto!important;width:auto!important;height:auto!important;background:none!important;border:0!important;box-shadow:none!important;padding:0!important;transform:none!important;clip-path:none!important}
+#hud #mmp>div{display:flex;flex-direction:column;align-items:flex-start;background:none!important;padding:0!important;transform:none!important}
+#hud #mm{width:144px!important;height:144px!important;border-radius:50%;background:rgba(7,10,18,.78);border:1px solid rgba(255,255,255,.16)!important;box-shadow:none!important;display:block}
+#hud #mmp>div::before{content:"";position:absolute;left:0;top:0;width:144px;height:144px;border-radius:50%;pointer-events:none;
+  background:linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.14)) 72px 0/1px 144px no-repeat,linear-gradient(rgba(255,255,255,.14),rgba(255,255,255,.14)) 0 72px/144px 1px no-repeat;
+  box-shadow:inset 0 0 0 23px transparent}
+#hud #mmp>div::after{content:"";position:absolute;left:23px;top:23px;width:98px;height:98px;border-radius:50%;border:1px solid rgba(255,255,255,.18);pointer-events:none;box-sizing:border-box}
+#hud #mmlabel{font:italic 700 13px/1 'Barlow Condensed',sans-serif!important;letter-spacing:.12em!important;margin-top:6px!important;color:#e8edf5!important;text-shadow:0 1px 0 #000;background:none!important;padding:0!important;text-transform:uppercase;text-align:left!important}
+/* crosshair: four white ticks with a black edge */
+#hud #cross i{background:#fff!important;border:1px solid #000!important;box-shadow:none!important;border-radius:0!important}
+#hud #cross i:nth-child(1),#hud #cross i:nth-child(2){width:4px!important;height:14px!important;margin-left:-2px!important}
+#hud #cross i:nth-child(3),#hud #cross i:nth-child(4){width:14px!important;height:4px!important;margin-top:-2px!important}
+#hud #cross b{width:4px!important;height:4px!important;background:#fff!important;border:1px solid #000!important;border-radius:0!important;margin:-2px 0 0 -2px!important}
+/* kill feed */
+#hud #feed{right:20px!important;top:18px!important;left:auto!important;display:flex;flex-direction:column;align-items:flex-end;gap:6px!important;transform:none!important}
+#hud #feed>div{display:flex!important;align-items:center;gap:10px;padding:6px 12px!important;margin:0!important;font:italic 800 17px/1.2 'Barlow Condensed',sans-serif!important;letter-spacing:.05em;text-transform:uppercase;color:#fff;background:rgba(7,10,18,.78)!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:none!important;border-radius:0!important;clip-path:none!important;transform:none!important;animation:b2-slide-in-r 200ms ease-out backwards}
+#hud #feed>div.mine{border-color:#ffc928!important}
+#hud #feed .me{color:#ffc928}#hud #feed .ally{color:#7cc8ff}#hud #feed .foe{color:#ff6b6b}
+#hud #feed .fi{color:#aab4c8;display:flex}
+#hud #feed>div:not(.kf){color:#2fd07a}
+#hud #feed>div svg:not(.fi svg){display:none}
+/* abilities */
+#hud #abil{right:24px!important;top:250px!important;left:auto!important;bottom:auto!important;display:flex!important;flex-direction:column!important;gap:8px!important;transform:none!important}
+#hud #abil .slot{position:relative;width:66px!important;height:66px!important;display:flex!important;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0!important;margin:0!important;background:rgba(7,10,18,.78)!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:none!important;border-radius:0!important;clip-path:none!important;transform:none!important;color:#fff}
+#hud #abil .ic{display:flex;font-size:0!important;width:auto!important;height:auto!important;background:none!important;border:0!important;color:#fff}
+#hud #abil .n{font:italic 800 13px/1 'Barlow Condensed',sans-serif!important;letter-spacing:0!important;color:#fff!important;position:static!important;white-space:nowrap}
+#hud #abil .n .k{all:unset}
+#hud #abil .cd{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.6)!important;font:italic 800 30px/1 'Barlow Condensed',sans-serif!important;color:#fff;border-radius:0!important}
+#hud #abil .cd:empty{display:none}
+#hud #abil .slot:has(.cd:not(:empty)){opacity:.8}
+/* weapon slots */
+#hud #wslots{right:24px!important;bottom:130px!important;left:auto!important;top:auto!important;display:flex!important;flex-direction:column!important;gap:8px!important;transform:none!important}
+#hud #wslots .ws{position:relative;width:160px!important;height:52px!important;display:flex!important;flex-direction:row!important;align-items:center;gap:10px;padding:0 12px!important;margin:0!important;background:rgba(7,10,18,.78)!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:none!important;border-radius:0!important;transform:none!important;opacity:1!important;cursor:pointer}
+#hud #wslots .ws.on{border:2px solid #2dd4e4!important}
+#hud #wslots .ws img{order:2;height:30px!important;width:auto!important;max-width:110px;object-fit:contain;filter:brightness(0) invert(.93) drop-shadow(0 2px 0 #000)!important;opacity:1!important;position:static!important;transform:none!important}
+#hud #wslots .ws:not(.on) img{filter:brightness(0) invert(.6) drop-shadow(0 2px 0 #000)!important}
+#hud #wslots .ws .k{order:1;position:static!important;font:italic 800 22px/1 'Barlow Condensed',sans-serif!important;color:#aab4c8!important;background:none!important;border:0!important;padding:0!important;min-width:0!important;box-shadow:none!important}
+/* ammo */
+#hud #wep{right:24px!important;bottom:24px!important;left:auto!important;top:auto!important;padding:10px 18px!important;min-width:200px;text-align:right;background:rgba(7,10,18,.78)!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:none!important;border-radius:0!important;clip-path:none!important;transform:none!important}
+#hud #wep>div{background:none!important;padding:0!important;transform:none!important;display:block!important}
+#hud #wicon{display:none!important}
+#hud #wname{font:italic 800 14px/1.2 'Barlow Condensed',sans-serif!important;letter-spacing:.12em!important;color:#aab4c8!important;text-transform:uppercase;text-align:right}
+#hud #ammo{font:italic 800 46px/1 'Barlow Condensed',sans-serif!important;color:#fff!important;font-variant-numeric:tabular-nums;text-align:right;letter-spacing:0!important}
+#hud #ammo small{font-size:24px!important;color:#aab4c8!important;font-weight:800!important}
+#hud #ammo.low{color:#ff6b6b!important}
+#hud #rbar{height:6px!important;margin-top:6px!important;background:rgba(255,255,255,.16)!important;transform:skewX(-20deg);border:0!important;border-radius:0!important}
+#hud #rbar i{background:#ffc928!important;border-radius:0!important}
+#hud #wep>div::after{content:"";display:block;height:12px}
+#hud #wep:has(#rbar[style*="block"])>div::after{display:none}
+/* health */
+#hud #vit{left:24px!important;bottom:24px!important;top:auto!important;right:auto!important;padding:10px 16px!important;width:auto!important;background:rgba(7,10,18,.78)!important;border:1px solid rgba(255,255,255,.16)!important;box-shadow:none!important;border-radius:0!important;clip-path:none!important;transform:none!important}
+#hud #vit>div{display:flex!important;flex-direction:column;gap:4px;background:none!important;padding:0!important;transform:none!important}
+#hud #vit .row1{display:flex!important;align-items:center;gap:10px}
+#hud #hp{font:italic 800 42px/1 'Barlow Condensed',sans-serif!important;color:#fff!important;letter-spacing:0!important;min-width:0!important}
+#hud .hpMax{font:italic 700 18px/1 'Barlow Condensed',sans-serif;color:#aab4c8;align-self:flex-end;padding-bottom:4px}
+#hud #hpl{font:italic 700 13px/1 'Barlow Condensed',sans-serif!important;letter-spacing:.14em!important;color:#aab4c8!important;display:inline!important;text-transform:uppercase;align-self:flex-start;margin-top:4px}
+#hud #vit .bar{width:247px!important;height:12px!important;margin:0!important;background:rgba(255,255,255,.18)!important;border:0!important;border-radius:0!important;box-shadow:none!important;transform:none!important;
+  -webkit-mask:repeating-linear-gradient(90deg,#000 0 22px,transparent 22px 25px);mask:repeating-linear-gradient(90deg,#000 0 22px,transparent 22px 25px)}
+#hud #vit .bar i{border-radius:0!important;transition:width 120ms linear}
+#hud #shb{height:6px!important;margin-top:6px!important;display:block!important}
+#hud #shb i{background:#3d7bff!important}
+#hud #vit .bar,#hud #vit .bar i{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}
+/* interaction prompt: [E] TAKE HAMMER-12 */
+#hud #prompt{left:50%!important;top:560px!important;bottom:auto!important;transform:translateX(-50%)!important;display:none;align-items:center;gap:12px;padding:10px 24px!important;background:rgba(7,10,18,.78)!important;border:1px solid #ffc928!important;box-shadow:none!important;border-radius:0!important;clip-path:none!important}
+#hud #prompt.on{display:inline-flex!important}
+#hud #promptt{font:italic 800 24px/1 'Barlow Condensed',sans-serif!important;letter-spacing:.08em!important;color:#fff!important;text-transform:uppercase}
+body.touch #hud #promptk{display:none}
+/* BR: outside the zone */
+body.brOut #hud::after{content:"";position:fixed;inset:0;box-shadow:inset 0 0 calc(120px*var(--b2-k)) calc(40px*var(--b2-k)) rgba(229,56,74,.55);pointer-events:none}
+#hud #hp::before,#hud #hpl::after,#hud #wslots .ws .k::after{content:none!important;display:none!important}
+#hud #hpl{font-size:13px!important}
+#hud #wslots .ws,#hud #wep,#hud #vit,#hud #abil .slot,#hud #feed>div,#hud #sStrip>div,#hud #prompt{box-sizing:border-box!important}
+#hud #vit .bar{position:relative!important;overflow:hidden!important;display:block!important}#hud #vit .bar i{position:absolute!important;left:0!important;top:0!important;bottom:0!important;right:auto!important;height:auto!important}

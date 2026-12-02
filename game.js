@@ -1491,7 +1491,7 @@ function render() {
 
 // ---------- HUD ----------
 function buildAbilityHud() {
-  $('abil').innerHTML = picks.map((p, i) => `<div class="slot pnl" id="ab${i}"><span class="k">${i ? 'F' : 'Q'}</span><span class="ic">${ABILITIES[p].icon}</span><span class="n">${ABILITIES[p].name.toUpperCase()}</span><div class="cd"></div></div>`).join('');
+  $('abil').innerHTML = picks.map((p, i) => `<div class="slot pnl" id="ab${i}"><span class="ic">${UI2.ico(AB_ICO[p], 24)}</span><span class="n"><span class="k">${i ? 'F' : 'Q'}</span> · ${ABILITIES[p].name.toUpperCase()}</span><div class="cd"></div></div>`).join('');
 }
 // DOM write cache: only touch the DOM when a value actually changed (no per-frame style/layout churn)
 const sT = (el, v) => { if (el._t !== v) { el._t = v; el.textContent = v; } };
@@ -1550,7 +1550,7 @@ function updateHud(prompt) {
   else if (breachRing >= 0) { ringK = breachRing; ringL = 'BREACHING'; }
   sC(H.ringw, 'on', ringK >= 0);
   if (ringK >= 0) { const rk = clamp(ringK, 0, 1), off = 251.3 * (1 - rk); if (H.ringp._o !== off) { H.ringp._o = off; H.ringp.setAttribute('stroke-dashoffset', off); } sT(H.ringt, `${Math.round(rk * 100)}%`); sT(H.ringl, ringL); }
-  sC(H.prompt, 'on', !!prompt && ringK < 0); sT(H.promptt, touch ? prompt.replace('HOLD E · ', 'HOLD ').replace('PRESS E · ', '') : prompt);
+  sC(H.prompt, 'on', !!prompt && ringK < 0); sT(H.promptt, prompt.replace('HOLD E · ', 'HOLD ').replace('PRESS E · ', ''));   // UI v2: the E keycap sits in front
   if (touch) touch.setUse(/HOLD E|PRESS E/.test(prompt) || ringK >= 0 ? /PRESS E/.test(prompt) ? 'TAKE' : (/BREACH/.test(prompt) || ringL === 'BREACHING' ? 'BREACH' : mission.objective === 'plant_hold' ? 'PLANT' : mission.objective === 'retrieve' ? 'GRAB' : 'DEFUSE') : null);
   sC(H.spot, 'on', spotted > 0 && mode !== 'dm'); sT(H.spot, `SPOTTED BY ${spotted}`);
   // overlays
@@ -1559,7 +1559,19 @@ function updateHud(prompt) {
   drawMinimap();
 }
 function hitMarker(kill, head) { hitmT = kill ? 0.45 : 0.2; $('hitm').className = `ov${kill ? ' kill' : head ? ' head' : ''}`; }
-function feed(msg, hs) { const d = document.createElement('div'); d.className = `pnl${hs ? ' hs' : ''}`; const k = msg.includes('▸'); d.innerHTML = `${k ? icon(hs ? 'headshot' : 'skull') : ''}<span></span>`; d.lastChild.textContent = msg.replace(' ✦', ''); $('feed').prepend(d); setTimeout(() => d.remove(), 4000); while ($('feed').children.length > 5) $('feed').lastChild.remove(); }
+function feedSide(n) {                                                           // kill feed colours (UI v2): you yellow, team-mates blue, everyone else red
+  if (n === 'YOU' || n === 'VOSS') return 'me';
+  const r = (DM.roster || []).find(x => x.name === n); if (r) return r.ally && DM.tdm ? 'ally' : 'foe';
+  if (NET.on) { for (const e of NET.ents.values()) if (e.name === n) return DM.tdm && e.team === NET.team ? 'ally' : 'foe'; }
+  return 'foe';
+}
+function feed(msg, hs) {
+  const d = document.createElement('div'), k = msg.includes('▸'), txt = msg.replace(' ✦', '');
+  if (k) { const [a, b] = txt.split(' ▸ '), sa = feedSide(a), sb = feedSide(b);
+    d.className = `pnl kf${sa === 'me' || sb === 'me' ? ' mine' : ''}`;
+    d.innerHTML = `<span class="${sa}"></span><span class="fi">${UI2.ico(hs ? 'star' : 'skull', 20)}</span><span class="${sb}"></span>`; d.firstChild.textContent = a; d.lastChild.textContent = b; }
+  else { d.className = `pnl${hs ? ' hs' : ''}`; d.innerHTML = '<span></span>'; d.lastChild.textContent = txt; }
+  $('feed').prepend(d); setTimeout(() => d.remove(), 4000); while ($('feed').children.length > 5) $('feed').lastChild.remove(); }
 function radio(who, text, dur) { if (mode === 'dm') return; RADIO.say(who, text, dur); }
 function radioOnce(key) { if (mode === 'dm' || !mission.radio[key]) return; RADIO.once(mission.id + ':' + key, mission.radio[key]); }
 function questP(kind, n = 1) {                                                   // quest progress + mid-match toast
@@ -3030,20 +3042,20 @@ function stripSetup() {
   for (const id of ['ssA', 'ssB', 'ssT', 'ssG', 'ssLa', 'ssLb']) SS[id] = $(id);
   SS.a = SS.b = SS.t = -1;
   SS.ssLa.textContent = DM.tdm ? 'BLUE' : 'KILLS'; SS.ssLb.textContent = DM.tdm ? 'RED' : DM.br ? 'ALIVE' : 'TARGET';
-  SS.ssG.textContent = DM.tdm || NET.on ? (DM.br ? 'ZONE MOVES IN' : `FIRST TO ${dmTarget()}`) : DM.br ? 'ZONE MOVES IN' : `LEVEL ${DM.level || 1}`; SS.zs = -1;
+  SS.ssG.textContent = DM.tdm || NET.on ? (DM.br ? 'ZONE MOVES IN' : `FIRST TO ${dmTarget()}`) : DM.br ? 'ZONE MOVES IN' : `LEVEL ${DM.level || 1} · FIRST TO ${dmTarget()}`; SS.zs = -1;
   document.body.classList.toggle('teams', !!DM.tdm);
 }
 function stripTick() {                                                             // allocation-free: only touches the DOM when a number changes
   if (!SS.ssA) stripSetup();
   const zs = DM.br && NET.zoneShrink > 0 ? 1 : 0, a = DM.tdm ? DM.score.A : stats.kills - DM.k0, b = DM.tdm ? DM.score.B : DM.br ? NET.alive || NET.ents.size : dmTarget(), t = Math.ceil(DM.br ? (zs ? NET.zoneShrink : NET.zoneNext) : clock);   // BR: the clock counts down the zone
-  if (DM.br && zs !== SS.zs) { SS.zs = zs; SS.ssG.textContent = zs ? 'ZONE CLOSING' : 'ZONE MOVES IN'; }
+  if (DM.br && zs !== SS.zs) { SS.zs = zs; SS.ssG.textContent = zs ? 'ZONE CLOSING' : 'ZONE MOVES IN'; SS.ssT.classList.toggle('zc', !!zs); }
   if (a !== SS.a) { SS.a = a; SS.ssA.textContent = a; }
   if (b !== SS.b) { SS.b = b; SS.ssB.textContent = b; }
   if (t !== SS.t) { SS.t = t; SS.ssT.textContent = mmss(t); SS.ssT.classList.toggle('low', t <= 30); }
 }
 function wslots() {                                                                // right-hand weapon column: slot keys + rendered gun icons
   const el = $('wslots'); if (!el) return;
-  el.innerHTML = W.slots.map((id, i) => `<div class="ws${i === W.cur ? ' on' : ''}" data-i="${i}"><img src="${A.icons[id] || ''}" alt=""><span class="k">${i + 1}</span></div>`).reverse().join('');
+  el.innerHTML = W.slots.map((id, i) => `<div class="ws${i === W.cur ? ' on' : ''}" data-i="${i}"><img src="${A.icons[id] || ''}" alt=""><span class="k">${i + 1}</span></div>`).join('');
   if (!touch) el.querySelectorAll('.ws').forEach(d => d.onmousedown = e => { e.stopPropagation(); if (running && +d.dataset.i !== W.cur) equip(+d.dataset.i); });   // desktop: click a slot (phones go through the touch layer)
 }
 function boardRows() {
