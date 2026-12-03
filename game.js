@@ -965,7 +965,7 @@ function dmEnd(won) {
   if (!TEST || RC.testNext) {                                                   // one more match after a notice (CANCEL = lobby), unless the player touches the end screen
     let n = Math.max(RC.dmRematch, RC.nextMatchWait ?? 10) + 1; const tick = () => { if (--n <= 0) { clearInterval(autoNextT); nextBar(null); $('again').click(); } else { $('again').textContent = `${againLbl} (${n})`; nextBar(n, false); } };
     clearInterval(autoNextT); tick(); autoNextT = setInterval(tick, 1000);
-    const stop = e => { if (!e.target.closest?.('button,input,a') || e.target.id === 'again' || e.target.id === 'endMore' || e.target.closest('#nextBar')) return; clearInterval(autoNextT); nextBar(null); $('again').textContent = againLbl; $('end').removeEventListener('pointerdown', stop); };
+    const stop = e => { if (!e.target.closest?.('button,input,a') || e.target.id === 'again' || e.target.id === 'endMore' || e.target.id === 'ePick' || e.target.closest?.('#ePick') || e.target.closest('#nextBar')) return; clearInterval(autoNextT); nextBar(null); $('again').textContent = againLbl; $('end').removeEventListener('pointerdown', stop); };
     $('end').removeEventListener('pointerdown', dmEnd.stop); dmEnd.stop = stop; $('end').addEventListener('pointerdown', stop);   // v30: only pressing another button stops the rematch countdown (a scroll or stray tap no longer does)
   }
 }
