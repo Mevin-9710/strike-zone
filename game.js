@@ -1487,7 +1487,7 @@ function render() {
   updateCamera();
   renderer.info.autoReset = false; renderer.info.reset();
   renderer.clear();
-  if (lobbyRoom?.on && !running) { lobbyRoom.tick(TEST); if (lobbyRoom.asp !== camera.aspect) { lobbyRoom.asp = camera.aspect; lobbyRoom.frame(camera.aspect); } renderer.render(lobbyRoom.scene, lobbyRoom.cam); return; }
+  if (lobbyRoom?.on && !running) { lobbyRoom.tick(TEST); if (lobbyRoom.asp !== camera.aspect) { lobbyRoom.asp = camera.aspect; lobbyRoom.frame(camera.aspect); } renderer.render(lobbyRoom.scene, lobbyRoom.cam); lobbyTag(); return; }
   if (scene) {
     camera.updateMatrixWorld(); _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pv);
     const far2 = camera.far * camera.far;
@@ -2390,6 +2390,15 @@ function doSpray() {
 }
 
 // ---------- menus: keep characters animated behind the briefing / pause ----------
+const _tagP = new THREE.Vector3();
+function lobbyTag() {                                                             // name tag follows the agent's head on any screen shape (the camera moves with the pointer)
+  const el = $('lName'); if (!el || !$('lobby').classList.contains('show')) return;
+  _tagP.copy(lobbyRoom.spot); _tagP.y += 1.92; _tagP.project(lobbyRoom.cam);
+  const k = Math.min(innerWidth / 1280, innerHeight / 720);                        // #lName lives in the 1280x720 stage: screen px -> stage px
+  const x = ((_tagP.x + 1) / 2 * innerWidth - (innerWidth - 1280 * k) / 2) / k, y = ((1 - _tagP.y) / 2 * innerHeight - (innerHeight - 720 * k) / 2) / k;
+  if (Math.abs(x - (el._x || 0)) + Math.abs(y - (el._y || 0)) < 0.5) return;
+  el._x = x; el._y = y; el.style.left = `${(x - 100).toFixed(1)}px`; el.style.top = `${(y - 24).toFixed(1)}px`;
+}
 function menuPortrait() {                                                         // LOADOUT agent step / PROFILE card: keep the 3D agent in whichever box is on screen
   const el = [$('agFig'), document.querySelector('#profile .prAgent')].find(x => x && x.isConnected && x.getClientRects().length && x.closest('.panel.show')) || null;
   if (el !== portrait.host) { portrait.attach(el); setPreview(); }

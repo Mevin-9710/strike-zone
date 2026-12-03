@@ -742,3 +742,4 @@ Source: `/mnt/project-files/design/ui-redesign-2dec/` (mockups + animation guide
 - LOADOUT shows all 8 abilities (was only the story mission's pool, 3 on mission 1). The pick is saved once (`loadout.abilities.all`) and used in every mode.
 - "Finding players / waking the server" screen has a QUIT TO LOBBY button that cancels the search (before, the player was stuck until bots filled in). Next-match bar: CANCEL renamed QUIT TO LOBBY and sized for phones (it was 19 px tall at 800x360).
 - Settings DONE sat half off the top of the screen (.b2-bt is position:relative, so right/bottom moved it up); fixed. openLobby() now also closes the mode menu and settings overlays.
+- Lobby: camera moved closer so the agent is bigger (desktop, phone landscape, portrait); the name tag now follows the agent's head on any screen shape.

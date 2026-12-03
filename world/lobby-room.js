@@ -67,7 +67,7 @@ export function buildLobbyRoom() {
     scene, cam, spot: new THREE.Vector3(0.3, 0, 0.2), faceYaw: -0.1, on: false,
     frame(aspect) {                               // keep the agent centred and full height on any screen shape
       cam.aspect = aspect; const narrow = aspect < 1.2, wide = aspect > 1.95;            // wide = phone landscape (artboard 29: agent fills the height)
-      cam.fov = narrow ? 58 : 36; base.set(0.3, wide ? 1.3 : 1.5, narrow ? 7.4 : wide ? 5.4 : 8.4); look.y = wide ? 1.05 : 1.2;
+      cam.fov = narrow ? 58 : 36; base.set(0.3, wide ? 1.15 : 1.3, narrow ? 5.6 : wide ? 4.3 : 5.8); look.y = wide ? 0.98 : 1.02;   // 3 Dec: closer, the agent fills more of the room
       cam.position.copy(base); cam.lookAt(look); cam.updateProjectionMatrix();
     },
     tick(still) {                                 // pointer parallax (mockup: camera eases toward the mouse)
