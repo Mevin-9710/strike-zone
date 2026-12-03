@@ -737,6 +737,12 @@ Source: `/mnt/project-files/design/ui-redesign-2dec/` (mockups + animation guide
 - LOADOUT agent step and PROFILE card now show the real animated 3D agent (new game/portrait.js: a small second renderer drawing the lobby preview into the box, only while a menu is open) instead of the flat SVG figure.
 - Phone landscape LOADOUT was cut off top and bottom: an old menu.css rule capped #briefCard at 94vh with overflow on short screens; overridden in bl2.css.
 - Phone HUD: health panel shrunk (22px number, thin 104px bar, no HEALTH label) and the move stick's rest spot nudged up so they never overlap.
+
+## 2026-12-03 · Loadout abilities, quit-to-lobby, UI sweep
+- LOADOUT shows all 8 abilities (was only the story mission's pool, 3 on mission 1). The pick is saved once (`loadout.abilities.all`) and used in every mode.
+- "Finding players / waking the server" screen has a QUIT TO LOBBY button that cancels the search (before, the player was stuck until bots filled in). Next-match bar: CANCEL renamed QUIT TO LOBBY and sized for phones (it was 19 px tall at 800x360).
+- Settings DONE sat half off the top of the screen (.b2-bt is position:relative, so right/bottom moved it up); fixed. openLobby() now also closes the mode menu and settings overlays.
+- Lobby: camera moved closer so the agent is bigger (desktop, phone landscape, portrait); the name tag now follows the agent's head on any screen shape.
 ## 2026-12-03 · BR loot: real chest models, no light beams
 Mevin: the crates and loot were plain boxes and hard to tell apart, and the glowing beams on them had to go.
 - New `world/loot-models.js`: low-poly vertex-coloured models, one InstancedMesh (one draw call) per kind. Parts flagged `lootTint` take the instance colour (rarity / kind), the rest keep their paint (shader patch on `color_vertex`).
@@ -754,6 +760,9 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Chests 36 -> 28 per round (-22%). Floor loot count unchanged.
 - br_loot.cjs: expects 28 chests; the chest test stands next to a chest on the ground (it is solid now). br.cjs fails the same 3 checks on main (bots loot, LOS hits 0, gun crate seenTaken: timing in headless).
 
+## 2026-12-03 · Calmer results screen
+- Page 1 had 6 buttons (bar: PLAY NOW, QUIT TO LOBBY; page: RETURN TO LOBBY, PICK UP, INCREASE X2, CONTINUE). Now: one big COLLECT (was PICK UP, goes to page 2) + the optional ad x2. CONTINUE hidden (same as COLLECT). The page's own lobby buttons hide while the next-match bar (with QUIT TO LOBBY) is up, so there is one lobby button on screen.
+- COLLECT no longer stops the next-match countdown.
 ## 2026-12-03 · BR: slower drop, slower storm, loot on E / TAKE (Mevin's feedback)
 - Drop (game/drop.js DROP): ship altitude 95 -> 140 m; freefall 24 -> 8 m/s (dive 34 -> 15); glider opens at 35 m (was 30), sinks 3 m/s (was 5.5); steering 13 / 10 m/s. About 13 s freefall + 12 s glide from the ship. Host bots cap their steering from DROP; remote skydive/glider pose threshold is now the midpoint of fall and glide sink rates.
 - Storm (server ZONE): waits/shrinks about 1.5x longer: [[90,60],[60,50],[45,45],[35,35],[30,30]] s; the last circle closes at 8 min of the 10-min round. ZONE_FAST (tests) unchanged.

@@ -965,7 +965,7 @@ function dmEnd(won) {
   if (!TEST || RC.testNext) {                                                   // one more match after a notice (CANCEL = lobby), unless the player touches the end screen
     let n = Math.max(RC.dmRematch, RC.nextMatchWait ?? 10) + 1; const tick = () => { if (--n <= 0) { clearInterval(autoNextT); nextBar(null); $('again').click(); } else { $('again').textContent = `${againLbl} (${n})`; nextBar(n, false); } };
     clearInterval(autoNextT); tick(); autoNextT = setInterval(tick, 1000);
-    const stop = e => { if (!e.target.closest?.('button,input,a') || e.target.id === 'again' || e.target.id === 'endMore' || e.target.closest('#nextBar')) return; clearInterval(autoNextT); nextBar(null); $('again').textContent = againLbl; $('end').removeEventListener('pointerdown', stop); };
+    const stop = e => { if (!e.target.closest?.('button,input,a') || e.target.id === 'again' || e.target.id === 'endMore' || e.target.id === 'ePick' || e.target.closest?.('#ePick') || e.target.closest('#nextBar')) return; clearInterval(autoNextT); nextBar(null); $('again').textContent = againLbl; $('end').removeEventListener('pointerdown', stop); };
     $('end').removeEventListener('pointerdown', dmEnd.stop); dmEnd.stop = stop; $('end').addEventListener('pointerdown', stop);   // v30: only pressing another button stops the rematch countdown (a scroll or stray tap no longer does)
   }
 }
@@ -998,7 +998,11 @@ function enemyEffect(kind, d) {
 }
 
 // ---------- abilities ----------
-function chosenAbilities() { const saved = loadout.abilities[mission?.id]; return saved && saved.length === 2 ? saved : mission.pool.slice(0, 2); }
+function chosenAbilities() {                                                       // one pair of abilities picked in LOADOUT, used in every mode (old saves: per-mission pick)
+  const ok = a => a?.length === 2 && a.every(k => ABILITIES[k]);
+  const all = loadout.abilities.all, old = loadout.abilities[mission?.id];
+  return ok(all) ? all : ok(old) ? old : mission.pool.slice(0, 2);
+}
 function useAbility(slot) {
   const kind = picks[slot]; if (!kind || !running || abilityCD[slot] > 0 || !player.alive || DR.st) return false;
   abilityCD[slot] = ABILITIES[kind].cd; sfx.ability(kind); LS.ab++;
@@ -1484,7 +1488,7 @@ function render() {
   updateCamera();
   renderer.info.autoReset = false; renderer.info.reset();
   renderer.clear();
-  if (lobbyRoom?.on && !running) { lobbyRoom.tick(TEST); if (lobbyRoom.asp !== camera.aspect) { lobbyRoom.asp = camera.aspect; lobbyRoom.frame(camera.aspect); } renderer.render(lobbyRoom.scene, lobbyRoom.cam); return; }
+  if (lobbyRoom?.on && !running) { lobbyRoom.tick(TEST); if (lobbyRoom.asp !== camera.aspect) { lobbyRoom.asp = camera.aspect; lobbyRoom.frame(camera.aspect); } renderer.render(lobbyRoom.scene, lobbyRoom.cam); lobbyTag(); return; }
   if (scene) {
     camera.updateMatrixWorld(); _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); _fr.setFromProjectionMatrix(_pv);
     const far2 = camera.far * camera.far;
@@ -1900,9 +1904,9 @@ function selectMission(i) {
   document.dispatchEvent(new CustomEvent('sz:brief', { detail: { index: i, mission: m } }));
   mission = m; selAbilities = chosenAbilities().slice();
   $('abilities').innerHTML = '';
-  for (const id of m.pool) {
+  for (const id of Object.keys(ABILITIES)) {                                       // all 8 abilities, not just the mission's pool
     const b = document.createElement('button'); b.dataset.id = id; b.className = 'abT b2-sk'; b.innerHTML = `<span class="b2-un">${UI2.ico(AB_ICO[id], 20)}<span class="b2-cd b2-it">${ABILITIES[id].name.toUpperCase()}</span></span>`;
-    b.onclick = () => { const k = selAbilities.indexOf(id); if (k >= 0) selAbilities.splice(k, 1); else { if (selAbilities.length >= 2) selAbilities.shift(); selAbilities.push(id); } loadout.abilities[m.id] = selAbilities.slice(); store.set('sz_loadout', loadout); refreshAb(); preview?.perform('ab_' + id); };
+    b.onclick = () => { const k = selAbilities.indexOf(id); if (k >= 0) selAbilities.splice(k, 1); else { if (selAbilities.length >= 2) selAbilities.shift(); selAbilities.push(id); } loadout.abilities.all = selAbilities.slice(); store.set('sz_loadout', loadout); refreshAb(); preview?.perform('ab_' + id); };
     $('abilities').append(b);
   }
   refreshAb();
@@ -2215,6 +2219,7 @@ function applyRemote() {                                                        
 }
 function openLobby() {
   if (NET.ws) netLeave(); clearInterval(autoNextT); nextBar(null);
+  modeMenu(false); $('settings')?.classList.remove('show');                          // overlays that are not panels would stay on top of the lobby
   music.pause(false); music.menu(); ambience.stop();
   only('lobby'); at('lobby'); stage('lobby');
   lobbyRoom ??= buildLobbyRoom(); lobbyRoom.on = true;   // v40: the lobby has its own fixed room, not the frozen last match
@@ -2386,6 +2391,15 @@ function doSpray() {
 }
 
 // ---------- menus: keep characters animated behind the briefing / pause ----------
+const _tagP = new THREE.Vector3();
+function lobbyTag() {                                                             // name tag follows the agent's head on any screen shape (the camera moves with the pointer)
+  const el = $('lName'); if (!el || !$('lobby').classList.contains('show')) return;
+  _tagP.copy(lobbyRoom.spot); _tagP.y += 1.92; _tagP.project(lobbyRoom.cam);
+  const k = Math.min(innerWidth / 1280, innerHeight / 720);                        // #lName lives in the 1280x720 stage: screen px -> stage px
+  const x = ((_tagP.x + 1) / 2 * innerWidth - (innerWidth - 1280 * k) / 2) / k, y = ((1 - _tagP.y) / 2 * innerHeight - (innerHeight - 720 * k) / 2) / k;
+  if (Math.abs(x - (el._x || 0)) + Math.abs(y - (el._y || 0)) < 0.5) return;
+  el._x = x; el._y = y; el.style.left = `${(x - 100).toFixed(1)}px`; el.style.top = `${(y - 24).toFixed(1)}px`;
+}
 function menuPortrait() {                                                         // LOADOUT agent step / PROFILE card: keep the 3D agent in whichever box is on screen
   const el = [$('agFig'), document.querySelector('#profile .prAgent')].find(x => x && x.isConnected && x.getClientRects().length && x.closest('.panel.show')) || null;
   if (el !== portrait.host) { portrait.attach(el); setPreview(); }
@@ -2432,14 +2446,18 @@ let netOnlineN = 0;
 const otherTeam = t => t === 'A' ? 'B' : 'A';
 function netMsgBox(txt, sub = '', frac = -1) {                                     // full-screen status (UI v2 artboard 22): big title, skewed bar, yellow sub line
   let el = $('dmLoad'); if (!txt) { el?.remove(); return; }
-  if (!el) { el = document.createElement('div'); el.id = 'dmLoad'; el.className = 'b2'; el.innerHTML = '<div class="b2-stage"><b class="dlT"></b><div class="dlW"><div class="dlBar"><i></i></div><span class="dlS"></span></div></div>'; document.body.append(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'dmLoad'; el.className = 'b2'; el.innerHTML = '<div class="b2-stage"><b class="dlT"></b><div class="dlW"><div class="dlBar"><i></i></div><span class="dlS"></span><button class="dlX b2-bt" type="button"><span>QUIT TO LOBBY</span></button></div></div>'; document.body.append(el); }
+  const x = el.querySelector('.dlX'); x.style.display = netCancel ? '' : 'none'; x.onclick = () => netCancel?.();   // while searching for players: a way back to the lobby
   el.querySelector('.dlT').textContent = txt; el.querySelector('.dlS').textContent = sub;
   const bar = el.querySelector('.dlBar i'); bar.parentNode.classList.toggle('ind', frac < 0); if (frac >= 0) bar.style.width = `${Math.round(Math.min(1, frac) * 100)}%`;
 }
+let netCancel = null;                                                             // set while a search for players runs: QUIT TO LOBBY on the status screen
 async function netStart(def = false, direct = false) {   // direct (tests): join the room at once, no search                                               // PLAY: find real players for this mode; bots only when nobody is found
   if (netStart.busy) return;
   unlockAudio(); if (NET.on && NET.ready) { netRound(); return; }
   netStart.busy = true;
+  const ab = { off: false };
+  netCancel = () => { ab.off = true; netCancel = null; track('ui', { k: 'mmCancel' }); NET.close(); netMsgBox(null); openLobby(); };
   netMsgBox('FINDING PLAYERS…');
   const want = brOn() ? 'br' : hillOn() ? 'hill' : teamsOn() ? 'tdm' : gunOn() ? 'gun' : 'ffa';
   const vsBots = why => { NET.close(); dmStart(def); setTimeout(() => FX.announce(why, 'objective'), 1200); };   // the original single-player match, original bots
@@ -2448,11 +2466,16 @@ async function netStart(def = false, direct = false) {   // direct (tests): join
     const go = () => NET.connect(mpUrl(), { mode: want, name, room: crazy.inviteRoom(), dev: IS_TOUCH ? 'm' : 'd' }).then(m => { if ((want === 'ffa' || want === 'gun') && NET.mode !== want) throw new Error('mode'); return m; });   // an older server without this mode puts us in TDM: play it vs bots instead
     try { await go(); } catch (e) {                                                // a free-plan server that slept takes up to ~1 min to wake: wait for it once
       if ((e?.message !== 'timeout' && e?.message !== 'closed') || navigator.onLine === false) throw e;
-      if (!(await netWake())) throw e;
+      if (ab.off || !(await netWake(ab))) throw e;
+      if (ab.off) return;
       netMsgBox('FINDING PLAYERS…'); await go();
     }
+    if (ab.off) { NET.close(); return; }
     NET.handler = () => {};
-    if (NET.mode !== 'br' && !direct && !(await netFindPlayers())) {                            // nobody else searching or playing this mode: bots instead
+    const found = NET.mode === 'br' || direct || await netFindPlayers();
+    if (ab.off) return;
+    netCancel = null;
+    if (!found) {                            // nobody else searching or playing this mode: bots instead
       netMsgBox(null); track('net', { k: 'nobody', m: NET.mode }); vsBots('NO PLAYERS FOUND · PLAYING VS BOTS'); return;
     }
     NET.handler = netOnMsg; netMsgBox(null);
@@ -2461,9 +2484,10 @@ async function netStart(def = false, direct = false) {   // direct (tests): join
     netRound();
     if (NET.note) setTimeout(() => NET.on && FX.announce(NET.note, 'objective'), 2600);   // the server sent us elsewhere (both battle royales full)
   } catch (e) {                                                                   // server down: play the same mode against bots instead of a dead end
+    if (ab.off) return;
     netMsgBox(null); track('net', { k: 'fail', m: String(e?.message || e).slice(0, 40) });
     vsBots(e?.message === 'full' ? 'SERVERS FULL · PLAYING VS BOTS' : 'ONLINE UNAVAILABLE · PLAYING VS BOTS');
-  } finally { netStart.busy = false; }
+  } finally { netStart.busy = false; if (netCancel && !ab.off) { netCancel = null; const x = $('dmLoad')?.querySelector('.dlX'); if (x) x.style.display = 'none'; } }
 }
 const netHumans = () => { let n = 0; for (const e of NET.ents.values()) if (!e.bot && e.id !== NET.me) n++; return n; };
 function netFindPlayers() {                                                        // wait up to RC.mmWait s in the room for another real player
@@ -2479,10 +2503,10 @@ function netFindPlayers() {                                                     
     tick();
   });
 }
-async function netWake() {                                                         // poll the server's GET / until it answers (max ~60 s)
+async function netWake(ab) {                                                         // poll the server's GET / until it answers (max ~60 s)
   const http = mpUrl().replace(/^ws/, 'http'), t0 = performance.now();
   for (;;) {
-    const left = Math.ceil(60 - (performance.now() - t0) / 1000); if (left <= 0) return false;
+    const left = Math.ceil(60 - (performance.now() - t0) / 1000); if (left <= 0 || ab?.off) return false;
     netMsgBox('WAKING THE SERVER…', `${left}S`, 1 - left / 60);
     try { const r = await fetch(http, { cache: 'no-store', signal: AbortSignal.timeout?.(8000) }); if (r.ok && (await r.json()).ok) return true; } catch { /* still asleep */ }
     await new Promise(res => setTimeout(res, 2500));
@@ -3001,7 +3025,7 @@ function nextBar(n, online) {                                                   
   if (n == null) { el?.classList.remove('show'); return; }
   if (!el) {
     el = document.createElement('div'); el.id = 'nextBar'; document.body.append(el);
-    el.innerHTML = '<div class="nbT"><b></b><small></small></div><button class="nbGo">PLAY NOW</button><button class="nbX">CANCEL</button>';
+    el.innerHTML = '<div class="nbT"><b></b><small></small></div><button class="nbGo">PLAY NOW</button><button class="nbX">QUIT TO LOBBY</button>';
     el.querySelector('.nbX').onclick = () => { track('ui', { k: 'nextCancel', o: NET.on ? 1 : 0 }); clearInterval(autoNextT); nextBar(null); openLobby(); };
     el.querySelector('.nbGo').onclick = () => { track('ui', { k: 'nextNow' }); clearInterval(autoNextT); nextBar(null); $('again').click(); };
   }
