@@ -12,7 +12,7 @@ import { DM_MAPS, loadDmMap, dmMapReady, buildDmMap } from './world/dm-maps.js';
 import { buildBrIsland, BR_MAP_IDS, BR_SIZE, BR_C } from './world/br-map.js';
 import { makeLoader } from './world/gltf.js';
 import { buildLobbyRoom } from './world/lobby-room.js';
-import { teamSkin } from './game/agent-skin.js';
+import { portrait } from './game/portrait.js';
 import { AbilityFX } from './fx/abilities.js';
 import { WEAPONS, PRIMARIES, SIDEARMS, Viewmodel, starTex } from './game/weapons.js';
 import { ENEMY_TYPES, Enemy, loadEnemyAssets, calibrateGun, buildCharAssets } from './game/enemies.js';
@@ -741,7 +741,7 @@ function dmBot(ident) {
   e.hp = 100; e.root.scale.setScalar(RC.dmBotScale);                          // same 100 HP as the player; drawn bigger so they read at range
   if (ident) { ident.type = type; ident.e = e; e.ident = ident; e.callsign = ident.name; e.jumper = ident.jumper; if (ident.nid) e.nid = ident.nid; }
   else e.callsign = CALLSIGNS[DM.nameI % CALLSIGNS.length];
-  teamSkin(e.root, ally ? 'blue' : 'red'); toonify(e.root, { rim: ally ? 0x6ab8ff : 0xff6a5a }); outline(e.root, { thick: 0.025, color: ally ? 0x2f9bff : 0xff2a3a, force: true }); nameTag(e);   // v27.1: clean team outline (the additive glow hull looked blobby)
+  toonify(e.root, { rim: ally ? 0x6ab8ff : 0xff6a5a }); outline(e.root, { thick: 0.025, color: ally ? 0x2f9bff : 0xff2a3a, force: true }); nameTag(e);   // v27.1: clean team outline (the additive glow hull looked blobby)
   if (ally) { const f = ffaRival(e); if (f) { e.alert(f.pos, 1); if (!e.T.static) e.goTo(spreadGoal(e, f.pos), G); } return; }
   if (DM.br && NET.on && dropBotStart(e)) return;                                // BR: rides the drop ship like everyone else
   if (NET.on) { const f = ffaRival(e); if (f) { e.alert(f.pos, 1); if (!e.T.static) e.goTo(spreadGoal(e, f.pos), G); } return; }
@@ -2118,7 +2118,7 @@ let preview = null, lobbyRoom = null;
 { // v40: in the lobby room, drag empty space to turn your operative, tap them to show off a move
   let drag = null; const free = e => !e.target.closest?.('button,a,input,select,textarea,.pnl,.card,.panel.show .row') && lobbyRoom?.on && !running && preview;
   addEventListener('pointerdown', e => { if (free(e)) drag = { x: e.clientX, y: e.clientY, moved: 0 }; });
-  addEventListener('pointermove', e => { if (!drag || !preview) return; const dx = e.clientX - drag.x; drag.x = e.clientX; drag.moved += Math.abs(dx); setPreview.turn = (setPreview.turn || 0) + dx * 0.012; preview.root.rotation.y = lobbyRoom.faceYaw + setPreview.turn; });
+  addEventListener('pointermove', e => { if (!drag || !preview) return; const dx = e.clientX - drag.x; drag.x = e.clientX; drag.moved += Math.abs(dx); setPreview.turn = (setPreview.turn || 0) + dx * 0.012; preview.root.rotation.y = preview.yaw0 + setPreview.turn; });
   addEventListener('pointerup', e => { if (!drag) return; const tap = drag.moved < 6; drag = null; if (!tap || !preview) return;
     const r = canvas.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
     if (Math.abs(nx - 0.5) < 0.12 && ny > 0.2 && ny < 0.95) { const m = ['ab_smoke', 'ab_flash', 'ab_decoy', 'ab_sensor', 'ab_shield']; preview.perform(m[(Math.random() * m.length) | 0]); track('ui', { k: 'lobbyTap' }); } });
@@ -2129,17 +2129,18 @@ async function setPreview() {
   if (preview) { preview.root.parent?.remove(preview.root); preview.mixer.stopAllAction(); }
   const inRoom = lobbyRoom?.on;
   if (running || (!scene && !inRoom)) return;
-  const root = SkeletonUtils.clone(gltf.scene); teamSkin(root, 'blue'); toonify(root, { rim: 0x8fd8ff }); outline(root, { thick: 0.02 });
+  const root = SkeletonUtils.clone(gltf.scene); toonify(root, { rim: 0x8fd8ff }); outline(root, { thick: 0.02 });
   root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; } });
-  root.visible = !$('brief').classList.contains('show');                         // UI v2 loadout shows the flat agent instead (room blurred behind)
   const wid = loadout.primary, pist = SIDEARMS.includes(wid);
   const key = `${id}:${pist ? 'p' : 'r'}`; A.gunCal ??= {}; A.gunCal[key] ??= calibrateGun(gltf, pist ? 'shoot_pistol' : 'shoot');
   const gun = A.weapons[wid].clone(true); gun.matrixAutoUpdate = false; gun.matrix.copy(A.gunCal[key]); toonify(gun); outline(gun, { thick: 0.012 });
   root.getObjectByName('handR').add(gun);
   const pc = META.charmMesh(META.profile.charm); if (pc) { const bx = new THREE.Box3().setFromObject(A.weapons[wid]); pc.scale.setScalar(1.6); pc.position.set(bx.max.x + 0.01, (bx.min.y + bx.max.y) / 2, bx.min.z + (bx.max.z - bx.min.z) * 0.3); gun.add(pc); }
-  const fwd = V(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
-  const at = inRoom ? lobbyRoom.spot.clone() : player.pos.clone().addScaledVector(fwd, 3.4).addScaledVector(V(-fwd.z, 0, fwd.x), -1.55 * Math.min(1.4, camera.aspect / 1.4));
-  if (inRoom) { at.copy(lobbyRoom.spot); root.position.copy(at); root.rotation.y = lobbyRoom.faceYaw + (setPreview.turn || 0); lobbyRoom.scene.add(root); }
+  const fwd = V(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)), boxed = portrait.hold(root);   // LOADOUT / PROFILE: the agent stands in its menu box
+  root.visible = boxed || !$('brief').classList.contains('show');
+  const at = boxed ? V() : inRoom ? lobbyRoom.spot.clone() : player.pos.clone().addScaledVector(fwd, 3.4).addScaledVector(V(-fwd.z, 0, fwd.x), -1.55 * Math.min(1.4, camera.aspect / 1.4));
+  if (boxed) root.rotation.y = 0.45 + (setPreview.turn || 0);
+  else if (inRoom) { at.copy(lobbyRoom.spot); root.position.copy(at); root.rotation.y = lobbyRoom.faceYaw + (setPreview.turn || 0); lobbyRoom.scene.add(root); }
   else { const g = world.groundHeight(at.x, at.z, 0.3, at.y + 1, 2); at.y = Number.isFinite(g) ? g : player.pos.y;
     root.position.copy(at); root.rotation.y = Math.atan2(-fwd.x, -fwd.z) + 0.35; scene.add(root); }
   const mixer = new THREE.AnimationMixer(root), clips = Object.fromEntries(gltf.animations.map(c => [c.name, c]));
@@ -2148,7 +2149,7 @@ async function setPreview() {
   let pending = null;
   const pfx = new AbilityFX(inRoom ? lobbyRoom.scene : scene, { ground: () => at.y });
   preview = {
-    root, mixer, gun,
+    root, mixer, gun, yaw0: boxed ? 0.45 : lobbyRoom?.faceYaw ?? root.rotation.y,
     perform(name) {
       const c = clips[name]; if (!c) return;
       const a = mixer.clipAction(c); a.reset(); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true;
@@ -2173,8 +2174,8 @@ function operativeButtons() {                                                   
   $('operatives').innerHTML = Object.entries(OPERATIVES).map(([id, name], i) => { const lock = !un.has(id) && !DEBUG, on = loadout.operative === id, [col, role] = OP_LOOK[id] || ['#2a5cf0', ''];
     return `<button class="opRow b2-sk${on ? ' on' : ''}${lock ? ' lock' : ''}" data-id="${id}"${lock ? ' disabled' : ''} style="animation-delay:${i * 60}ms"><span class="b2-un opIn"><span class="opDot" style="background:${col}">${UI2.ico('user', 22, 'stroke:#000')}</span><span class="b2-cd b2-it b2-up opN">${name}</span><span class="b2-cd b2-it opR">${lock ? `LV ${META.unlockLevel(id)}` : role}</span>${lock ? UI2.ico('lock', 22) : on ? UI2.ico('check', 22) : ''}</span></button>`; }).join('');
   $('operatives').querySelectorAll('button').forEach(b => b.onclick = () => { loadout.operative = b.dataset.id; store.set('sz_loadout', loadout); operativeButtons(); setPreview(); });
-  const col = (OP_LOOK[loadout.operative] || OP_LOOK.rhea)[0], f = $('agFig');
-  f.innerHTML = UI2.AGENT_SVG.replace(/#2a5cf0/g, col).replace('width="270" height="430"', 'width="500" height="500"'); f.classList.remove('in'); void f.offsetWidth; f.classList.add('in');
+  const col = (OP_LOOK[loadout.operative] || OP_LOOK.rhea)[0], f = $('agFig');     // the real 3D agent is drawn into #agFig by game/portrait.js
+  f.style.setProperty('--ag', col); f.classList.remove('in'); void f.offsetWidth; f.classList.add('in');
 }
 
 // ---------- lobby / shop / pass / profile ----------
@@ -2312,7 +2313,7 @@ function openProfile() {                                                        
     return `<div class="arRow${ok ? '' : ' lock'}"><span class="b2-cd b2-it b2-up">${WEAPONS[w].name}</span><span class="b2-cd b2-it">${ok ? UI2.ico('check', 18, 'stroke-width:3') : UI2.ico('lock', 16) + (ul ? ` LV ${ul}` : '')}</span></div>`; }).join('');
   const el = $('profile');
   el.innerHTML = `<div class="b2-stage"><div class="b2-head"><div class="b2-title">PROFILE</div></div>${UI2.topRight({ coins: META.profile.coins, lv })}`
-    + `<div class="b2-pn prCard"><div class="prAgent">${UI2.AGENT_SVG}</div><div class="prName b2-sk"><span class="b2-un b2-cd b2-it">${UI2.esc(store.get('sz_name', '') || 'PLAYER')}</span></div></div>`
+    + `<div class="b2-pn prCard"><div class="prAgent"></div><div class="prName b2-sk"><span class="b2-un b2-cd b2-it">${UI2.esc(store.get('sz_name', '') || 'PLAYER')}</span></div></div>`
     + `<div class="prCol"><div class="prTop">${slab('LEVEL', lv, '#2dd4e4')}<div class="prXp"><span class="b2-lbl">XP · ${xp} / ${META.XP_PER_LEVEL}</span><div class="b2-bar"><i style="width:0" data-w="${xp / META.XP_PER_LEVEL * 100}%"></i></div></div>${slab('COINS', META.profile.coins, '#ffc928', 1)}</div>`
     + `<div class="prTop">${slab('WINS', T.wins, '#fff')}${slab('KILLS', T.kills, '#fff')}${slab('HEADSHOTS', T.heads, '#ffc928')}</div>`
     + `<span class="b2-lbl prH">ARSENAL</span><div class="prArs">${arsenal}</div></div></div>`;
@@ -2384,6 +2385,11 @@ function doSpray() {
 }
 
 // ---------- menus: keep characters animated behind the briefing / pause ----------
+function menuPortrait() {                                                         // LOADOUT agent step / PROFILE card: keep the 3D agent in whichever box is on screen
+  const el = [$('agFig'), document.querySelector('#profile .prAgent')].find(x => x && x.isConnected && x.getClientRects().length && x.closest('.panel.show')) || null;
+  if (el !== portrait.host) { portrait.attach(el); setPreview(); }
+  portrait.render();
+}
 function idleAnim(dt) { for (const e of enemies) { e.tickAnim(dt); e.sync(); } for (const e of allies) { e.tickAnim(dt); e.sync(); } preview?.update(dt); efx?.update(dt); map?.kit.update(dt, performance.now() / 1000); }
 
 // ---------- loop ----------
@@ -2409,7 +2415,7 @@ function frame(now) {
   }
   if (NET.on) netPump();
   if (!manual) {
-    const t0 = performance.now(); if (!running) { if (outroT >= 0) outroT += dt; idleAnim(dt * outroScale()); } update(dt); const t1 = performance.now(); render(); const t2 = performance.now();
+    const t0 = performance.now(); if (!running) { if (outroT >= 0) outroT += dt; idleAnim(dt * outroScale()); } update(dt); const t1 = performance.now(); render(); if (!running) menuPortrait(); const t2 = performance.now();
     if (TEST) { (window.__frames ??= []).push([+(t1 - t0).toFixed(1), +(t2 - t1).toFixed(1), +(now - (frame.last ?? now)).toFixed(0)]); if (window.__frames.length > 600) window.__frames.shift(); }
     frame.last = now;
   }
@@ -2839,7 +2845,7 @@ function netPuppet(ne) {                                                        
   e.net = true; e.nid = ne.id; e.human = !ne.bot; e.hp = ne.hp ?? 100; e.abCD = 1e9; e.callsign = ne.name; e.ident = ne; e.shotK = -9;
   e.root.scale.setScalar(RC.dmBotScale); e.root.visible = false;
   if (ally) { e.ally = true; allies.push(e); } else enemies.push(e);
-  teamSkin(e.root, ally ? 'blue' : 'red'); toonify(e.root, { rim: ally ? 0x6ab8ff : 0xff6a5a }); outline(e.root, { thick: 0.025, color: ally ? 0x2f9bff : 0xff2a3a, force: true }); nameTag(e);
+  toonify(e.root, { rim: ally ? 0x6ab8ff : 0xff6a5a }); outline(e.root, { thick: 0.025, color: ally ? 0x2f9bff : 0xff2a3a, force: true }); nameTag(e);
   return e;
 }
 function netDrop(e) { scene.remove(e.root); if (e.tag) { e.tag.material.map.dispose(); e.tag.material.dispose(); } enemies = enemies.filter(o => o !== e); allies = allies.filter(o => o !== e); }

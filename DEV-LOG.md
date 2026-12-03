@@ -731,3 +731,9 @@ Source: `/mnt/project-files/design/ui-redesign-2dec/` (mockups + animation guide
 - world/lobby-room.js: storage room ported from the mockup's scene (shelves, couch, cork board, door + EXIT sign, ammo crate, dresser), pointer parallax; phone landscape frames the agent larger.
 - game/agent-skin.js: operatives recoloured at load on a canvas: skin/hair -> dark balaclava and gloves, dark gear kept, off-hue trims -> yellow, suit -> team colour (blue for you and allies, red for enemies). Done once per texture and team, materials cached.
 - ASSIST (+25 XP, damaged a bot in the last 10 s that someone else killed) and SCORE (kills x100 + assists x50 + 500 for a win) on the results screen.
+
+## 2026-12-03 · UI v2 fixes: real 3D agent in LOADOUT/PROFILE, compact phone health, old agent look back
+- Agents: the solid team-colour recolour (game/agent-skin.js) is removed; lobby, loadout, profile and matches use the original textured operatives again. Team colour stays only as the outline/rim accent in matches.
+- LOADOUT agent step and PROFILE card now show the real animated 3D agent (new game/portrait.js: a small second renderer drawing the lobby preview into the box, only while a menu is open) instead of the flat SVG figure.
+- Phone landscape LOADOUT was cut off top and bottom: an old menu.css rule capped #briefCard at 94vh with overflow on short screens; overridden in bl2.css.
+- Phone HUD: health panel shrunk (22px number, thin 104px bar, no HEALTH label) and the move stick's rest spot nudged up so they never overlap.
