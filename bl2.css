@@ -894,3 +894,9 @@ body.touch #nextBar b{font-size:calc(24px * var(--b2-kp))}
 body.touch #nextBar small{font-size:calc(13px * var(--b2-kp))}
 body.touch #nextBar button{height:calc(40px * var(--b2-kp));padding:0 calc(16px * var(--b2-kp));font-size:calc(17px * var(--b2-kp))}
 #settings #setClose{position:absolute}   /* .b2-bt is position:relative, which turned right/bottom into an offset and pushed DONE off the top */
+/* 3 Dec: calmer results page 1. One way forward (COLLECT -> page 2), the next-match bar carries PLAY NOW / QUIT TO LOBBY,
+   so the page's own lobby button only shows when that bar is not up; CONTINUE duplicated COLLECT. */
+#end #endMore{display:none!important}
+body:has(#nextBar.show) #end #eLobby{display:none!important}
+body:has(#nextBar.show) #end #menuBtn{display:none!important}
+#end .eBtns #ePick{height:54px;font-size:22px;padding:0 48px}

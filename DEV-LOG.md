@@ -759,3 +759,7 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Chests are solid: each gets an AABB collider (`BR.cols`, removed in brClear); chests sit on quarter turns so the box fits. Bullets stop on them too.
 - Chests 36 -> 28 per round (-22%). Floor loot count unchanged.
 - br_loot.cjs: expects 28 chests; the chest test stands next to a chest on the ground (it is solid now). br.cjs fails the same 3 checks on main (bots loot, LOS hits 0, gun crate seenTaken: timing in headless).
+
+## 2026-12-03 · Calmer results screen
+- Page 1 had 6 buttons (bar: PLAY NOW, QUIT TO LOBBY; page: RETURN TO LOBBY, PICK UP, INCREASE X2, CONTINUE). Now: one big COLLECT (was PICK UP, goes to page 2) + the optional ad x2. CONTINUE hidden (same as COLLECT). The page's own lobby buttons hide while the next-match bar (with QUIT TO LOBBY) is up, so there is one lobby button on screen.
+- COLLECT no longer stops the next-match countdown.
