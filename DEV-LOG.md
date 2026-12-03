@@ -742,3 +742,9 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - game.js: `BR.beams` removed; `BR.crates` is now a Group of the kind meshes (`BR.lm`), each loot item has a per-kind slot `o.s`. `toonGradient()` exported from game/toon.js.
 - `tools/loot_view.html`: lineup of every model and rarity (`?t=` freezes the spin).
 - Test: br_loot.cjs 11/13; the same 2 fail on main too (prompt text now "TAKE ..." without "PRESS E", desktop death-box pickup).
+
+### 2026-12-03 (later) · Mevin's feedback on the loot models
+- Floor guns now show the real weapon model (models/weapons/<id>.glb, baked once per gun id: centred, ~1.1 m, spinning over the rarity pad); one InstancedMesh per gun id + one pad mesh. The box-built rifle is gone.
+- Chests are solid: each gets an AABB collider (`BR.cols`, removed in brClear); chests sit on quarter turns so the box fits. Bullets stop on them too.
+- Chests 36 -> 28 per round (-22%). Floor loot count unchanged.
+- br_loot.cjs: expects 28 chests; the chest test stands next to a chest on the ground (it is solid now). br.cjs fails the same 3 checks on main (bots loot, LOS hits 0, gun crate seenTaken: timing in headless).

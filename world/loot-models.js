@@ -72,18 +72,20 @@ function deathBox() {
 
 const pad = () => [cyl(0.46, 0.5, 0.08, 6, TINT, { y: 0.04, t: 1 }), cyl(0.36, 0.36, 0.09, 6, NAVY, { y: 0.045 }), cyl(0.3, 0.3, 0.095, 6, TINT, { y: 0.05, t: 1 })];
 
-function floorGun() {
-  const y = 0, G = [
-    box(0.46, 0.15, 0.09, TINT, { x: 0, y, t: 1 }),                                 // receiver
-    box(0.38, 0.06, 0.06, INK, { x: 0.42, y: y + 0.03 }),                           // barrel
-    box(0.1, 0.09, 0.1, INK, { x: 0.27, y: y - 0.01 }),                             // handguard end
-    box(0.26, 0.13, 0.08, INK, { x: -0.34, y: y - 0.02 }),                          // stock
-    box(0.07, 0.17, 0.07, INK, { x: -0.1, y: y - 0.14, rz: -0.25 }),                // grip
-    box(0.09, 0.2, 0.07, INK, { x: 0.1, y: y - 0.16, rz: 0.15 }),                   // mag
-    box(0.2, 0.07, 0.07, INK, { x: 0.0, y: y + 0.12 }),                             // scope
-  ];
-  for (const g of G) g.scale(1.4, 1.4, 1.7).translate(0, 0.55, 0);                // chunky, so it reads from afar
-  return merge([...pad(), ...G]);
+// floor gun: the game's real weapon model (models/weapons/<id>.glb) spinning over a rarity pad.
+// The model is baked once per gun id: centred, barrel level, ~1 m long, floating 0.45 m up. One draw call per gun id.
+function gunGeometry(scene) {
+  scene.updateMatrixWorld(true); const list = [], inv = scene.matrixWorld.clone().invert(), rel = new THREE.Matrix4();
+  scene.traverse(o => { if (!o.isMesh) return; const g = o.geometry.clone().applyMatrix4(rel.multiplyMatrices(inv, o.matrixWorld)); for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); list.push(g.index ? g.toNonIndexed() : g); });
+  const g = mergeGeometries(list, false); g.computeBoundingBox();
+  const bb = g.boundingBox, len = Math.max(bb.max.z - bb.min.z, 2.4 * (bb.max.y - bb.min.y), 0.01), k = Math.min(1.1 / len, 3.2);   // long or chunky guns end up a similar size
+  g.translate(-(bb.min.x + bb.max.x) / 2, -(bb.min.y + bb.max.y) / 2, -(bb.min.z + bb.max.z) / 2).rotateY(Math.PI / 2).scale(k, k, k).translate(0, 0.62, 0);
+  g.computeBoundingSphere(); return g;
+}
+function gunMaterial(scene) {
+  let src = null; scene.traverse(o => { if (o.isMesh && !src) src = Array.isArray(o.material) ? o.material[0] : o.material; });
+  const m = new THREE.MeshToonMaterial({ color: src?.color?.clone() ?? new THREE.Color(0xffffff), map: src?.map ?? null, gradientMap: toonGradient() });
+  return lootPatch(m, true, false);
 }
 
 function medkit() {
@@ -111,29 +113,41 @@ function shield() {
 }
 
 export const LOOT_TIME = { value: 0 };
-function lootMat(spin) {
-  const m = new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: toonGradient() });
+// shader patch: `tint` = parts with lootTint take the instance colour; `spin` = the model turns and bobs (phase from the instance position)
+function lootPatch(m, spin, tint) {
   m.onBeforeCompile = sh => {
     sh.uniforms.lootT = LOOT_TIME;
     const turn = spin ? `float lph = instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.53, la = lootT * 1.6 + lph, lc = cos(la), ls = sin(la);` : '';
-    sh.vertexShader = 'attribute float lootTint;\nuniform float lootT;\n' + sh.vertexShader
-      .replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace('vColor.xyz *= instanceColor.xyz;', 'vColor.xyz *= mix(vec3(1.0), instanceColor.xyz, lootTint);'))
+    let v = (tint ? 'attribute float lootTint;\n' : '') + 'uniform float lootT;\n' + sh.vertexShader;
+    if (tint) v = v.replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace('vColor.xyz *= instanceColor.xyz;', 'vColor.xyz *= mix(vec3(1.0), instanceColor.xyz, lootTint);'));
+    sh.vertexShader = v
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${turn}${spin ? 'objectNormal.xz = mat2(lc, -ls, ls, lc) * objectNormal.xz;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${spin ? 'if (position.y > 0.12) { transformed.xz = mat2(lc, -ls, ls, lc) * transformed.xz; transformed.y += sin(lootT * 2.2 + lph) * 0.06; }' : ''}`);
   };
-  m.customProgramCacheKey = () => 'loot' + (spin ? 1 : 0);
+  m.customProgramCacheKey = () => 'loot' + (spin ? 1 : 0) + (tint ? 1 : 0);
   m.userData.noToon = true;
   return m;
 }
+const lootMat = spin => lootPatch(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, gradientMap: toonGradient() }), spin, true);
 
-// { chest, open, box, gun, med, armor } -> InstancedMesh with `cap[kind]` instances (all hidden: scale 0)
-export function lootMeshes(cap) {
-  const geo = { chest: chestParts(false), open: chestParts(true), box: deathBox(), gun: floorGun(), med: medkit(), armor: shield() };
+// chest footprint (local, before the instance's quarter-turn): for colliders
+export const CHEST_HALF = [0.66, 0.46], CHEST_H = 0.9;
+
+// { chest, open, box, pad, med, armor, 'g:<id>' } -> InstancedMesh with `cap[kind]` instances (all hidden: scale 0).
+// cap.guns = { id: count }, guns = { id: weapon scene }
+export function lootMeshes(cap, guns = {}) {
+  const geo = { chest: chestParts(false), open: chestParts(true), box: deathBox(), pad: merge(pad()), med: medkit(), armor: shield() };
   const still = lootMat(false), spin = lootMat(true), out = {}, M = new THREE.Matrix4().makeScale(0, 0, 0), C = new THREE.Color(0xffffff);
   for (const k of Object.keys(geo)) {
-    const n = Math.max(1, cap[k] | 0), m = new THREE.InstancedMesh(geo[k], k === 'gun' || k === 'med' || k === 'armor' ? spin : still, n);
+    const n = Math.max(1, cap[k] | 0), m = new THREE.InstancedMesh(geo[k], k === 'med' || k === 'armor' ? spin : still, n);
     for (let i = 0; i < n; i++) { m.setMatrixAt(i, M); m.setColorAt(i, C); }
     m.frustumCulled = false; m.name = 'loot_' + k; out[k] = m;
+  }
+  for (const [id, n] of Object.entries(cap.guns || {})) {
+    if (!guns[id] || !n) continue;
+    const m = new THREE.InstancedMesh(gunGeometry(guns[id]), gunMaterial(guns[id]), n);
+    for (let i = 0; i < n; i++) m.setMatrixAt(i, M);
+    m.frustumCulled = false; m.name = 'loot_g_' + id; out['g:' + id] = m;
   }
   return out;
 }

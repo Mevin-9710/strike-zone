@@ -37,7 +37,7 @@ const tp = (pg, o, dx = 0) => pg.evaluate(([x, y, z]) => __game.teleport(x, y + 
     let ok = await until(A.pg, () => __game.net.ready && __game.br.on, null, 90000);
     const L = await A.pg.evaluate(() => __game.brLoot());
     const by = k => L.filter(x => x[6] === k), guns = by('gun'), rar = [0, 1, 2, 3, 4].map(r => guns.filter(x => x[7] === r).length);
-    check('loot: 36 chests + 240 floor items (guns, meds, shields)', ok && by('chest').length === 36 && guns.length > 90 && by('med').length > 40 && by('armor').length > 40, JSON.stringify({ chest: by('chest').length, gun: guns.length, med: by('med').length, shield: by('armor').length }));
+    check('loot: 28 chests + 240 floor items (guns, meds, shields)', ok && by('chest').length === 28 && guns.length > 90 && by('med').length > 40 && by('armor').length > 40, JSON.stringify({ chest: by('chest').length, gun: guns.length, med: by('med').length, shield: by('armor').length }));
     check('floor guns come in all 5 rarities, common most', rar.every(n => n > 0) && rar[0] > rar[4], JSON.stringify(rar));
     check('chests hold rare or better guns', by('chest').every(x => x[7] >= 2), JSON.stringify(by('chest').slice(0, 3)));
     const B = await client(browser, { phone: true, name: 'Bravo' });
@@ -46,7 +46,7 @@ const tp = (pg, o, dx = 0) => pg.evaluate(([x, y, z]) => __game.teleport(x, y + 
     const LB = await B.pg.evaluate(() => __game.brLoot());
     check('phone has the same loot list (kinds and rarity)', ok && JSON.stringify(LB.map(x => [x[1], x[6], x[7]])) === JSON.stringify(L.map(x => [x[1], x[6], x[7]])), `${LB.length} vs ${L.length}`);
     // desktop opens a chest: gun of the chest's rarity + 25 shield
-    const ch = by('chest')[0]; await tp(A.pg, ch);
+    const ch = by('chest').find(x => x[3] < 1) || by('chest')[0]; await tp(A.pg, ch, 1.3);   // chests are solid: stand next to it
     ok = await until(A.pg, w => __game.br.slots[0] === w && __game.br.ar >= 25, ch[1], 8000);
     const a1 = await A.pg.evaluate(() => ({ slots: __game.br.slots, ar: __game.br.ar, rr: __game.brRar() }));
     check('walking into a chest: its rare+ gun goes to slot 1 and +25 shield', ok && a1.rr === ch[7], JSON.stringify(a1));
