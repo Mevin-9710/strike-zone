@@ -1,0 +1,25 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>BR loot models</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#8fd0ff}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "../lib/three.module.js" } }</script></head>
+<body><script type="module">
+// Lineup of the battle royale loot models (world/loot-models.js). ?t=seconds freezes the spin time.
+import * as THREE from 'three';
+import { lootMeshes, LOOT_TIME } from '../world/loot-models.js';
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(devicePixelRatio); renderer.setSize(innerWidth, innerHeight); document.body.append(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fd0ff);
+const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100); cam.position.set(0, 3.2, 7.5); cam.lookAt(0, 0.4, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a60, 1.6)); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(4, 8, 6); scene.add(sun);
+const g = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0xe0a845 })); scene.add(g);
+const RAR = [0xc9d0d8, 0x33c46a, 0x2f8bff, 0xa24bff, 0xffb020];
+const L = lootMeshes({ chest: 3, open: 1, box: 2, gun: 5, med: 1, armor: 1 }), M = new THREE.Matrix4(), C = new THREE.Color(), Q = new THREE.Quaternion();
+const put = (m, i, x, z, col, ry = 0.5) => { M.compose(new THREE.Vector3(x, 0, z), Q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), ry), new THREE.Vector3(1, 1, 1)); L[m].setMatrixAt(i, M); L[m].setColorAt(i, C.setHex(col)); };
+put('chest', 0, -3.6, -1.2, RAR[2], 0.35); put('chest', 1, -2.0, -1.2, RAR[3], 0.2); put('chest', 2, -0.4, -1.2, RAR[4], -0.1); put('open', 0, 1.3, -1.2, RAR[4], -0.3);
+put('box', 0, 2.9, -1.2, RAR[1], -0.5); put('box', 1, 4.3, -1.0, RAR[3], -0.6);
+for (let i = 0; i < 5; i++) put('gun', i, -3.2 + i * 1.25, 1.2, RAR[i], 0);
+put('med', 0, 3.2, 1.3, 0xe3141b, 0.4); put('armor', 0, 4.4, 1.3, 0x36d6f0, 0.4);
+Object.values(L).forEach(m => scene.add(m));
+const tq = new URLSearchParams(location.search).get('t');
+renderer.setAnimationLoop(t => { LOOT_TIME.value = tq != null ? +tq : t / 1000; renderer.render(scene, cam); window.__ok = 1; });
+</script></body></html>

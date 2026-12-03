@@ -731,3 +731,14 @@ Source: `/mnt/project-files/design/ui-redesign-2dec/` (mockups + animation guide
 - world/lobby-room.js: storage room ported from the mockup's scene (shelves, couch, cork board, door + EXIT sign, ammo crate, dresser), pointer parallax; phone landscape frames the agent larger.
 - game/agent-skin.js: operatives recoloured at load on a canvas: skin/hair -> dark balaclava and gloves, dark gear kept, off-hue trims -> yellow, suit -> team colour (blue for you and allies, red for enemies). Done once per texture and team, materials cached.
 - ASSIST (+25 XP, damaged a bot in the last 10 s that someone else killed) and SCORE (kills x100 + assists x50 + 500 for a win) on the results screen.
+
+## 2026-12-03 · BR loot: real chest models, no light beams
+Mevin: the crates and loot were plain boxes and hard to tell apart, and the glowing beams on them had to go.
+- New `world/loot-models.js`: low-poly vertex-coloured models, one InstancedMesh (one draw call) per kind. Parts flagged `lootTint` take the instance colour (rarity / kind), the rest keep their paint (shader patch on `color_vertex`).
+  - chest: wooden treasure chest with gold bands, round lid, rarity strip + gem. A looted chest stays on the map with its lid open (separate `open` mesh).
+  - death box: navy footlocker, yellow corners, rarity lid + stripe, small rarity flag.
+  - floor gun: chunky rifle over a hex pad, both in the rarity colour. medkit: white case with red crosses over a red pad. shield: cyan shield badge over a cyan pad.
+  - Floating pickups (gun, med, shield) spin and bob in the vertex shader (`LOOT_TIME`, phase from the instance position): no per-frame matrix updates.
+- game.js: `BR.beams` removed; `BR.crates` is now a Group of the kind meshes (`BR.lm`), each loot item has a per-kind slot `o.s`. `toonGradient()` exported from game/toon.js.
+- `tools/loot_view.html`: lineup of every model and rarity (`?t=` freezes the spin).
+- Test: br_loot.cjs 11/13; the same 2 fail on main too (prompt text now "TAKE ..." without "PRESS E", desktop death-box pickup).
