@@ -737,3 +737,8 @@ Source: `/mnt/project-files/design/ui-redesign-2dec/` (mockups + animation guide
 - LOADOUT agent step and PROFILE card now show the real animated 3D agent (new game/portrait.js: a small second renderer drawing the lobby preview into the box, only while a menu is open) instead of the flat SVG figure.
 - Phone landscape LOADOUT was cut off top and bottom: an old menu.css rule capped #briefCard at 94vh with overflow on short screens; overridden in bl2.css.
 - Phone HUD: health panel shrunk (22px number, thin 104px bar, no HEALTH label) and the move stick's rest spot nudged up so they never overlap.
+
+## 2026-12-03 · Loadout abilities, quit-to-lobby, UI sweep
+- LOADOUT shows all 8 abilities (was only the story mission's pool, 3 on mission 1). The pick is saved once (`loadout.abilities.all`) and used in every mode.
+- "Finding players / waking the server" screen has a QUIT TO LOBBY button that cancels the search (before, the player was stuck until bots filled in). Next-match bar: CANCEL renamed QUIT TO LOBBY and sized for phones (it was 19 px tall at 800x360).
+- Settings DONE sat half off the top of the screen (.b2-bt is position:relative, so right/bottom moved it up); fixed. openLobby() now also closes the mode menu and settings overlays.

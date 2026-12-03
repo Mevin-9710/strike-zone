@@ -886,3 +886,11 @@ body.touch #lmsBtn b{font:italic 800 18px/1 'Barlow Condensed',sans-serif}
 body.touch #lmsBtn .ch{display:inline-block;font:italic 800 12px/1 'Barlow Condensed',sans-serif;background:#ffc928;color:#000;padding:2px 6px}
 body.touch #lobby .lpW{width:300px}
 body.touch #lPlay{width:300px;height:80px;font:italic 800 64px/1 'Barlow Condensed',sans-serif!important;padding-left:34px;background:#ffc928!important}
+
+/* 3 Dec fixes: QUIT TO LOBBY on the "finding players" screen, and a next-match bar that is easy to tap on phones */
+#dmLoad .dlW .dlX{position:relative!important;left:auto!important;top:auto!important;margin-top:22px;height:56px;padding:0 36px;font-size:24px}
+body.touch #nextBar{height:calc(54px * var(--b2-kp));gap:calc(10px * var(--b2-kp));padding:0 max(calc(14px * var(--b2-kp)),env(safe-area-inset-right)) 0 max(calc(14px * var(--b2-kp)),env(safe-area-inset-left))}
+body.touch #nextBar b{font-size:calc(24px * var(--b2-kp))}
+body.touch #nextBar small{font-size:calc(13px * var(--b2-kp))}
+body.touch #nextBar button{height:calc(40px * var(--b2-kp));padding:0 calc(16px * var(--b2-kp));font-size:calc(17px * var(--b2-kp))}
+#settings #setClose{position:absolute}   /* .b2-bt is position:relative, which turned right/bottom into an offset and pushed DONE off the top */
