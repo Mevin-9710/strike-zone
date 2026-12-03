@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 
 let GRAD = null;
+export function toonGradient() { return gradient(); }
 function gradient() {
   if (GRAD) return GRAD;
   const d = new Uint8Array([90, 170, 235, 255]);          // 4 light bands: shadow, mid, lit, highlight
