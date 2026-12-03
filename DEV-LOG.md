@@ -760,6 +760,14 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Chests 36 -> 28 per round (-22%). Floor loot count unchanged.
 - br_loot.cjs: expects 28 chests; the chest test stands next to a chest on the ground (it is solid now). br.cjs fails the same 3 checks on main (bots loot, LOS hits 0, gun crate seenTaken: timing in headless).
 
+### 2026-12-03 (evening) · Aiming feel: snipers + general (Mevin: "hard to operate the sniper rifles", "generally hard to aim")
+- Sniper zoom softened: Longshot FOV 24 -> 32, Javelin 16 -> 22 (targets on the small arenas no longer fill/leave the scope instantly).
+- Scoped moving penalty 0.5 -> 0.15 of `move` (walking while scoped stays accurate); no random sideways kick on a scoped shot (pitch kick unchanged).
+- Touch auto-fire (default on phones): a scope weapon never auto-fires from the hip (wasted the bolt); scoped, it fires only when the centre ray actually hits the assist target with no wall in between (`autoFireOn`). Other guns keep the old cone.
+- Scope reticle: red centre dot, thin light outline on the lines so they show on dark walls, lines clipped to the scope circle.
+- General: enemy hit shapes a touch bigger (head r 0.22 -> 0.25, body 0.30 -> 0.33, x bot scale); bloom recovers 2.5x faster (0.08 -> 0.2 /s) so the cone tightens soon after a burst.
+- Test: run.cjs 119/123; the same 4 fail on main (charm, spray, TDM boost, TDM spawn line). Scripted check: scope on with FOV 32 on desktop and phone (AIM tap), no hip auto-shot on phone.
+
 ## 2026-12-03 · Calmer results screen
 - Page 1 had 6 buttons (bar: PLAY NOW, QUIT TO LOBBY; page: RETURN TO LOBBY, PICK UP, INCREASE X2, CONTINUE). Now: one big COLLECT (was PICK UP, goes to page 2) + the optional ad x2. CONTINUE hidden (same as COLLECT). The page's own lobby buttons hide while the next-match bar (with QUIT TO LOBBY) is up, so there is one lobby button on screen.
 - COLLECT no longer stops the next-match countdown.

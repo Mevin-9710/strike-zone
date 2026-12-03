@@ -210,8 +210,8 @@ export class Enemy {
     const k = this.root.scale.y || 1;                   // Deathmatch bots are drawn bigger: grow the hit shapes with them
     const head = wp(this.bones.head, V(0, 0.2 * k, 0));
     const chest = wp(this.bones.chest, V(0, 0.22 * k, 0)), hips = wp(this.bones.hips, V(0, -0.05 * k, 0));
-    test(raySphere(o, d, head, 0.22 * k), 'head', 0);
-    test(rayCapsule(o, d, hips, chest, 0.3 * k), 'body', 1);
+    test(raySphere(o, d, head, 0.25 * k), 'head', 0);                     // v49: slightly kinder hit shapes
+    test(rayCapsule(o, d, hips, chest, 0.33 * k), 'body', 1);
     const fl = wp(this.bones.footL), fr = wp(this.bones.footR);
     test(rayCapsule(o, d, hips.clone().add(V(0.1, 0, 0)), fl, 0.14), 'legs', 0.75);
     test(rayCapsule(o, d, hips.clone().add(V(-0.1, 0, 0)), fr, 0.14), 'legs', 0.75);

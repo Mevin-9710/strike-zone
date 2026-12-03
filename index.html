@@ -92,11 +92,11 @@
     #dmgdir i{position:absolute;left:calc(var(--u)*-2.5);top:calc(var(--u)*-9);width:calc(var(--u)*5);height:calc(var(--u)*1.1);background:var(--red);border:2px solid var(--ink);transform-origin:50% calc(var(--u)*9);clip-path:polygon(0 100%,50% 0,100% 100%,80% 100%,50% 40%,20% 100%)}
     #hurt{inset:0;background:radial-gradient(circle,transparent 50%,rgba(255,40,40,.65) 100%);opacity:0}
     #whiteout{inset:0;background:#fff;opacity:0}
-    #scope{inset:0;display:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent calc(min(42vh,42vw)),#111 calc(min(42vh,42vw) + 2px))}
+    #scope{inset:0;display:none;background:radial-gradient(circle at 50% 50%,#ff3b3b 0,#ff3b3b 4.5px,#000 5px,#000 6px,transparent 6.5px),radial-gradient(circle at 50% 50%,transparent 0,transparent calc(min(42vh,42vw)),#111 calc(min(42vh,42vw) + 2px))}
     #scope.on{display:block}
-    #scope::before,#scope::after{content:"";position:absolute;background:#111}
-    #scope::before{left:50%;top:8%;bottom:8%;width:2px;margin-left:-1px}
-    #scope::after{top:50%;left:20%;right:20%;height:2px;margin-top:-1px}
+    #scope::before,#scope::after{content:"";position:absolute;background:#111;box-shadow:0 0 0 1px rgba(255,255,255,.45)}
+    #scope::before{left:50%;top:calc(50% - min(42vh,42vw));bottom:calc(50% - min(42vh,42vw));width:2px;margin-left:-1px}
+    #scope::after{top:50%;left:calc(50% - min(42vh,42vw));right:calc(50% - min(42vh,42vw));height:2px;margin-top:-1px}
     #spot{left:50%;top:calc(var(--u)*6.4);transform:translateX(-50%) skewX(-8deg);font-size:calc(var(--u)*0.95);padding:1px calc(var(--u)*0.7);display:none;background:var(--red);color:#fff;border:3px solid var(--ink)}
     #spot.on{display:block}
     #laser{inset:0;opacity:0;background:radial-gradient(circle,transparent 60%,rgba(255,0,0,.35) 100%)}
