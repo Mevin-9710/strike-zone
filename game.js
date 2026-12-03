@@ -439,7 +439,7 @@ function startReload() {
 function currentSpread() {
   const w = cs(), sp = Math.hypot(player.vel.x, player.vel.z);
   let s = w.spread + w.move * clamp(sp / CFG.run, 0, 1) + (player.onGround ? 0 : 0.05) + W.bloom;
-  if (w.scope) s = W.ads > 0.9 ? 0.0008 + w.move * clamp(sp / CFG.run, 0, 1) * 0.5 : s;
+  if (w.scope) s = W.ads > 0.9 ? 0.0008 + w.move * clamp(sp / CFG.run, 0, 1) * 0.15 : s;   // v49: scoped walking stays accurate
   else s *= 1 - W.ads * 0.6;
   return s;
 }
@@ -461,7 +461,7 @@ function fire() {
   const end = o.clone().addScaledVector(dir, best ? best.h.t : maxT);
   // recoil: camera kick + viewmodel
   player.pitch = clamp(player.pitch + w.recoil * (W.ads > 0.5 ? 0.6 : 1), -1.5, 1.5); W.recoverP += w.recoil * 0.7;
-  player.yaw += (Math.random() - 0.5) * w.recoil * 0.5;
+  if (!(w.scope && W.ads > 0.9)) player.yaw += (Math.random() - 0.5) * w.recoil * 0.5;   // v49: no sideways jerk inside a scope
   vm.fire(w); sfx.shot(cur(), 0, 0, 1, 1 - s.mag / w.mag);
   addTracer(muzzleWorld(), end, 0xffe08a); if (NET.on) NET.shot(NET.me, muzzleWorld(), end, cur());
   if (best) {
@@ -1219,7 +1219,7 @@ function updatePlayer(dt) {
   proxy.position.copy(player.pos);
 }
 function updateWeapon(dt) {
-  W.cd -= dt; W.drawT = Math.max(0, W.drawT - dt); W.bloom = Math.max(0, W.bloom - dt * 0.08);
+  W.cd -= dt; W.drawT = Math.max(0, W.drawT - dt); W.bloom = Math.max(0, W.bloom - dt * 0.2);
   if (W.recoverP > 0) { const r = Math.min(W.recoverP, dt * 0.35); W.recoverP -= r; if (!mouse.l) player.pitch -= r; }
   if (W.reloadT > 0) {
     W.reloadT -= dt;
@@ -1258,6 +1258,17 @@ function assistTarget() {
   }
   return best;
 }
+// touch auto-fire: inside the assist cone for normal guns; a scoped rifle only fires when the shot would land and
+// never from the hip (v49: hip auto-shots wasted the bolt and made snipers feel broken on phones)
+function autoFireOn() {
+  if (!assist) return false;
+  const w = cs();
+  if (!w.scope) return assist.ang < 0.03 + 0.4 / assist.c.distanceTo(player.pos);
+  if (W.ads <= 0.9) return false;
+  const o = camera.getWorldPosition(V()), dir = V(); camera.getWorldDirection(dir);
+  const h = assist.e.hitTest(o, dir, w.range); if (!h) return false;
+  const wh = world.raycast(o, dir, h.t); return !wh;
+}
 function lookBy(dx, dy, k) { player.yaw -= dx * k; player.pitch = clamp(player.pitch - dy * k, -1.45, 1.45); lookD.x += dx; lookD.y += dy; }
 function pollInput(dt) {
   assist = assistTarget();
@@ -1274,7 +1285,7 @@ function pollInput(dt) {
     if (touch.take('reload')) startReload();
     keys.KeyE = touch.use;
     touch.setCooldowns(abilityCD);
-    if (settings.fireMode === 'auto') mouse.l = touch.fire || !!(assist && assist.ang < 0.03 + 0.4 / assist.c.distanceTo(player.pos));
+    if (settings.fireMode === 'auto') mouse.l = touch.fire || autoFireOn();
   }
   // pull toward the target: always on touch, on PC only while firing
   if (assist && (touch || mouse.l)) {

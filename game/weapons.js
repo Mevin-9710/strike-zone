@@ -12,8 +12,8 @@ export const WEAPONS = {
   warden_br:     { name: 'Warden',     cls: 'assault',     auto: false, rpm: 380, dmg: 44, head: 2.6, mag: 20, reserve: 80,  reload: 2.4, spread: 0.004, move: 0.034, recoil: 0.022, zoom: 45, range: 140 },
   grinder_lmg:   { name: 'Grinder',    cls: 'machine gun', auto: true,  rpm: 680, dmg: 26, head: 2.5, mag: 100, reserve: 200, reload: 4.0, spread: 0.014, move: 0.045, recoil: 0.009, zoom: 60, range: 110 },
   hailstorm_mg:  { name: 'Hailstorm',  cls: 'machine gun', auto: true,  rpm: 900, dmg: 20, head: 2.5, mag: 60, reserve: 180, reload: 3.2, spread: 0.016, move: 0.040, recoil: 0.007, zoom: 60, range: 90 },
-  longshot_bolt: { name: 'Longshot',   cls: 'sniper',      auto: false, rpm: 48,  dmg: 110, head: 2.5, mag: 5, reserve: 25,  reload: 3.0, spread: 0.050, move: 0.080, recoil: 0.060, zoom: 24, range: 250, scope: true, bolt: true },
-  javelin_amr:   { name: 'Javelin',    cls: 'sniper',      auto: false, rpm: 40,  dmg: 150, head: 2.0, mag: 5, reserve: 20,  reload: 3.4, spread: 0.060, move: 0.090, recoil: 0.080, zoom: 16, range: 300, scope: true },
+  longshot_bolt: { name: 'Longshot',   cls: 'sniper',      auto: false, rpm: 48,  dmg: 110, head: 2.5, mag: 5, reserve: 25,  reload: 3.0, spread: 0.050, move: 0.080, recoil: 0.060, zoom: 32, range: 250, scope: true, bolt: true },
+  javelin_amr:   { name: 'Javelin',    cls: 'sniper',      auto: false, rpm: 40,  dmg: 150, head: 2.0, mag: 5, reserve: 20,  reload: 3.4, spread: 0.060, move: 0.090, recoil: 0.080, zoom: 22, range: 300, scope: true },
 };
 export const PRIMARIES = ['ar7_lance', 'kestrel_bp', 'warden_br', 'grinder_lmg', 'hailstorm_mg', 'longshot_bolt', 'javelin_amr'];
 export const SIDEARMS = ['vex_p9', 'harrow_45', 'bulldog_r6'];
