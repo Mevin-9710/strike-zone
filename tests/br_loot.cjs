@@ -66,20 +66,23 @@ const tp = (pg, o, dx = 0) => pg.evaluate(([x, y, z]) => __game.teleport(x, y + 
     const bg = guns.find(x => !x[5] && x[0] !== worse[0]); await tp(B.pg, bg); await sleep(1000);
     const ub = await B.pg.evaluate(() => { const b = document.getElementById('tuse'); return { shown: getComputedStyle(b).display !== 'none', label: b.textContent, s: __game.br.slots[0] }; });
     check('phone: no auto pickup, a TAKE button shows', ub.shown && ub.label === 'TAKE' && ub.s !== bg[1], JSON.stringify(ub));
-    await B.pg.tap('#tuse');
+    await B.pg.evaluate(() => { const b = document.getElementById('tuse'), r = b.getBoundingClientRect(), t = new Touch({ identifier: 77, target: b, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 });   // a quick tap, without moving focus off the desktop page
+      b.dispatchEvent(new TouchEvent('touchstart', { touches: [t], changedTouches: [t], bubbles: true, cancelable: true })); b.dispatchEvent(new TouchEvent('touchend', { touches: [], changedTouches: [t], bubbles: true, cancelable: true })); });
     ok = await until(B.pg, w => __game.br.slots[0] === w, bg[1], 6000);
     check('phone taps TAKE and picks up the floor gun', ok, JSON.stringify(await B.pg.evaluate(() => __game.br.slots)));
     await until(A.pg, () => __game.br.zone && __game.br.zone[2] < 150, null, 40000);
     const far = await A.pg.evaluate(() => { const z = __game.br.zone, a = Math.atan2(z[1] - 116, z[0] - 116) + Math.PI; return [116 + Math.cos(a) * 110, 116 + Math.sin(a) * 110]; });
     await B.pg.evaluate(([x, z]) => __game.teleport(x, 0.2, z), far);
+    await A.pg.evaluate(() => { const z = __game.br.zone; __game.teleport(z[0], 0.2, z[1]); });   // the desktop waits inside the zone (it must survive to loot the box)
     ok = await until(B.pg, () => !__game.player.alive, null, 90000);
     ok = ok && await until(A.pg, w => __game.brLoot().some(x => x[6] === 'box' && x[1] === w), bg[1], 8000);   // (bots that die in the zone leave boxes too)
     const box = (await A.pg.evaluate(w => __game.brLoot().find(x => x[6] === 'box' && x[1] === w), bg[1]));
     check('a dead player leaves a death box with their best gun', ok && box && box[1] === bg[1] && box[7] === bg[7], JSON.stringify({ box, had: [bg[1], bg[7]] }));
-    await tp(A.pg, box); await sleep(500);
+    await tp(A.pg, box); await sleep(800);
+    const bpr = await A.pg.evaluate(() => ({ pr: document.getElementById('promptt').textContent, pos: __game.player.pos.toArray().map(v => +v.toFixed(1)), alive: __game.player.alive, st: __game.drop.st, bn: __game.br.near, bp: __game.br.prompt, hp: __game.player.hp, near: __game.brLoot().filter(x => Math.hypot(x[2] - __game.player.pos.x, x[4] - __game.player.pos.z) < 3) }));
     await A.pg.keyboard.down('KeyE'); await sleep(300); await A.pg.keyboard.up('KeyE');
     ok = await until(A.pg, i => __game.brLoot().find(x => x[0] === i)?.[5], box[0], 6000);
-    check('the desktop loots the death box', ok, JSON.stringify(await A.pg.evaluate(() => ({ s: __game.br.slots, hp: __game.state.hp }))));
+    check('the desktop loots the death box', ok, JSON.stringify({ ...(await A.pg.evaluate(() => ({ s: __game.br.slots, hp: __game.state.hp }))), box, bpr }));
     await sleep(500); await shot(A.pg, 'loot_desk_box');
     const st = await (await fetch(`http://localhost:${PORT}/stats`)).json();
     check('server: no loot errors', !/Error/.test(log), log.split('\n').filter(l => /Error/.test(l)).slice(0, 2).join(' | '));
