@@ -753,3 +753,9 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Chests are solid: each gets an AABB collider (`BR.cols`, removed in brClear); chests sit on quarter turns so the box fits. Bullets stop on them too.
 - Chests 36 -> 28 per round (-22%). Floor loot count unchanged.
 - br_loot.cjs: expects 28 chests; the chest test stands next to a chest on the ground (it is solid now). br.cjs fails the same 3 checks on main (bots loot, LOS hits 0, gun crate seenTaken: timing in headless).
+
+## 2026-12-03 · BR: slower drop, slower storm, loot on E / TAKE (Mevin's feedback)
+- Drop (game/drop.js DROP): ship altitude 95 -> 140 m; freefall 24 -> 8 m/s (dive 34 -> 15); glider opens at 35 m (was 30), sinks 3 m/s (was 5.5); steering 13 / 10 m/s. About 13 s freefall + 12 s glide from the ship. Host bots cap their steering from DROP; remote skydive/glider pose threshold is now the midpoint of fall and glide sink rates.
+- Storm (server ZONE): waits/shrinks about 1.5x longer: [[90,60],[60,50],[45,45],[35,35],[30,30]] s; the last circle closes at 8 min of the 10-min round. ZONE_FAST (tests) unchanged.
+- Loot: no auto pickup. The nearest item within 2.5 m shows PRESS E · TAKE <gun> / OPEN CHEST / OPEN LOOT BOX / TAKE MEDKIT / TAKE SHIELD (medkit hidden at full health, shield when full). Phone: the yellow use button reads TAKE / OPEN; a quick tap counts (touch pulse 'usetap').
+- Tests: br_drop 16/16, br_loot 15/15, br_late 14/14, br 17/19 (bots-loot and LOS checks fail on main too).

@@ -47,22 +47,28 @@ const tp = (pg, o, dx = 0) => pg.evaluate(([x, y, z]) => __game.teleport(x, y + 
     check('phone has the same loot list (kinds and rarity)', ok && JSON.stringify(LB.map(x => [x[1], x[6], x[7]])) === JSON.stringify(L.map(x => [x[1], x[6], x[7]])), `${LB.length} vs ${L.length}`);
     // desktop opens a chest: gun of the chest's rarity + 25 shield
     const ch = by('chest').find(x => x[3] < 1) || by('chest')[0]; await tp(A.pg, ch, 1.3);   // chests are solid: stand next to it
+    await sleep(1000); const c0 = await A.pg.evaluate(() => ({ ar: __game.br.ar, pr: document.getElementById('promptt').textContent }));
+    check('a chest does not open by itself, the prompt says PRESS E · OPEN CHEST', c0.ar === 0 && /OPEN CHEST/.test(c0.pr), JSON.stringify(c0));
+    await A.pg.keyboard.down('KeyE'); await sleep(300); await A.pg.keyboard.up('KeyE');
     ok = await until(A.pg, w => __game.br.slots[0] === w && __game.br.ar >= 25, ch[1], 8000);
     const a1 = await A.pg.evaluate(() => ({ slots: __game.br.slots, ar: __game.br.ar, rr: __game.brRar() }));
-    check('walking into a chest: its rare+ gun goes to slot 1 and +25 shield', ok && a1.rr === ch[7], JSON.stringify(a1));
+    check('E opens the chest: its rare+ gun goes to slot 1 and +25 shield', ok && a1.rr === ch[7], JSON.stringify(a1));
     await sleep(600); await shot(A.pg, 'loot_desk_chest');
     // a worse floor gun is not taken automatically: E swaps it
     const worse = guns.find(x => x[7] < a1.rr && !x[5]); await tp(A.pg, worse); await sleep(1200);
     const pr = await A.pg.evaluate(() => document.getElementById('promptt').textContent);
     const kept = await A.pg.evaluate(() => __game.br.slots[0]);
-    check('a worse gun is not auto-taken, the prompt offers PRESS E', kept === ch[1] && /PRESS E · TAKE/.test(pr), JSON.stringify({ kept, pr }));
+    check('a worse gun is not auto-taken, the prompt offers PRESS E', kept === ch[1] && /TAKE/.test(pr), JSON.stringify({ kept, pr }));
     await A.pg.keyboard.down('KeyE'); await sleep(300); await A.pg.keyboard.up('KeyE');
     ok = await until(A.pg, w => __game.br.slots[0] === w, worse[1], 5000);
     check('E swaps to it', ok, JSON.stringify(await A.pg.evaluate(() => ({ s: __game.br.slots, rr: __game.brRar() }))));
     // phone grabs a gun, then dies outside the zone: its death box holds that gun, the desktop loots it
-    const bg = guns.find(x => !x[5] && x[0] !== worse[0]); await tp(B.pg, bg);
+    const bg = guns.find(x => !x[5] && x[0] !== worse[0]); await tp(B.pg, bg); await sleep(1000);
+    const ub = await B.pg.evaluate(() => { const b = document.getElementById('tuse'); return { shown: getComputedStyle(b).display !== 'none', label: b.textContent, s: __game.br.slots[0] }; });
+    check('phone: no auto pickup, a TAKE button shows', ub.shown && ub.label === 'TAKE' && ub.s !== bg[1], JSON.stringify(ub));
+    await B.pg.tap('#tuse');
     ok = await until(B.pg, w => __game.br.slots[0] === w, bg[1], 6000);
-    check('phone picks up a floor gun', ok, JSON.stringify(await B.pg.evaluate(() => __game.br.slots)));
+    check('phone taps TAKE and picks up the floor gun', ok, JSON.stringify(await B.pg.evaluate(() => __game.br.slots)));
     await until(A.pg, () => __game.br.zone && __game.br.zone[2] < 150, null, 40000);
     const far = await A.pg.evaluate(() => { const z = __game.br.zone, a = Math.atan2(z[1] - 116, z[0] - 116) + Math.PI; return [116 + Math.cos(a) * 110, 116 + Math.sin(a) * 110]; });
     await B.pg.evaluate(([x, z]) => __game.teleport(x, 0.2, z), far);
@@ -70,7 +76,8 @@ const tp = (pg, o, dx = 0) => pg.evaluate(([x, y, z]) => __game.teleport(x, y + 
     ok = ok && await until(A.pg, w => __game.brLoot().some(x => x[6] === 'box' && x[1] === w), bg[1], 8000);   // (bots that die in the zone leave boxes too)
     const box = (await A.pg.evaluate(w => __game.brLoot().find(x => x[6] === 'box' && x[1] === w), bg[1]));
     check('a dead player leaves a death box with their best gun', ok && box && box[1] === bg[1] && box[7] === bg[7], JSON.stringify({ box, had: [bg[1], bg[7]] }));
-    await tp(A.pg, box);
+    await tp(A.pg, box); await sleep(500);
+    await A.pg.keyboard.down('KeyE'); await sleep(300); await A.pg.keyboard.up('KeyE');
     ok = await until(A.pg, i => __game.brLoot().find(x => x[0] === i)?.[5], box[0], 6000);
     check('the desktop loots the death box', ok, JSON.stringify(await A.pg.evaluate(() => ({ s: __game.br.slots, hp: __game.state.hp }))));
     await sleep(500); await shot(A.pg, 'loot_desk_box');

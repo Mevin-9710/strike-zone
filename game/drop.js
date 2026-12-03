@@ -1,22 +1,22 @@
 // Battle royale drop: a drop ship crosses Island Ring, everyone rides it, jumps when they like (auto-jump at the end),
-// skydives (steer with the move keys / stick), the glider opens 30 m above the ground (or earlier on JUMP), then lands.
+// skydives (steer with the move keys / stick), the glider opens 35 m above the ground (or earlier on JUMP), then lands.
 // Every client flies the same ship: the path comes from the round seed, the time from the round start (server br.el).
 import * as THREE from 'three';
 
 export const DROP = {
-  alt: 95,          // ship altitude (m)
+  alt: 140,         // ship altitude (m): a long, readable drop
   speed: 11,        // ship speed (m/s)
   wait: 4,          // s after the round start before the ship moves (first players load the island)
   from: -150,       // path start (m along the path from the island centre, over the sea)
   open: -100,       // doors open (over the island's edge)
   eject: 112,       // last chance: everyone still aboard jumps here
   to: 200,          // the ship leaves the scene here
-  fall: 24,         // freefall speed (m/s); looking down dives faster
-  dive: 34,
-  fallH: 15,        // freefall steering speed
-  glideAGL: 30,     // glider opens this high above the ground
-  glide: 5.5,       // glider sink rate
-  glideH: 11,       // glider steering speed
+  fall: 8,          // freefall speed (m/s); looking down dives faster. ~13 s of freefall from the ship
+  dive: 15,
+  fallH: 13,        // freefall steering speed
+  glideAGL: 35,     // glider opens this high above the ground
+  glide: 3,         // glider sink rate: ~12 s of gentle glide from glideAGL
+  glideH: 10,       // glider steering speed
   minFree: 1,       // s of freefall before JUMP can open the glider
   window: 90,       // s after the round start during which anyone can still be in the air
 };
