@@ -20,6 +20,7 @@ import * as SkeletonUtils from './lib/addons/utils/SkeletonUtils.js';
 import { RELEASE_AT } from './fx/abilities.js';
 import { sfx, unlockAudio, music, ambience, audio, setAudio, toggleMute, forceMute, setLite } from './game/audio.js';
 import { toonify, outline } from './game/toon.js';
+import { lootMeshes, LOOT_TIME, CHEST_HALF, CHEST_H } from './world/loot-models.js';
 import { TouchControls, isTouchDevice, TOUCH_CSS } from './game/touch.js';
 import { buildDistrict } from './world/procgen.js';
 import * as META from './game/meta.js';
@@ -2558,19 +2559,22 @@ function netSoloSetup() {                                                       
   NET.ready = true; netSpawned(); DM.boardDirty = true;
 }
 // ---------- battle royale (Island Ring): one life, shrinking zone, loot ----------
-const BR = { loot: [], crates: null, beams: null, zone: null, ring: null, ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1 };
+const BR = { loot: [], crates: null, lm: null, zone: null, ring: null, ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1 };
 const BR_GUNS = ['ar7_lance', 'kestrel_bp', 'warden_br', 'grinder_lmg', 'hailstorm_mg', 'bulldog_r6', 'longshot_bolt', 'javelin_amr'];
 // loot rarity (Blastline colours): each step +8% damage on that gun
 const BR_RAR = [{ n: 'COMMON', c: 0xc9d0d8, m: 1 }, { n: 'UNCOMMON', c: 0x33c46a, m: 1.08 }, { n: 'RARE', c: 0x2f8bff, m: 1.16 }, { n: 'EPIC', c: 0xa24bff, m: 1.24 }, { n: 'LEGENDARY', c: 0xffb020, m: 1.34 }];
-const BR_COL = { med: 0xff4d6d, armor: 0x36d6f0, chest: 0xffd23b, box: 0xffffff };
-const BR_FLOOR = 240, BR_CHESTS = 36, BR_BOXES = 120, BR_I0 = 1000;              // floor items, chests (seeded, same on every client), death-box slots (server index BR_I0+)
+const BR_COL = { med: 0xe3141b, armor: 0x36d6f0, chest: 0xffd23b, box: 0xffffff };
+const BR_FLOOR = 240, BR_CHESTS = 28, BR_BOXES = 120, BR_I0 = 1000;              // floor items, chests (seeded, same on every client), death-box slots (server index BR_I0+)
 const _brM = new THREE.Matrix4(), _brQ = new THREE.Quaternion(), _brS = V(), _brP = V(), _brC = new THREE.Color();
 const brRoll = (R, w) => { let x = R() * w.reduce((a, b) => a + b, 0), i = 0; while (x >= w[i]) x -= w[i++]; return i; };
 const brName = o => `${BR_RAR[o.rr | 0].n} ${WEAPONS[o.w]?.name.toUpperCase() || ''}`;
 function brRng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function brClear() {
-  for (const o of [BR.crates, BR.beams, BR.zone, BR.ring]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
-  BR.crates = BR.beams = BR.zone = BR.ring = null; BR.loot = []; document.body.classList.remove('brOut'); dropReset();
+  for (const o of [BR.zone, BR.ring]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
+  if (BR.crates) { BR.crates.removeFromParent(); for (const m of BR.crates.children) { m.geometry.dispose(); m.dispose(); } }   // loot meshes + their two materials (made per round)
+  if (BR.lm) { const mats = new Set(Object.values(BR.lm).map(m => m.material)); for (const m of mats) m.dispose(); }
+  for (const c of BR.cols || []) world.removeBox(c);                               // chest colliders
+  BR.cols = []; BR.crates = BR.lm = BR.zone = BR.ring = null; BR.loot = []; document.body.classList.remove('brOut'); dropReset();
 }
 function brSetup() {
   DM.tdm = false; document.body.classList.remove('teams'); DM.gun = false; DM.hill = false;
@@ -2612,31 +2616,36 @@ function brLootBuild() {                                                        
     out.push(o);
   }
   BR.n0 = out.length; BR.loot = out;
-  const cap = out.length + BR_BOXES;
-  BR.crates = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0x222222 }), cap);
-  BR.beams = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.3, 1, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }), cap);
-  BR.crates.count = BR.beams.count = cap; BR.crates.frustumCulled = BR.beams.frustumCulled = false;
-  for (let k = 0; k < cap; k++) { _brM.makeScale(0, 0, 0); BR.crates.setMatrixAt(k, _brM); BR.beams.setMatrixAt(k, _brM); _brC.setHex(0xffffff); BR.crates.setColorAt(k, _brC); BR.beams.setColorAt(k, _brC); }
+  const cap = { chest: BR_CHESTS, open: BR_CHESTS, box: BR_BOXES, pad: 0, med: 0, armor: 0, guns: {} };
+  for (const o of out) {                                                           // each kind's own instance slot (a floor gun: its pad + a slot in that gun's mesh)
+    if (o.kind === 'chest') o.s = o.i; else if (o.kind === 'gun') { o.s = cap.pad++; o.gs = cap.guns[o.w] = (cap.guns[o.w] | 0) + 1; o.gs--; } else o.s = cap[o.kind]++;
+  }
+  BR.lm = lootMeshes(cap, A.weapons);
+  BR.cols = [];
+  for (const o of out) if (o.kind === 'chest') {                                   // chests are solid: an AABB (they sit on quarter turns)
+    const t = o.i & 1, hx = CHEST_HALF[t], hz = CHEST_HALF[1 - t];
+    BR.cols.push(world.addBox(V(o.p.x - hx, o.p.y, o.p.z - hz), V(o.p.x + hx, o.p.y + CHEST_H, o.p.z + hz), 'prop'));
+  } BR.crates = new THREE.Group(); BR.crates.name = 'brLoot'; BR.crates.add(...Object.values(BR.lm));
   for (const o of out) brLootSet(o);
   for (const d of b.drops || []) brDrop(d, true);
   for (const i of b.taken || []) { const o = brLootAt(i); if (o) { o.taken = true; brLootSet(o); } }
-  scene.add(BR.crates, BR.beams);
+  scene.add(BR.crates);
 }
 const brLootAt = i => i >= BR_I0 ? BR.loot.find(o => o.i === i) : BR.loot[i];
-function brSlot(o) { return o.i >= BR_I0 ? BR.n0 + (o.i - BR_I0) % BR_BOXES : o.i; }
 function brDrop(d, quiet) {                                                        // a death box: [i, x, y, z, gun, rarity]
   if (!BR.crates || BR.loot.some(o => o.i === d[0])) return;
-  const o = { i: d[0], p: V(d[1], d[2], d[3]), kind: 'box', w: d[4], rr: d[5] | 0, taken: false, pend: -9 };
+  const o = { i: d[0], p: V(d[1], d[2], d[3]), kind: 'box', w: d[4], rr: d[5] | 0, taken: false, pend: -9, s: (d[0] - BR_I0) % BR_BOXES };
   BR.loot.push(o); brLootSet(o); if (!quiet && o.p.distanceToSquared(player.pos) < 900) sfx.coin?.();
 }
-function brLootSet(o) {                                                            // instance: crate (size + colour by kind / rarity) and a light beam you can see from the sky
-  const k = o.taken ? 0 : 1, sl = brSlot(o), col = o.kind === 'gun' ? BR_RAR[o.rr].c : o.kind === 'box' ? BR_RAR[o.rr].c : BR_COL[o.kind];
-  const sz = o.kind === 'chest' ? [1.3, 0.9, 0.9] : o.kind === 'box' ? [1.1, 0.8, 1.1] : o.kind === 'gun' ? [1.1, 0.35, 0.5] : [0.6, 0.6, 0.6];
-  const tall = o.kind === 'chest' ? 9 : o.kind === 'box' ? 7 : o.kind === 'gun' ? 3 + o.rr * 1.5 : 2.5;
-  _brM.compose(_brP.set(o.p.x, o.p.y + sz[1] / 2 + (o.kind === 'gun' || o.kind === 'med' || o.kind === 'armor' ? 0.35 : 0), o.p.z), _brQ.setFromAxisAngle(_brS.set(0, 1, 0), (o.i * 1.7) % 6.28), _brS.set(sz[0] * k, sz[1] * k, sz[2] * k)); BR.crates.setMatrixAt(sl, _brM);
-  _brM.compose(_brP.set(o.p.x, o.p.y + tall / 2, o.p.z), _brQ.identity(), _brS.set(k, tall * k, k)); BR.beams.setMatrixAt(sl, _brM);
-  _brC.setHex(col); BR.crates.setColorAt(sl, _brC); BR.beams.setColorAt(sl, _brC);
-  BR.crates.instanceMatrix.needsUpdate = BR.beams.instanceMatrix.needsUpdate = true; BR.crates.instanceColor.needsUpdate = BR.beams.instanceColor.needsUpdate = true;
+function brLootSet(o) {                                                            // instance in its kind's mesh (world/loot-models.js), coloured by rarity / kind; an opened chest stays, lid up
+  const L = BR.lm; if (!L) return;
+  const col = o.kind === 'gun' || o.kind === 'box' || o.kind === 'chest' ? BR_RAR[o.rr | 0].c : BR_COL[o.kind], m = L[o.kind === 'gun' ? 'pad' : o.kind];
+  const ry = o.kind === 'chest' ? (o.i & 3) * Math.PI / 2 : (o.i * 1.7) % 6.28;    // chests on quarter turns so their collider box fits
+  _brQ.setFromAxisAngle(_brS.set(0, 1, 0), ry); _brP.set(o.p.x, o.p.y, o.p.z);
+  const k = o.taken ? 0 : 1; _brM.compose(_brP, _brQ, _brS.set(k, k, k)); m.setMatrixAt(o.s, _brM);
+  const gm = o.kind === 'gun' && L['g:' + o.w]; if (gm) { gm.setMatrixAt(o.gs, _brM); gm.instanceMatrix.needsUpdate = true; }   // the real gun model over its pad
+  _brC.setHex(col); m.setColorAt(o.s, _brC); m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true;
+  if (o.kind === 'chest') { const q = 1 - k; _brM.compose(_brP, _brQ, _brS.set(q, q, q)); L.open.setMatrixAt(o.s, _brM); L.open.setColorAt(o.s, _brC); L.open.instanceMatrix.needsUpdate = true; L.open.instanceColor.needsUpdate = true; }
 }
 function brZoneFx() {                                                              // the storm wall (current circle) + a white ring on the ground (next circle)
   BR.zone = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 72, 1, true), new THREE.MeshBasicMaterial({ color: 0xff2a6a, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false, fog: false }));
@@ -2650,7 +2659,7 @@ function brZoneTick() {
   return z;
 }
 function brTick(dt) {                                                              // every frame of a BR round
-  dropTick(dt);
+  dropTick(dt); LOOT_TIME.value = elapsed;
   const z = brZoneTick(), out = player.alive && (player.pos.x - z[0]) ** 2 + (player.pos.z - z[1]) ** 2 > z[2] * z[2];
   document.body.classList.toggle('brOut', !!out);
   if (out && (BR.warnT -= dt) <= 0) { BR.warnT = 4; FX.announce('OUTSIDE THE ZONE · GET IN', 'objective'); }

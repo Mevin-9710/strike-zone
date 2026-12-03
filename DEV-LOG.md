@@ -743,3 +743,19 @@ Source: `/mnt/project-files/design/ui-redesign-2dec/` (mockups + animation guide
 - "Finding players / waking the server" screen has a QUIT TO LOBBY button that cancels the search (before, the player was stuck until bots filled in). Next-match bar: CANCEL renamed QUIT TO LOBBY and sized for phones (it was 19 px tall at 800x360).
 - Settings DONE sat half off the top of the screen (.b2-bt is position:relative, so right/bottom moved it up); fixed. openLobby() now also closes the mode menu and settings overlays.
 - Lobby: camera moved closer so the agent is bigger (desktop, phone landscape, portrait); the name tag now follows the agent's head on any screen shape.
+## 2026-12-03 · BR loot: real chest models, no light beams
+Mevin: the crates and loot were plain boxes and hard to tell apart, and the glowing beams on them had to go.
+- New `world/loot-models.js`: low-poly vertex-coloured models, one InstancedMesh (one draw call) per kind. Parts flagged `lootTint` take the instance colour (rarity / kind), the rest keep their paint (shader patch on `color_vertex`).
+  - chest: wooden treasure chest with gold bands, round lid, rarity strip + gem. A looted chest stays on the map with its lid open (separate `open` mesh).
+  - death box: navy footlocker, yellow corners, rarity lid + stripe, small rarity flag.
+  - floor gun: chunky rifle over a hex pad, both in the rarity colour. medkit: white case with red crosses over a red pad. shield: cyan shield badge over a cyan pad.
+  - Floating pickups (gun, med, shield) spin and bob in the vertex shader (`LOOT_TIME`, phase from the instance position): no per-frame matrix updates.
+- game.js: `BR.beams` removed; `BR.crates` is now a Group of the kind meshes (`BR.lm`), each loot item has a per-kind slot `o.s`. `toonGradient()` exported from game/toon.js.
+- `tools/loot_view.html`: lineup of every model and rarity (`?t=` freezes the spin).
+- Test: br_loot.cjs 11/13; the same 2 fail on main too (prompt text now "TAKE ..." without "PRESS E", desktop death-box pickup).
+
+### 2026-12-03 (later) · Mevin's feedback on the loot models
+- Floor guns now show the real weapon model (models/weapons/<id>.glb, baked once per gun id: centred, ~1.1 m, spinning over the rarity pad); one InstancedMesh per gun id + one pad mesh. The box-built rifle is gone.
+- Chests are solid: each gets an AABB collider (`BR.cols`, removed in brClear); chests sit on quarter turns so the box fits. Bullets stop on them too.
+- Chests 36 -> 28 per round (-22%). Floor loot count unchanged.
+- br_loot.cjs: expects 28 chests; the chest test stands next to a chest on the ground (it is solid now). br.cjs fails the same 3 checks on main (bots loot, LOS hits 0, gun crate seenTaken: timing in headless).
