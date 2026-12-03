@@ -1287,7 +1287,7 @@ function pollInput(dt) {
     if (touch.take('pause')) doPause();
     if (touch.take('spray')) doSpray();
     if (touch.take('reload')) startReload();
-    keys.KeyE = touch.use;
+    keys.KeyE = touch.use; BR.useTap = touch.take('usetap');   // a quick tap on TAKE (shorter than a frame) still counts
     touch.setCooldowns(abilityCD);
     if (settings.fireMode === 'auto') mouse.l = touch.fire || autoFireOn();
   }
@@ -1575,7 +1575,7 @@ function updateHud(prompt) {
   sC(H.ringw, 'on', ringK >= 0);
   if (ringK >= 0) { const rk = clamp(ringK, 0, 1), off = 251.3 * (1 - rk); if (H.ringp._o !== off) { H.ringp._o = off; H.ringp.setAttribute('stroke-dashoffset', off); } sT(H.ringt, `${Math.round(rk * 100)}%`); sT(H.ringl, ringL); }
   sC(H.prompt, 'on', !!prompt && ringK < 0); sT(H.promptt, prompt.replace('HOLD E · ', 'HOLD ').replace('PRESS E · ', ''));   // UI v2: the E keycap sits in front
-  if (touch) touch.setUse(/HOLD E|PRESS E/.test(prompt) || ringK >= 0 ? /PRESS E/.test(prompt) ? 'TAKE' : (/BREACH/.test(prompt) || ringL === 'BREACHING' ? 'BREACH' : mission.objective === 'plant_hold' ? 'PLANT' : mission.objective === 'retrieve' ? 'GRAB' : 'DEFUSE') : null);
+  if (touch) touch.setUse(/HOLD E|PRESS E/.test(prompt) || ringK >= 0 ? /PRESS E/.test(prompt) ? (/· OPEN/.test(prompt) ? 'OPEN' : 'TAKE') : (/BREACH/.test(prompt) || ringL === 'BREACHING' ? 'BREACH' : mission.objective === 'plant_hold' ? 'PLANT' : mission.objective === 'retrieve' ? 'GRAB' : 'DEFUSE') : null);
   sC(H.spot, 'on', spotted > 0 && mode !== 'dm'); sT(H.spot, `SPOTTED BY ${spotted}`);
   // overlays
   sS(H.whiteout, 'opacity', clamp(flashK * 1.4, 0, 1).toFixed(3)); sS(H.hurt, 'opacity', hurtK.toFixed(3)); sS(H.laser, 'opacity', laserK.toFixed(3));
@@ -2570,7 +2570,7 @@ function netSoloSetup() {                                                       
   NET.ready = true; netSpawned(); DM.boardDirty = true;
 }
 // ---------- battle royale (Island Ring): one life, shrinking zone, loot ----------
-const BR = { loot: [], crates: null, lm: null, zone: null, ring: null, ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1 };
+const BR = { loot: [], crates: null, lm: null, zone: null, ring: null, ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1, useTap: false };
 const BR_GUNS = ['ar7_lance', 'kestrel_bp', 'warden_br', 'grinder_lmg', 'hailstorm_mg', 'bulldog_r6', 'longshot_bolt', 'javelin_amr'];
 // loot rarity (Blastline colours): each step +8% damage on that gun
 const BR_RAR = [{ n: 'COMMON', c: 0xc9d0d8, m: 1 }, { n: 'UNCOMMON', c: 0x33c46a, m: 1.08 }, { n: 'RARE', c: 0x2f8bff, m: 1.16 }, { n: 'EPIC', c: 0xa24bff, m: 1.24 }, { n: 'LEGENDARY', c: 0xffb020, m: 1.34 }];
@@ -2579,6 +2579,7 @@ const BR_FLOOR = 240, BR_CHESTS = 28, BR_BOXES = 120, BR_I0 = 1000;             
 const _brM = new THREE.Matrix4(), _brQ = new THREE.Quaternion(), _brS = V(), _brP = V(), _brC = new THREE.Color();
 const brRoll = (R, w) => { let x = R() * w.reduce((a, b) => a + b, 0), i = 0; while (x >= w[i]) x -= w[i++]; return i; };
 const brName = o => `${BR_RAR[o.rr | 0].n} ${WEAPONS[o.w]?.name.toUpperCase() || ''}`;
+const brTake = o => o.kind === 'chest' ? 'OPEN CHEST' : o.kind === 'box' ? 'OPEN LOOT BOX' : o.kind === 'med' ? 'TAKE MEDKIT' : o.kind === 'armor' ? 'TAKE SHIELD' : `TAKE ${brName(o)}`;   // the pickup prompt
 function brRng(seed) { let s = seed >>> 0; return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t ^= t + Math.imul(t ^ (t >>> 7), 61 | t); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 function brClear() {
   for (const o of [BR.zone, BR.ring]) if (o) { o.removeFromParent(); o.geometry.dispose(); o.material.dispose(); }
@@ -2646,6 +2647,7 @@ const brLootAt = i => i >= BR_I0 ? BR.loot.find(o => o.i === i) : BR.loot[i];
 function brDrop(d, quiet) {                                                        // a death box: [i, x, y, z, gun, rarity]
   if (!BR.crates || BR.loot.some(o => o.i === d[0])) return;
   const o = { i: d[0], p: V(d[1], d[2], d[3]), kind: 'box', w: d[4], rr: d[5] | 0, taken: false, pend: -9, s: (d[0] - BR_I0) % BR_BOXES };
+  const g = world?.groundHeight(o.p.x, o.p.z, 0.3, o.p.y + 0.5, 0); if (g > -1e9 && g < o.p.y) o.p.y = g;   // shot down mid-drop: the box falls to the ground
   BR.loot.push(o); brLootSet(o); if (!quiet && o.p.distanceToSquared(player.pos) < 900) sfx.coin?.();
 }
 function brLootSet(o) {                                                            // instance in its kind's mesh (world/loot-models.js), coloured by rarity / kind; an opened chest stays, lid up
@@ -2675,23 +2677,21 @@ function brTick(dt) {                                                           
   document.body.classList.toggle('brOut', !!out);
   if (out && (BR.warnT -= dt) <= 0) { BR.warnT = 4; FX.announce('OUTSIDE THE ZONE · GET IN', 'objective'); }
   const zt = Math.ceil(NET.zoneShrink > 0 ? NET.zoneShrink : NET.zoneNext); if (zt !== BR.zoneT) { BR.zoneT = zt; DM.boardDirty = true; }
-  if ((BR.pickT -= dt) <= 0) {                                                     // loot: walk over it (you), host bots grab what they pass
+  if ((BR.pickT -= dt) <= 0) {                                                     // loot: you press E / tap TAKE on the nearest one (no auto pickup); host bots grab what they pass
     BR.pickT = 0.15; BR.near = null; let nd = 6.25;
-    const mine = BR_GUNS.includes(W.slots[0]), better = o => !mine || (o.rr | 0) > (BR.rr | 0);
     for (const o of BR.loot) {
       if (o.taken || elapsed - o.pend < 1.2) continue;
       const d2 = (player.pos.x - o.p.x) ** 2 + (player.pos.z - o.p.z) ** 2;
       if (player.alive && !DR.st && Math.abs(player.pos.y - o.p.y) < 1.6 && d2 < 6.25) {
-        const auto = o.kind === 'chest' || o.kind === 'box' ? true : o.kind === 'med' ? player.hp < 100 : o.kind === 'armor' ? BR.ar < 100 : better(o);
-        if (auto) { brPick(o, null); continue; }
-        if (o.kind === 'gun' && d2 < nd) { nd = d2; BR.near = o; }                    // not better than mine: E swaps
+        const use = o.kind === 'med' ? player.hp < 100 : o.kind === 'armor' ? BR.ar < 100 : true;   // a medkit at full health / shield when full: nothing to take
+        if (use && d2 < nd) { nd = d2; BR.near = o; }
       }
       if (NET.host) for (const r of DM.roster) { const e = r.e; if (e?.alive && !e.drop && Math.abs(e.pos.y - o.p.y) < 1.6 && (e.pos.x - o.p.x) ** 2 + (e.pos.z - o.p.z) ** 2 < 2.4 && brBotWants(r, o)) { brPick(o, r); break; } }
     }
   }
-  if (BR.near && !BR.near.taken && keys.KeyE && !BR.eHeld) brPick(BR.near, null);
+  if (BR.near && !BR.near.taken && ((keys.KeyE && !BR.eHeld) || BR.useTap)) brPick(BR.near, null);
   BR.eHeld = !!keys.KeyE;
-  BR.prompt = BR.near && !BR.near.taken ? `PRESS E · TAKE ${brName(BR.near)}` : '';
+  BR.prompt = BR.near && !BR.near.taken ? `PRESS E · ${brTake(BR.near)}` : '';
   if (NET.host && (BR.botT -= dt) <= 0 && NET.br?.to) {                            // host bots: move into the next circle in time
     BR.botT = 1; const to = NET.br.to;
     for (const r of DM.roster) { const e = r.e; if (!e?.alive || e.T.static || e.drop) continue; const dx = e.pos.x - to[0], dz = e.pos.z - to[1], lim = to[2] * 0.8;
@@ -2801,8 +2801,8 @@ function dropBot(e, dt) {                                                       
   }
   const dx = D.tgt.x - e.pos.x, dz = D.tgt.z - e.pos.z, dist = Math.hypot(dx, dz), agl = dropAgl(e.pos);
   const tFall = Math.max(0, agl - DROP.glideAGL) / DROP.fall + Math.min(agl, DROP.glideAGL) / DROP.glide;
-  if (D.ph === 1 && (agl <= DROP.glideAGL || dist > 22 * tFall)) D.ph = 2;         // glider at 30 m, or early when the spot is far
-  const gl = D.ph === 2, vy = gl ? DROP.glide : DROP.fall, hs = Math.min(gl ? 16 : 22, dist / Math.max(0.4, gl ? agl / vy : tFall));
+  if (D.ph === 1 && (agl <= DROP.glideAGL || dist > DROP.fallH * 1.4 * tFall)) D.ph = 2;   // glider at glideAGL, or early when the spot is far
+  const gl = D.ph === 2, vy = gl ? DROP.glide : DROP.fall, hs = Math.min((gl ? DROP.glideH : DROP.fallH) * 1.4, dist / Math.max(0.4, gl ? agl / vy : tFall));
   if (dist > 0.05) { const m = Math.min(dist, hs * dt); e.pos.x += dx / dist * m; e.pos.z += dz / dist * m; e.yaw = Math.atan2(dx, dz); }
   e.vel.set(dist > 0.05 ? dx / dist * hs : 0, -vy, dist > 0.05 ? dz / dist * hs : 0); e.pos.y -= vy * dt;
   const g = world.groundHeight(e.pos.x, e.pos.z, 0.3, e.pos.y + vy * dt, 0);
@@ -2815,7 +2815,7 @@ function dropBot(e, dt) {                                                       
 function dropPose(e, dt) {                                                         // a remote player / bot (snapshots): skydive or glider pose; true while in the air
   const vy = (e.pos.y - (e._dpy ?? e.pos.y)) / Math.max(dt, 1e-3); e._dpy = e.pos.y; e._dvy = (e._dvy || 0) + (vy - (e._dvy || 0)) * Math.min(1, dt * 6);
   const air = (e.pos.y > 3 || e._gl?.visible || e.root.rotation.x) && dropAgl(e.pos) > 2.5;
-  dropLook(e, air && e._dvy < -14, air && e._dvy >= -14);
+  const vCut = -(DROP.fall + DROP.glide) / 2; dropLook(e, air && e._dvy < vCut, air && e._dvy >= vCut);   // skydive vs glider from the sink rate
   if (air) { e.netShow = true; e.play(e.cn('idle')); }
   return air;
 }
@@ -3059,7 +3059,7 @@ window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return D
   brReach() { const T = new THREE.Vector3(116, 0.1, 128); return (map.regions || []).map(r => { const d = DM_MAPS.find(q => q.id === r.id), out = []; for (const [fx, fz] of [[0.5, 0.5], [0.3, 0.5], [0.7, 0.5]]) { const p = new THREE.Vector3(r.x0 + d.w * fx, 0.5, r.z0 + d.d * fz), path = world.findPath(p, T); let ex = null; if (path) for (const q of path) if (q.x < r.x0 || q.x > r.x0 + d.w || q.z < r.z0 || q.z > r.z0 + d.d) { ex = [Math.round(q.x), Math.round(q.z)]; break; } out.push(path ? { n: path.length, ex, end: [Math.round(path.at(-1).x), Math.round(path.at(-1).z)] } : null); } return [r.id, out]; }); },
   get mapInfo() { return map && { br: !!map.br, pois: map.pois, regions: map.regions?.map(r => { let n = 0, g = 0; r.objs[0].traverse(o => { if (o.isMesh) { n++; if (o.geometry.attributes.position) g++; } }); return [r.id, r.x0, r.z0, r.objs[0].visible, r.objs[0].parent === scene, n, g, r.objs[0].position.toArray()]; }) }; },
   get net() { const pz = [...enemies, ...allies].filter(e => e.net); return { on: NET.on, ready: !!NET.ready, host: NET.host, team: NET.team, me: NET.me, room: NET.room, mode: NET.mode, map: NET.map, ents: NET.ents.size, puppets: pz.length, livePuppets: pz.filter(e => e.alive && e.netOk).length, stuck: pz.filter(e => e.alive && !e.netOk && NET.ents.get(e.nid)?.buf.length).length, stuckInfo: pz.filter(e => e.alive && !e.netOk && NET.ents.get(e.nid)?.buf.length).map(e => { const n = NET.ents.get(e.nid); return [e.nid, n.bot, n.alive, n.buf[n.buf.length - 1]?.slice(1, 4)]; }), roster: DM.roster?.length || 0, aiBots: DM.roster?.filter(r => r.e?.alive).length || 0, score: { ...NET.score }, clock: NET.clock, ping: NET.ping, hill: DM.hillPos?.toArray(), hillOwn: NET.hillOwn }; },
-  netStart: (k = 'tdm') => { setModeKey(k); netStart(false, true); }, play: k => { setModeKey(k); playMatch(false); }, modeMenu, get modeKey() { return modeKey(); }, get br() { return { on: !!DM.br, loot: BR.loot.length, taken: BR.loot.filter(o => o.taken).length, ar: BR.ar, place: BR.place, zone: NET.zone, alive: NET.alive, slots: W.slots.slice(), out: document.body.classList.contains('brOut') }; }, brLoot: () => BR.loot.map(o => [o.i, o.w || o.kind, +o.p.x.toFixed(1), +o.p.y.toFixed(1), +o.p.z.toFixed(1), o.taken, o.kind, o.rr | 0]), brRar: () => BR.rr | 0, netLeave: () => { netLeave(); openLobby(); }, netObj: id => { const e = netObj(id); return e && { pos: e.pos.toArray(), alive: e.alive, hp: e.hp, net: !!e.net, visible: e.root.visible }; }, NET,
+  netStart: (k = 'tdm') => { setModeKey(k); netStart(false, true); }, play: k => { setModeKey(k); playMatch(false); }, modeMenu, get modeKey() { return modeKey(); }, get br() { return { on: !!DM.br, near: BR.near ? BR.near.i : -1, prompt: BR.prompt || '', loot: BR.loot.length, taken: BR.loot.filter(o => o.taken).length, ar: BR.ar, place: BR.place, zone: NET.zone, alive: NET.alive, slots: W.slots.slice(), out: document.body.classList.contains('brOut') }; }, brLoot: () => BR.loot.map(o => [o.i, o.w || o.kind, +o.p.x.toFixed(1), +o.p.y.toFixed(1), +o.p.z.toFixed(1), o.taken, o.kind, o.rr | 0]), brRar: () => BR.rr | 0, netLeave: () => { netLeave(); openLobby(); }, netObj: id => { const e = netObj(id); return e && { pos: e.pos.toArray(), alive: e.alive, hp: e.hp, net: !!e.net, visible: e.root.visible }; }, NET,
   get state() { return { running, matchOver, clock, mission: mission?.id, hp: player.hp, shield: player.shield, pos: player.pos.toArray(), onGround: player.onGround, weapon: cur(), ammo: st() && { ...st() }, reloading: W.reloadT > 0, enemies: enemies.map(e => ({ type: e.type, alive: e.alive, hp: e.hp, state: e.state, pos: e.pos.toArray(), blind: e.blindT, revealed: e.revealT > 0 })), objective: { ...objective, charge: undefined }, zones: Object.fromEntries(Object.entries(zones).map(([k, v]) => [k, v.length])), picks, abilityCD: [...abilityCD], stats: { ...stats }, fps, end: $('end').classList.contains('show') ? $('endTitle').textContent : null }; },
   start: (i, o = {}) => startMission(i, o), openBriefing, openLobby, openShop, openPass, openProfile, META, doSpray, detonateBarrel, revive,
   get charm() { return charm; }, get sprays() { return sprays; },

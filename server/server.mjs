@@ -26,7 +26,7 @@ const BR_C = 116, BR_R0 = 175, BR_DROP = Number(process.env.BR_DROP || 40);
 const BR_DMG = Number(process.env.BR_DMG || 0.5);                 // BR: every hit does half (fights last longer: a rifle needs ~8 body hits, ~15 through a full shield)
 const DROP_I0 = 1000;                                                   // BR death boxes: loot indices from here (the seeded floor loot and chests are below)   // island centre/radius; humans can still join for BR_DROP s
 const ZONE = (process.env.ZONE_FAST ? [[8, 8, 110, 6], [6, 6, 70, 8], [6, 6, 40, 10], [5, 5, 18, 14], [5, 5, 3, 20]]
-  : [[60, 40, 110, 2], [40, 35, 70, 4], [30, 30, 40, 6], [25, 25, 18, 9], [20, 20, 3, 14]]);   // [wait s, shrink s, radius m, damage/s outside]
+  : [[90, 60, 110, 2], [60, 50, 70, 4], [45, 45, 40, 6], [35, 35, 18, 9], [30, 30, 3, 14]]);   // [wait s, shrink s, radius m, damage/s outside]: last circle closes at 8 min of the 10-min round
 const BR_MAP = 4;                                      // map index the client reads as Island Ring
 if (process.env.ROUND_TIME) for (const m of Object.values(MODES)) m.time = Number(process.env.ROUND_TIME);   // tests: short rounds
 const MAPS = 4;                                        // the four Blastline arenas (world/dm-maps.js order)

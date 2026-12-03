@@ -44,10 +44,13 @@ const until = (pg, fn, arg, ms = 30000) => pg.waitForFunction(fn, arg, { timeout
     check('both clients generate the same loot list', JSON.stringify(la.map(x => x.slice(0, 5))) === JSON.stringify(b.loot.map(x => x.slice(0, 5))), `${la.length} vs ${b.loot.length}`);
     // walk onto a gun: teleport to the nearest gun crate
     const gun = la.find(x => !['med', 'armor'].includes(x[1]) && !x[5] && x[1] !== 'vex_p9');
-    await A.pg.evaluate(g => __game.teleport(g[2], g[3] + 0.1, g[4]), gun);
+    await A.pg.evaluate(g => __game.teleport(g[2], g[3] + 0.1, g[4]), gun); await sleep(1000);
+    const auto = await A.pg.evaluate(() => ({ s: __game.br.slots[0], pr: document.getElementById('promptt').textContent }));
+    check('standing on loot does not pick it up, the prompt offers it', auto.s !== gun[1] && /TAKE|OPEN/.test(auto.pr), JSON.stringify(auto));
+    await A.pg.keyboard.down('KeyE'); await sleep(300); await A.pg.keyboard.up('KeyE');
     ok = await until(A.pg, w => __game.br.slots[0] === w, gun[1], 6000);
-    const tk = await B.pg.evaluate(i => __game.brLoot()[i][5], gun[0]);
-    check('walking over a gun crate picks it up (server confirms, gone for others)', ok && tk, JSON.stringify({ gun: gun[1], slots: (await A.pg.evaluate(() => __game.br.slots)), seenTaken: tk }));
+    const tk = await until(B.pg, i => __game.brLoot()[i][5], gun[0], 4000);
+    check('E picks up the gun (server confirms, gone for others)', ok && tk, JSON.stringify({ gun: gun[1], slots: (await A.pg.evaluate(() => __game.br.slots)), seenTaken: tk }));
     // host bots go for loot they want (meds, armor, one gun each)
     ok = await until(A.pg, () => __game.brLoot().filter(x => x[5]).length >= 4, null, 70000);   // bots ride the drop ship first (~30 s)
     check('bots pick up loot', ok, `taken=${await A.pg.evaluate(() => __game.brLoot().filter(x => x[5]).length)}`);

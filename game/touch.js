@@ -48,7 +48,7 @@ export class TouchControls {
       if (btn) {
         const k = btn.dataset.k; btn.classList.add('down');
         if (k === 'fire') { this.fire = true; this.touches.set(t.identifier, { role: 'firelook', x: t.clientX, y: t.clientY, btn }); }
-        else if (k === 'use') { this.use = true; this.touches.set(t.identifier, { role: 'use', btn }); }
+        else if (k === 'use') { this.use = true; this.pulses.add('usetap'); this.touches.set(t.identifier, { role: 'use', btn }); }
         else { this.pulses.add(k); if (k === 'aim') this.aim = !this.aim; this.touches.set(t.identifier, { role: 'btn', btn }); }
         continue;
       }

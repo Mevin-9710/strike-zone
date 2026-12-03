@@ -36,7 +36,7 @@ const shot = (pg, n) => SHOTS ? pg.screenshot({ path: path.join(SHOTS, n + '.png
     await A.pg.evaluate(() => __game.netStart('obr'));
     let ok = await until(A.pg, () => __game.net.ready && __game.state.running && __game.br.on, null, 90000);
     let a = await A.pg.evaluate(() => __game.drop);
-    check('desktop starts on the drop ship, not on the ground', ok && a.st === 'ride' && a.ship && Math.abs(a.pos[1] - 95) < 1, JSON.stringify({ st: a.st, ship: a.ship, pos: a.pos, el: a.el }));
+    check('desktop starts on the drop ship, not on the ground', ok && a.st === 'ride' && a.ship && Math.abs(a.pos[1] - 140) < 1, JSON.stringify({ st: a.st, ship: a.ship, pos: a.pos, el: a.el }));
     check('ride prompt shown', /DOORS OPEN|JUMP OUT/.test(a.prompt), a.prompt);
     await shot(A.pg, 'drop_desk_ride');
     const B = await client(browser, { phone: true, name: 'Bravo' });
@@ -51,41 +51,42 @@ const shot = (pg, n) => SHOTS ? pg.screenshot({ path: path.join(SHOTS, n + '.png
     await A.pg.keyboard.down('Space'); await sleep(150); await A.pg.keyboard.up('Space');
     ok = await until(A.pg, () => __game.drop.st === 'fall', null, 3000);
     a = await A.pg.evaluate(() => __game.drop);
-    check('SPACE jumps out of the ship into the skydive', ok && a.pos[1] > 80, JSON.stringify({ st: a.st, pos: a.pos, el: a.el }));
+    check('SPACE jumps out of the ship into the skydive', ok && a.pos[1] > 125, JSON.stringify({ st: a.st, pos: a.pos, el: a.el }));
     const meA = await A.pg.evaluate(() => __game.net.me);
     // steer forward and look down (dive) for a bit
     await A.pg.keyboard.down('KeyW'); await sleep(1200); await shot(A.pg, 'drop_desk_fall');
     ok = await until(B.pg, id => __game.drop.air.some(x => x[0] === id && x[1] === 1), meA, 8000);
     check('phone sees the desktop player skydiving / gliding in the sky', ok, JSON.stringify(await B.pg.evaluate(() => __game.drop.air.slice(0, 6))));
-    ok = await until(A.pg, () => __game.drop.st === 'glide' && __game.drop.glider, null, 12000);
+    // bots ride and jump too: count the ones the phone sees in the air while it still rides (the drop is long, so sample now too)
+    const botsInAir = () => B.pg.evaluate(() => __game.drop.st === 'ride' ? __game.drop.air.filter(x => !x[1]).length : 0);
+    let botsAir = await botsInAir();
+    ok = await until(A.pg, () => __game.drop.st === 'glide' && __game.drop.glider, null, 25000);
     a = await A.pg.evaluate(() => __game.drop);
-    check('glider opens about 30 m above the ground', ok && a.agl <= 31 && a.agl > 5, JSON.stringify({ st: a.st, agl: a.agl, prompt: a.prompt }));
+    check('glider opens about 35 m above the ground', ok && a.agl <= 36 && a.agl > 5, JSON.stringify({ st: a.st, agl: a.agl, prompt: a.prompt }));
     await A.pg.evaluate(() => { __game.player.pitch = 0.9; }); await sleep(300); await shot(A.pg, 'drop_desk_glide_up');
     await A.pg.evaluate(() => { __game.player.pitch = -0.2; });
     const glB = await until(B.pg, id => __game.drop.air.some(x => x[0] === id && x[2] === 'glide'), meA, 6000);
     check('phone draws the desktop player under a glider', glB, JSON.stringify(await B.pg.evaluate(() => __game.drop.air.slice(0, 6))));
-    ok = await until(A.pg, () => __game.drop.st === '' && __game.player.onGround, null, 20000);
+    ok = await until(A.pg, () => __game.drop.st === '' && __game.player.onGround, null, 25000);
     await A.pg.keyboard.up('KeyW');
     a = await A.pg.evaluate(() => ({ d: __game.drop, alive: __game.player.alive }));
     check('desktop lands on the island and can play (gun back in hand)', ok && a.alive && a.d.pos[1] < 25 && a.d.pos[0] > 0 && a.d.pos[0] < 232 && a.d.pos[2] > 0 && a.d.pos[2] < 232, JSON.stringify(a.d.pos));
     await shot(A.pg, 'drop_desk_landed');
     ok = await until(B.pg, id => { const p = __game.netObj(id); return p && p.alive && p.visible !== undefined && p.pos[1] < 25; }, meA, 8000);
     check('phone sees the landed desktop player on the ground', ok, JSON.stringify(await B.pg.evaluate(id => __game.netObj(id), meA)));
-    // bots ride and jump too: some are seen in the air from the phone
-    let botsAir = 0;
-    for (let i = 0; i < 40 && (await B.pg.evaluate(() => __game.drop.st)) === 'ride'; i++) { botsAir = Math.max(botsAir, await B.pg.evaluate(() => __game.drop.air.filter(x => !x[1]).length)); if (i === 5) await shot(B.pg, 'drop_phone_ride2'); await sleep(500); }
+    for (let i = 0; i < 40 && (await B.pg.evaluate(() => __game.drop.st)) === 'ride'; i++) { botsAir = Math.max(botsAir, await botsInAir()); if (i === 5) await shot(B.pg, 'drop_phone_ride2'); await sleep(500); }
     check('phone sees bots skydiving / gliding while it still rides', botsAir > 0, `max in air at once=${botsAir}`);
     // the phone never pressed JUMP: auto-jump at the end of the line, then it lands
     ok = await until(B.pg, () => __game.drop.st !== 'ride', null, 40000);
     const bj = await B.pg.evaluate(() => __game.drop);
     check('phone auto-jumps at the end of the flight line', ok && bj.el >= bj.ride - 0.5, JSON.stringify({ st: bj.st, el: bj.el, ride: bj.ride }));
     await sleep(2500); await shot(B.pg, 'drop_phone_fall');
-    ok = await until(B.pg, () => __game.drop.st === 'glide', null, 15000); if (ok) await shot(B.pg, 'drop_phone_glide');
+    ok = await until(B.pg, () => __game.drop.st === 'glide', null, 25000); if (ok) await shot(B.pg, 'drop_phone_glide');
     ok = await until(B.pg, () => __game.drop.st === '' && __game.player.alive, null, 30000);
     const bp = await B.pg.evaluate(() => __game.drop.pos);
     check('phone glides down and lands on the island', ok && bp[1] < 25, JSON.stringify(bp));
     // host bots: all landed, spread out
-    ok = await until(A.pg, () => __game.drop.bots.every(b => b[0] === 3), null, 30000);
+    ok = await until(A.pg, () => __game.drop.bots.every(b => b[0] === 3), null, 45000);
     const all = await A.pg.evaluate(() => __game.drop.bots), bots = all.filter(b => b[4]);   // live bots (some get shot down)
     const nn = bots.map((b, i) => Math.min(...bots.filter((_, j) => j !== i).map(c => Math.hypot(b[1] - c[1], b[3] - c[3]))));
     const avg = nn.reduce((s, v) => s + v, 0) / Math.max(1, nn.length);

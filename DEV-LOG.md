@@ -771,3 +771,9 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 ## 2026-12-03 · Calmer results screen
 - Page 1 had 6 buttons (bar: PLAY NOW, QUIT TO LOBBY; page: RETURN TO LOBBY, PICK UP, INCREASE X2, CONTINUE). Now: one big COLLECT (was PICK UP, goes to page 2) + the optional ad x2. CONTINUE hidden (same as COLLECT). The page's own lobby buttons hide while the next-match bar (with QUIT TO LOBBY) is up, so there is one lobby button on screen.
 - COLLECT no longer stops the next-match countdown.
+## 2026-12-03 · BR: slower drop, slower storm, loot on E / TAKE (Mevin's feedback)
+- Drop (game/drop.js DROP): ship altitude 95 -> 140 m; freefall 24 -> 8 m/s (dive 34 -> 15); glider opens at 35 m (was 30), sinks 3 m/s (was 5.5); steering 13 / 10 m/s. About 13 s freefall + 12 s glide from the ship. Host bots cap their steering from DROP; remote skydive/glider pose threshold is now the midpoint of fall and glide sink rates.
+- Storm (server ZONE): waits/shrinks about 1.5x longer: [[90,60],[60,50],[45,45],[35,35],[30,30]] s; the last circle closes at 8 min of the 10-min round. ZONE_FAST (tests) unchanged.
+- Loot: no auto pickup. The nearest item within 2.5 m shows PRESS E · TAKE <gun> / OPEN CHEST / OPEN LOOT BOX / TAKE MEDKIT / TAKE SHIELD (medkit hidden at full health, shield when full). Phone: the yellow use button reads TAKE / OPEN; a quick tap counts (touch pulse 'usetap').
+- Tests: br_drop 16/16, br_loot 15/15, br_late 14/14, br 17/19 (bots-loot and LOS checks fail on main too).
+- (merge pass) Death boxes from players shot mid-drop are placed on the ground under them (client snaps the box y with world.groundHeight). __game.br exposes near/prompt for tests. br_loot: the phone tap is a dispatched touch (no focus change) and the desktop waits inside the zone while the phone dies; the suite is still timing-sensitive under heavy CPU load (bots can take or contest items), it passed 15/15 in 3 of 6 runs here.
