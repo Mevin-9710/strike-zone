@@ -787,3 +787,7 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Portrait phones: menus (lobby, mode select, shop, pass, profile, loadout, settings, results) show a TURN YOUR PHONE SIDEWAYS card (the v2 menus are landscape artboards and shrank to a thin strip). Matches still play upright; the portrait HUD now uses the phone scale, weapon cards bottom-centre (they sat under the jump button).
 - Phone keyboard: typing in the feedback box no longer rescales the menus.
 - Tests: run.cjs 120/123 (charm, spray, v28 boost: known), br_loot 15/15, br_drop 16/16, mp 16/16, br 17/19 (same 2 fail on main).
+
+## 2026-12-04 · CrazyGames build goes online (Blastline launch prep)
+- `tools/build_dist.sh` now writes `window.BLASTLINE_MP` (Render server) into dist/index.html, like the web build, so the CrazyGames build gets Battle Royale + real-player matchmaking. `MP_URL=0 bash tools/build_dist.sh` builds the old offline-only game.
+- Launch check of main (PR 53): zip 10.2 MB, 187 files; dist served on its own: 0 console/page errors, first launch drops into TDM on desktop + Pixel 7 landscape. run.cjs 119/123 (charm, spray, v28 boost known; "operative preview animates" is a timing flake, preview mixer advances fine when checked again).

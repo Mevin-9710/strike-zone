@@ -45,6 +45,14 @@ k = '<script type="importmap">'; assert k in h
 open(p, 'w', encoding='utf8').write(h.replace(k, tags + '\n  ' + k, 1))
 print('modulepreload:', len(seen) - 1, 'modules')
 PY
+# online play (4 Dec): like the web build, the CrazyGames build talks to the Blastline server by default.
+# MP_URL overrides it; MP_URL=0 builds the old offline-only game (no Battle Royale, bots only).
+MP="${MP_URL-wss://blastline-server-37xa.onrender.com}"
+if [ "$MP" != 0 ] && [ -n "$MP" ]; then
+  python3 -c 'import sys;p="dist/index.html";h=open(p).read();open(p,"w").write(h.replace("<head>","<head><script>window.BLASTLINE_MP=\""+sys.argv[1]+"\"</script>",1))' "$MP"
+  grep -q BLASTLINE_MP dist/index.html || { echo 'BLASTLINE_MP not injected' >&2; exit 1; }
+  echo "online server: $MP"
+else echo 'online: off (offline build)'; fi
 if grep -rnE "from ?'three'" dist --include=*.js; then echo "bare 'three' import left" >&2; exit 1; fi
 # guard (v43.1): every relative ES module import in dist must resolve to a file in dist (a missing one blanks the game)
 miss=0
