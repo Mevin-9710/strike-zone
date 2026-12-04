@@ -777,3 +777,13 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Loot: no auto pickup. The nearest item within 2.5 m shows PRESS E · TAKE <gun> / OPEN CHEST / OPEN LOOT BOX / TAKE MEDKIT / TAKE SHIELD (medkit hidden at full health, shield when full). Phone: the yellow use button reads TAKE / OPEN; a quick tap counts (touch pulse 'usetap').
 - Tests: br_drop 16/16, br_loot 15/15, br_late 14/14, br 17/19 (bots-loot and LOS checks fail on main too).
 - (merge pass) Death boxes from players shot mid-drop are placed on the ground under them (client snaps the box y with world.groundHeight). __game.br exposes near/prompt for tests. br_loot: the phone tap is a dispatched touch (no focus change) and the desktop waits inside the zone while the phone dies; the suite is still timing-sensitive under heavy CPU load (bots can take or contest items), it passed 15/15 in 3 of 6 runs here.
+
+## 2026-12-04 · BR fights like TDM + phone UI cut-offs (Mevin: "the fire fight in br is so ridiculous, make it like tdm"; "text fields and dialogue boxes are cut off on mobile")
+- BR damage = TDM: server `BR_DMG` default 0.5 -> 1 (a rifle kills in 4 body hits, same as TDM; before it was ~8, ~15 through a full shield). Same bots, accuracy and weapons as TDM (they were already shared).
+- Shield: max 50 (was 100) and takes half of each hit until empty (was the whole hit), so a full shield adds ~2 rifle hits instead of doubling the fight. Pickup +50 / chest +25 unchanged.
+- Bots that have not looted a gun yet hit like the pistol you drop in with (18 per hit cap, `BR_BOT_PISTOL`). Bot-vs-bot BR damage `RC.brBotVsBot` 0.8 -> 0.4 so bot attrition keeps its old pace (0.8 x 0.5).
+- Fix: zone damage sent armor 0, so the storm wiped the shield shown on the HUD.
+- Phone: the interact / BR drop prompt (TAP JUMP · JUMP OUT, LOOK DOWN TO DIVE, TAKE <gun>) was drawn below the screen on phones; now above the weapon cards. BR scoreboard (50 rows) stops at the screen and scrolls. Kill feed rows cut long names instead of running under the score strip.
+- Portrait phones: menus (lobby, mode select, shop, pass, profile, loadout, settings, results) show a TURN YOUR PHONE SIDEWAYS card (the v2 menus are landscape artboards and shrank to a thin strip). Matches still play upright; the portrait HUD now uses the phone scale, weapon cards bottom-centre (they sat under the jump button).
+- Phone keyboard: typing in the feedback box no longer rescales the menus.
+- Tests: run.cjs 120/123 (charm, spray, v28 boost: known), br_loot 15/15, br_drop 16/16, mp 16/16, br 17/19 (same 2 fail on main).

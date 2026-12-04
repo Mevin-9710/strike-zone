@@ -900,3 +900,47 @@ body.touch #nextBar button{height:calc(40px * var(--b2-kp));padding:0 calc(16px 
 body:has(#nextBar.show) #end #eLobby{display:none!important}
 body:has(#nextBar.show) #end #menuBtn{display:none!important}
 #end .eBtns #ePick{height:54px;font-size:22px;padding:0 48px}
+
+/* 4 Dec: phone fixes (Mevin: "text and dialog boxes cut off on phones").
+   1. The interact / BR drop prompt sat at top:560px of the 720 artboard but phones zoom it by the 844x390 scale, so it was
+      drawn below the screen (BR "TAP JUMP · JUMP OUT", "LOOK DOWN TO DIVE", loot names). On touch it now sits above the weapon cards. */
+body.touch #hud #prompt{zoom:1!important;top:auto!important;bottom:calc(112px * var(--b2-kp))!important;max-width:88vw;padding:calc(6px * var(--b2-kp)) calc(16px * var(--b2-kp))!important}
+body.touch #hud #promptt{font-size:clamp(13px,calc(18px * var(--b2-kp)),22px)!important;white-space:normal;text-align:center;line-height:1.1!important}
+@media (orientation:portrait){body.touch #hud #prompt{bottom:calc(36vh + 84px)!important}}
+/* 2. The Battle Royale scoreboard lists 50 players and ran off the bottom: it now stops at the screen edge and scrolls. */
+#hud #tabBoard>.sbP{max-height:600px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+/* 3. Portrait phones: the menus are laid out for a landscape screen and shrank to a thin strip in the middle of the phone.
+      Menus (lobby, mode select, shop, pass, profile, loadout, settings, results) now ask to turn the phone; matches still play upright. */
+#rotateCard{display:none}
+@media (orientation:portrait) and (max-width:820px){
+  body.touch:has(#lobby.show,#end.show,.b2-screen.show,.panel.b2.show:not(#pause):not(#loading)) #rotateCard{display:flex}
+}
+body.touch:has(#loading.show,#dmLoad) #rotateCard{display:none!important}
+#rotateCard{position:fixed;inset:0;z-index:200;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:0 10vw;text-align:center;color:#fff;background:radial-gradient(at 50% 40%,#141d33 0%,#070a12 70%)}
+#rotateCard::before{content:"";position:absolute;inset:0;background-image:repeating-linear-gradient(115deg,rgba(255,255,255,.035) 0 3px,transparent 3px 20px);pointer-events:none}
+#rotateCard .rcPh{width:76px;height:130px;border:6px solid #ffc928;border-radius:14px;box-shadow:5px 5px 0 #000;animation:rcTurn 2.2s ease-in-out infinite}
+#rotateCard b{font:italic 800 34px/1.05 'Barlow Condensed',sans-serif;color:#ffc928;text-shadow:3px 3px 0 #000;letter-spacing:.02em}
+#rotateCard small{font:600 15px/1.35 'Saira',sans-serif;color:#aab4c8;max-width:300px}
+@keyframes rcTurn{0%,25%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){#rotateCard .rcPh{animation:none;transform:rotate(-90deg)}}
+/* 4. Portrait match HUD: the weapon cards sat under the jump button and everything used the 1280x720 scale (tiny).
+      Weapon cards go bottom-centre, ammo above them, health bottom-left, all at the phone scale. */
+@media (orientation:portrait){
+  body.touch #hud #wslots,body.touch #hud #wep,body.touch #hud #vit{zoom:calc(1.35 * var(--b2-kp))}
+  body.touch #hud #wslots{display:flex!important;left:50%!important;right:auto!important;top:auto!important;bottom:6px!important;flex-direction:row!important;transform:translateX(-50%)!important}
+  body.touch #hud #wslots .ws{width:86px!important;height:40px!important}
+  body.touch #hud #wslots .ws .k{display:none}
+  body.touch #hud #wep{zoom:var(--b2-kp);left:50%!important;right:auto!important;top:auto!important;bottom:70px!important;padding:2px 12px!important;transform:translateX(-50%)!important}
+  body.touch #hud #wep #wname,body.touch #hud #wep .wn{display:none!important}
+  body.touch #hud #vit{left:6px!important;right:auto!important;top:auto!important;bottom:6px!important;transform:none!important;padding:4px 8px!important}
+  body.touch #hud #hpl{display:none!important}
+  body.touch #hud #vit .bar{width:90px!important;height:6px!important}
+  body.touch #hud #sStrip{zoom:calc(.8 * var(--b2-kp))}
+  body.touch #hud #feed{zoom:var(--b2-kp);top:62px!important;right:8px!important}
+  body.touch #hud #feed>div{max-width:300px}
+}
+/* 5. Phone kill feed: long BR names ("VIPER5 [BOT] ⊖ BRAVO1 [BOT]") ran under the score strip. Rows stop short of it and names cut with "…". */
+@media (orientation:landscape){
+  body.touch #hud #feed>div{max-width:210px;font-size:14px!important;padding:4px 8px!important;gap:6px}
+  body.touch #hud #feed>div>span:not(.fi){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}

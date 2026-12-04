@@ -470,7 +470,7 @@ function fire() {
     const amount = w.dmg * mult * META.dmgMult(cur()) * (mode === 'dm' && DM.odT > 0 ? 1.6 : 1) * (DM.br && cur() === W.slots[0] ? BR_RAR[BR.rr | 0].m : 1);   // BR: loot rarity
     best.e._hitT = elapsed;                                                       // UI v2: assist = you hit it, someone else finished it (10 s)
     const killed = NET.on ? (best.e.nid && NET.hit(NET.me, best.e.nid, amount, head, cur()), false) : best.e.damage(amount, player.pos.clone(), best.h.part);   // online: the server applies damage + confirms the kill
-    { const sp = toScreen(end); if (sp.on) FX.damageNumber(sp.x, sp.y, Math.round(amount * (DM.br && NET.on ? RC.brDmg ?? 0.5 : 1)), { head, kill: killed }); FX.hitPunch(head ? 1 : 0.5); }
+    { const sp = toScreen(end); if (sp.on) FX.damageNumber(sp.x, sp.y, Math.round(amount * (DM.br && NET.on ? RC.brDmg ?? 1 : 1)), { head, kill: killed }); FX.hitPunch(head ? 1 : 0.5); }
     if (killed) { const n = FX.streakTick(performance.now()); FX.killBanner(head ? 'HEADSHOT' : 'ELIMINATED', { head, streak: n, xp: META.XP.kill + (head ? META.XP.head : 0) }); FX.xpPop(META.XP.kill + (head ? META.XP.head : 0), head ? 'HEADSHOT' : 'KILL'); }
     stats.hits++; if (head) stats.heads++;
     hitMarker(killed, head); sfx.hit(head); addImpact(end, dir.clone().negate(), true);
@@ -559,7 +559,8 @@ function nearMiss(from, to) {                                                   
 }
 function enemyFired(e, from, to, dmg, victim) {
   if (NET.on) {                                                                    // online: bot damage goes through the server; only the visuals run here
-    if (NET.host && e.nid && !e.net) { NET.shot(e.nid, from, to, ''); if (dmg > 0 && !matchOver) { const v = victim ? victim.nid : player.alive ? NET.me : 0; if (v) NET.hit(e.nid, v, DM.br && victim && !victim.human ? dmg * (RC.brBotVsBot ?? 0.8) : dmg, false); } }   // BR: bot-vs-bot fights last longer
+    if (NET.host && e.nid && !e.net) { NET.shot(e.nid, from, to, ''); if (DM.br && !e.ident?.gun) dmg = Math.min(dmg, BR_BOT_PISTOL); if (dmg > 0 && !matchOver) {   // BR: a bot that has not looted a gun yet hits like the pistol you dropped in with
+      const v = victim ? victim.nid : player.alive ? NET.me : 0; if (v) NET.hit(e.nid, v, DM.br && victim && !victim.human ? dmg * (RC.brBotVsBot ?? 0.4) : dmg, false); } }   // BR: bot-vs-bot fights last longer (fights with players hit like TDM)
     if (victim && !victim.net) victim.alert(e.pos, 1); dmg = 0; victim = null;
   }
   addTracer(from, to, e.ally ? 0x7cc8ff : e.S.laser ? 0xff8080 : 0xff6b4a);
@@ -2572,6 +2573,7 @@ function netSoloSetup() {                                                       
 // ---------- battle royale (Island Ring): one life, shrinking zone, loot ----------
 const BR = { loot: [], crates: null, lm: null, zone: null, ring: null, ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1, useTap: false };
 const BR_GUNS = ['ar7_lance', 'kestrel_bp', 'warden_br', 'grinder_lmg', 'hailstorm_mg', 'bulldog_r6', 'longshot_bolt', 'javelin_amr'];
+const BR_AR_MAX = 50, BR_BOT_PISTOL = 18;                                                             // BR shield cap (server.mjs BR_AR_MAX)
 // loot rarity (Blastline colours): each step +8% damage on that gun
 const BR_RAR = [{ n: 'COMMON', c: 0xc9d0d8, m: 1 }, { n: 'UNCOMMON', c: 0x33c46a, m: 1.08 }, { n: 'RARE', c: 0x2f8bff, m: 1.16 }, { n: 'EPIC', c: 0xa24bff, m: 1.24 }, { n: 'LEGENDARY', c: 0xffb020, m: 1.34 }];
 const BR_COL = { med: 0xe3141b, armor: 0x36d6f0, chest: 0xffd23b, box: 0xffffff };
@@ -2683,7 +2685,7 @@ function brTick(dt) {                                                           
       if (o.taken || elapsed - o.pend < 1.2) continue;
       const d2 = (player.pos.x - o.p.x) ** 2 + (player.pos.z - o.p.z) ** 2;
       if (player.alive && !DR.st && Math.abs(player.pos.y - o.p.y) < 1.6 && d2 < 6.25) {
-        const use = o.kind === 'med' ? player.hp < 100 : o.kind === 'armor' ? BR.ar < 100 : true;   // a medkit at full health / shield when full: nothing to take
+        const use = o.kind === 'med' ? player.hp < 100 : o.kind === 'armor' ? BR.ar < BR_AR_MAX : true;   // a medkit at full health / shield when full: nothing to take
         if (use && d2 < nd) { nd = d2; BR.near = o; }
       }
       if (NET.host) for (const r of DM.roster) { const e = r.e; if (e?.alive && !e.drop && Math.abs(e.pos.y - o.p.y) < 1.6 && (e.pos.x - o.p.x) ** 2 + (e.pos.z - o.p.z) ** 2 < 2.4 && brBotWants(r, o)) { brPick(o, r); break; } }
@@ -2825,7 +2827,7 @@ function brRival(e) {                                                           
   if (player.alive && !DR.st && player.pos.distanceToSquared(e.pos) < bd) best = player;
   return best;
 }
-function brBotWants(r, o) { return o.kind === 'med' ? r.e.hp < 100 : o.kind === 'armor' ? (r.ar || 0) < 100 : o.kind === 'chest' || o.kind === 'box' ? true : !r.gun || (o.rr | 0) > (r.rr | 0); }
+function brBotWants(r, o) { return o.kind === 'med' ? r.e.hp < 100 : o.kind === 'armor' ? (r.ar || 0) < BR_AR_MAX : o.kind === 'chest' || o.kind === 'box' ? true : !r.gun || (o.rr | 0) > (r.rr | 0); }
 function brPick(o, r) {                                                            // ask the server for it (first come first served); r = one of my bots
   o.pend = elapsed; const k = o.kind === 'gun' ? 'gun' : o.kind;
   NET.send({ t: 'pick', i: o.i, k, ...(o.w ? { w: o.w, rr: o.rr | 0 } : {}), ...(r ? { s: r.nid } : {}) });

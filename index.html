@@ -333,7 +333,8 @@
   <link rel="stylesheet" href="v14.css">
   <link rel="stylesheet" href="ui26.css">
 <link rel="stylesheet" href="bl2.css">
-<script>!function(){var r=document.documentElement;function f(){r.style.setProperty('--b2-k',Math.min(innerWidth/1280,innerHeight/720));r.style.setProperty('--b2-kp',Math.min(innerWidth/844,innerHeight/390))}f();addEventListener('resize',f)}()</script>
+<div id="rotateCard" aria-live="polite"><i class="rcPh"></i><b>TURN YOUR PHONE SIDEWAYS</b><small>Menus are made for a wide screen. Matches still play upright.</small></div>
+<script>!function(){var r=document.documentElement,w0=0;function f(){var a=document.activeElement;if(a&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&innerWidth===w0)return;w0=innerWidth;r.style.setProperty('--b2-k',Math.min(innerWidth/1280,innerHeight/720));r.style.setProperty('--b2-kp',Math.min(innerWidth/844,innerHeight/390))}f();addEventListener('resize',f);addEventListener('focusout',function(){setTimeout(f,350)})}()  // a phone keyboard shrinks the window: keep the menu scale while typing</script>
   <script type="module" src="game.js"></script>
 </body>
 </html>
