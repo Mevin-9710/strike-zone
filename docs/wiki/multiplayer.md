@@ -35,3 +35,9 @@ Phase 1 (28 Nov 2026): online Team Deathmatch + Hold the Hill, 4 v 4, real playe
 - Online fill bots now use the single-player power curve (`G.dmPower`: level of the host, at least the old fixed level 5) and the same TDM ramp + comeback boost (the red-only boost stays offline).
 - Builds without a server URL (CrazyGames build) show the four non-BR modes and play them vs bots.
 - Tests: `tests/mp_pvp.cjs` (two clients find each other, alone -> bots, server down -> bots). `__game.netStart(k)` joins directly without the search (server tests); `__game.play(k)` is the real PLAY path.
+
+## No-bots rooms (CrazyGames build, 4 Dec 2026)
+- Client sends `nb: 1` (and `quick: 1` unless joining by room id). The server keeps these rooms apart from the bot-filled web rooms: no bot fill ever, state `wait` until `NB_MIN` (default 2) humans, then `newRound`; below `NB_MIN` mid-round (BR: only during the drop) it goes back to `wait` and broadcasts `{t:'wait', n, need, online}`.
+- Quick play picks the busiest joinable no-bots room of any mode (ties: the asked mode), else a new room of the asked mode.
+- Every room broadcasts `{t:'jn', j}` when its joinable state changes (CrazyGames `updateRoom.isJoinable`).
+- Client side: `NOBOTS` in game.js (`window.BLASTLINE_NOBOTS`, `?nobots=1`), warm-up range = game/warmup.js on Lantern Canal (`RC.warmMap`, `RC.warmFwd`). Test: tests/mp_nobots.cjs.

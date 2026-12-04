@@ -125,7 +125,7 @@ export class World {
     }
     // vertical
     e.vel.y -= gravity * dt;
-    const ny = e.pos.y + e.vel.y * dt;
+    const ny = e.pos.y + (e.vel.y + 0.5 * gravity * dt) * dt;   // average of the old and new speed: exact under gravity, so jumps are the same height at 30, 60 or 144 Hz
     if (e.vel.y > 0) {                                     // ceiling
       for (const c of this.near(e.pos.x, e.pos.z, e.r)) {
         if (!World.circleRect(e.pos.x, e.pos.z, e.r * 0.8, c).hit) continue;

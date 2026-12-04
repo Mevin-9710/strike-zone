@@ -38,11 +38,15 @@ import * as QUESTS from './game/quests.js';
 import { icon } from './game/icons.js';
 import * as UI2 from './game/ui2.js';
 import { createNet, serverUrl } from './game/net.js';
+import { createRange } from './game/warmup.js';
 import { DROP, rideEnd, openAt, shipPath, shipAt, shipS, alongPath, buildShip, buildGlider, disposeObj } from './game/drop.js';
 const TUT = { dt: 0, look: 0, moved: false, walked: false, jumped: false, slid: false, fired: false, aiming: false, reloaded: false, swapped: false, ab0: false, ab1: false, kills: 0, interacting: false };
 
 const Q = new URLSearchParams(location.search);
 const TEST = Q.has('test'), DEBUG = Q.has('debug') || TEST;
+// no-bots online build (the CrazyGames build sets BLASTLINE_NOBOTS; ?nobots=1 / 0 overrides): every match is real players only,
+// a warm-up range on a real arena while the server waits for a second player. The web build keeps its bots.
+const NOBOTS = Q.get('nobots') === '1' || (Q.get('nobots') !== '0' && !!globalThis.BLASTLINE_NOBOTS);
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -154,7 +158,7 @@ if (touch) for (const [id, ic, sz] of [['tfire', 'cross', 40], ['taim', 'dot', 2
 // Mobile browsers only allow fullscreen inside a user gesture, so request it on every tap until it sticks.
 if (touch) {
   const goFull = () => {
-    if (document.fullscreenElement) return;
+    if (document.fullscreenElement || crazy.active) return;                       // on CrazyGames the site's own fullscreen button owns this
     const el = document.documentElement;
     (el.requestFullscreen || el.webkitRequestFullscreen)?.call(el, { navigationUI: 'hide' }).catch(() => {});
   };
@@ -458,7 +462,8 @@ function fire() {
   const wh = world.raycast(o, dir, w.range);
   let maxT = wh ? wh.t : w.range, best = null;
   for (const e of enemies) { const h = e.hitTest(o, dir, maxT); if (h && (!best || h.t < best.h.t)) best = { e, h }; }
-  const end = o.clone().addScaledVector(dir, best ? best.h.t : maxT);
+  const wt = DM.warm && WARM.range ? WARM.range.hitTest(o, dir, best ? best.h.t : maxT) : null; if (wt) best = null;   // warm-up: the pop-up targets
+  const end = o.clone().addScaledVector(dir, wt ? wt.t : best ? best.h.t : maxT);
   // recoil: camera kick + viewmodel
   player.pitch = clamp(player.pitch + w.recoil * (W.ads > 0.5 ? 0.6 : 1), -1.5, 1.5); W.recoverP += w.recoil * 0.7;
   if (!(w.scope && W.ads > 0.9)) player.yaw += (Math.random() - 0.5) * w.recoil * 0.5;   // v49: no sideways jerk inside a scope
@@ -478,7 +483,8 @@ function fire() {
     FEEL.combo++; FEEL.comboT = 1.2;
     if (killed && mode === 'dm') dmKill();
     if (killed) { stats.kills++; if (stats.kills === 1) track('kill1', { m: mission.id, t: Math.round(elapsed) }); killTick(head, best.e); matchXP.kills += META.XP.kill; if (head) matchXP.heads += META.XP.head; sfx.kill(stats.kills, head); feed(`VOSS ▸ ${ENEMY_TYPES[best.e.type].name.toUpperCase()}${head ? ' ✦' : ''}`, head); }
-  } else if (wh) { addImpact(wh.point, wh.normal, false); if (wh.collider.tag === 'barrel' && wh.collider.prop?.alive) detonateBarrel(wh.collider.prop); }
+  } else if (wt) warmHit(wt, end, dir, w);
+  else if (wh) { addImpact(wh.point, wh.normal, false); if (wh.collider.tag === 'barrel' && wh.collider.prop?.alive) detonateBarrel(wh.collider.prop); }
   for (const e of enemies) e.hear(player.pos, w.cls === 'pistol' ? 0.7 : 1);
   if (s.mag === 0 && s.reserve > 0) setTimeout(() => { if (running && cur() === w && st().mag === 0) startReload(); }, 250);
 }
@@ -526,7 +532,8 @@ function dmStart(def, forceMap = null) {
   unlockAudio();
   if (RC.dmNewMaps) {                                                              // v27: the four DM arenas, never the same twice in a row, loaded on demand
     const n = DM_MAPS.length; let j = forceMap ?? DM.nextMap ?? ((Math.random() * n) | 0); if (forceMap == null && n > 1 && j === dmStart.last) j = (j + 1) % n; dmStart.last = j; DM.nextMap = null;
-    const go = () => { $('dmLoad')?.remove(); startMission(0, { route: 'default', abilities: [], mode: 'dm', def: def ? 1 : 0, dmMap: j }); let k = (Math.random() * n) | 0; if (k === j) k = (k + 1) % n; DM.nextMap = k; loadDmMap(DM_MAPS[k].id).catch(() => {}); };
+    const tok = dmStart.tok = (dmStart.tok || 0) + 1;                            // a newer start (or leaving the warm-up) cancels this one
+    const go = () => { if (tok !== dmStart.tok) return; $('dmLoad')?.remove(); startMission(0, { route: 'default', abilities: [], mode: 'dm', def: def ? 1 : 0, dmMap: j }); let k = (Math.random() * n) | 0; if (k === j) k = (k + 1) % n; DM.nextMap = k; loadDmMap(DM_MAPS[k].id).catch(() => {}); };
     if (dmMapReady(DM_MAPS[j].id)) { go(); return; }
     let el = $('dmLoad'); if (!el) { el = document.createElement('div'); el.id = 'dmLoad'; document.body.append(el); } el.textContent = `LOADING ${DM_MAPS[j].title.toUpperCase()}…`;
     loadDmMap(DM_MAPS[j].id).then(go).catch(e => { errors.push('dm map: ' + e); el.remove(); if (NET.on) { netQuit('MAP FAILED TO LOAD'); return; } RC.dmNewMaps = false; dmStart(def); });
@@ -761,6 +768,8 @@ function dmSetup() {
   map.points = []; clock = RC.dmTime;
   for (const e of enemies) scene.remove(e.root); enemies = []; clearAllies();
   if (NET.on) { netSetup(); return; }
+  if (DM.warm) { warmSetup(); return; }
+  if (WARM.range) { WARM.range.dispose(); WARM.range = null; }
   DM.br = false; brClear(); document.body.classList.remove('br');
   DM.tdm = teamsOn(); DM.score = { A: 0, B: 0 }; DM.hits = []; SS.ssA = null; document.body.classList.toggle('teams', DM.tdm);
   DM.gun = !DM.tdm && gunOn(); DM.hill = DM.tdm && hillOn(); DM.target = DM.gun ? GUN_LADDER.length : DM.hill ? RC.hillScore : dmGoal(dmLevel); DM.level = dmLevel; DM.gunI = 0;
@@ -847,6 +856,7 @@ function hillTick(dt) {
   }
 }
 function dmTick(dt) {
+  if (DM.warm) return warmTick(dt);
   const k = stats.kills - DM.k0;
   if (!DM.tdm && !DM.br && !NET.on && k >= dmTarget()) { dmEnd(true); return ''; }   // online: the server ends the round
   if (DM.br) brTick(dt);
@@ -1461,7 +1471,7 @@ function deadCount() { let n = 0; for (const e of enemies) if (!e.alive) n++; re
 function controlsCard() {                                                            // v13: 4 s controls card in place of the drill
   try { localStorage.setItem('sz_tutorial_done', '1'); } catch { /* blocked */ }
   let el = $('ctlCard'); if (!el) { el = document.createElement('div'); el.id = 'ctlCard'; document.body.appendChild(el); }
-  const goal = mode === 'dm' ? (DM.hill ? `Hold the Hill: stand in the zone to score. First team to ${dmTarget()} wins` : DM.tdm ? `Team Deathmatch: first team to ${dmTarget()} kills wins` : DM.gun ? `Gun Run: every kill gives you the next gun. A kill with gun ${dmTarget()} wins` : `Free for all: first to ${dmTarget()} kills wins`) : 'Follow the arrow to the objective';
+  const goal = mode === 'dm' ? (DM.warm ? 'Warm-up: shoot the targets while we find players' : DM.hill ? `Hold the Hill: stand in the zone to score. First team to ${dmTarget()} wins` : DM.tdm ? `Team Deathmatch: first team to ${dmTarget()} kills wins` : DM.gun ? `Gun Run: every kill gives you the next gun. A kill with gun ${dmTarget()} wins` : `Free for all: first to ${dmTarget()} kills wins`) : 'Follow the arrow to the objective';
   el.innerHTML = '<span class="ctl1">' + (touch ? '<b>LEFT STICK</b> move · <b>DRAG</b> aim · <b>FIRE</b> shoot' : '<b>WASD</b> move · <b>MOUSE</b> aim · <b>CLICK</b> shoot · <b>R</b> reload') + '</span>' + goal + '.';
   el.className = 'show'; clearTimeout(controlsCard.t); controlsCard.t = setTimeout(() => el.className = '', 5000);
 }
@@ -1659,7 +1669,7 @@ function drawMinimap() {
 // ---------- flow ----------
 function startMission(idx = selected, opts = {}) {
   if (idx > progress && !DEBUG && opts.mode !== 'dm') return;                     // Deathmatch may use any map
-  if (!crazy.active) { startMissionNow(idx, opts); return; }
+  if (!crazy.active || NET.on) { startMissionNow(idx, opts); return; }               // online: no ad between joining a room and playing (the round is already running)
   if (startMission.busy) return; startMission.busy = true;                       // midgame ad between missions (rate-limited in crazy.js)
   track('ad', { k: 'midgame' }); crazy.midgame().then(() => { startMission.busy = false; startMissionNow(idx, opts); });
 }
@@ -1772,7 +1782,18 @@ function upgradeUI() {
   $('upDmg').onclick = () => { if (META.upgrade(id, 'dmg')) { sfx.coin(); upgradeUI(); } };
   $('upAmmo').onclick = () => { if (META.upgrade(id, 'ammo')) { sfx.coin(); upgradeUI(); } };
 }
-function rewardedAd(onDone) { track('ad', { k: 'rewarded' }); crazy.rewarded(() => { track('ad', { k: 'rewarded_ok' }); onDone(); }); }
+// rewarded ads: when none can play (Basic Launch has ads off, adblock, no fill) say so and hide every rewarded offer for 5 min,
+// so no button sits there doing nothing (CrazyGames ad rules)
+let adNoneT = -1e9;
+const adsOk = () => performance.now() - adNoneT > 300000;
+function rewardedAd(onDone) {
+  track('ad', { k: 'rewarded' });
+  crazy.rewarded(() => { track('ad', { k: 'rewarded_ok' }); onDone(); }, () => {
+    adNoneT = performance.now(); track('ad', { k: 'rewarded_none' });
+    for (const id of ['adXP', 'adRevive', 'dbl']) { const b = $(id); if (b) b.style.display = 'none'; }
+    FX.announce('NO VIDEO RIGHT NOW · TRY AGAIN LATER', 'objective');
+  });
+}
 function audioMute(on) { forceMute('ad', on); }
 function revive() {
   revived = true; $('end').classList.remove('show'); $('hud').classList.add('on');
@@ -1787,9 +1808,9 @@ function showEnd(title, text, nextIdx, { death = false, failed = false } = {}) {
   $('hud').classList.remove('on');
   const { add, paid } = awardXP();
   $('endXP').textContent = xpLine(add, paid);
-  $('adXP').style.display = add > 0 && !xpDoubled ? '' : 'none';
+  $('adXP').style.display = add > 0 && !xpDoubled && adsOk() ? '' : 'none';
   $('adXP').onclick = () => rewardedAd(() => { xpDoubled = true; const p2 = META.addXP(add); if (p2.length) sfx.coin(); $('endXP').textContent = xpLine(add * 2, paid.concat(p2)) + ' · DOUBLED'; $('adXP').style.display = 'none'; });
-  $('adRevive').style.display = death && !revived ? '' : 'none';
+  $('adRevive').style.display = death && !revived && adsOk() ? '' : 'none';
   upgradeUI();
   $('adRevive').onclick = () => rewardedAd(revive);
   {                                                                             // every end screen: a reason to come back tomorrow
@@ -1853,7 +1874,7 @@ function endV14(add) {                                                          
   const c = matchCoins, el = $('endCoins'); clearInterval(dblT);
   if (c > 0) { let v = 0; const t0 = performance.now(); const up = () => { v = Math.min(c, Math.round(c * (performance.now() - t0) / 900)); el.textContent = `+${v}`; if (v < c && E.classList.contains('show')) requestAnimationFrame(up); }; el.textContent = '+0'; requestAnimationFrame(up); } else el.textContent = '';
   const b = $('dbl');
-  if ((c > 0 || add > 0) && !xpDoubled) {
+  if ((c > 0 || add > 0) && !xpDoubled && adsOk()) {
     let n = 6; const tick = () => { if (--n <= 0) { clearInterval(dblT); b.style.display = 'none'; return; } b.innerHTML = `<span>${UI2.ico('video', 20)}INCREASE X2 <b>${n}</b></span>`; };
     b.style.display = ''; tick(); dblT = setInterval(tick, 1000); track('dbl', { k: 'offer' });
     b.onclick = () => { clearInterval(dblT); b.style.display = 'none'; track('dbl', { k: 'watch' }); rewardedAd(() => {
@@ -1870,7 +1891,7 @@ function endV14(add) {                                                          
     if (fbText) {
       store.set('sz_fb_end', 1); track('ui', { k: 'fbEnd' });
       const w = document.createElement('div'); w.className = 'fbT';
-      w.innerHTML = `<label for="fbEndT">What should we improve? <small>(optional)</small></label><div><input id="fbEndT" maxlength="500" placeholder="Bugs, ideas, what felt bad…"><button id="fbEndB">SEND</button></div>`;
+      w.innerHTML = `<label for="fbEndT">What should we improve? <small>(optional · anonymous, no personal info please)</small></label><div><input id="fbEndT" maxlength="500" placeholder="Bugs, ideas, what felt bad…"><button id="fbEndB">SEND</button></div>`;
       f.append(w); w.querySelector('input').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') w.querySelector('button').click(); });
       w.querySelector('button').onclick = () => { const t = $('fbEndT').value.trim(); if (!t) return; sendFeedback(t, 'end'); w.innerHTML = '<span class="ok">Thanks! We read every message.</span>'; };
     }
@@ -1970,6 +1991,7 @@ document.addEventListener('keydown', e => {
   if (e.code === 'KeyQ') useAbility(0); if (e.code === 'KeyF') useAbility(1);
   if (e.code === 'Enter') RADIO.skip();
   if (e.code === 'KeyT') doSpray();
+  if (e.code === 'KeyG' && DM.warm) warmGun();
   if (DEBUG) {
     if (e.code === 'F9') for (const en of enemies) if (en.alive) en.damage(9999);
     if (e.code === 'F8') { const i = Math.max(0, objective.done.findIndex(d => !d)); const p = map.points[i]; player.pos.set(p.x + 1.2, p.y, p.z); player.vel.set(0, 0, 0); }
@@ -2011,7 +2033,7 @@ $('clickGo').addEventListener('mousedown', e => { track('lock', { k: 'click' });
 $('start').onclick = () => { unlockAudio(); playMatch(false); };   // rebrand: the loadout screen deploys into an arena match
 $('resume').onclick = () => { music.pause(false); $('pause').classList.remove('show'); paused = false; running = true; if (touch) touch.show(true); else lockMouse(); crazy.gameplay(true); };
 $('trySurv').onclick = () => { unlockAudio(); clearInterval(autoNextT); const i = (Math.random() * Math.min(progress, MISSIONS.length)) | 0; startMission(i, { route: MISSIONS[i].routes ? 'assault' : 'default', abilities: [], mode: 'survival' }); };
-$('again').onclick = () => { unlockAudio(); if (NET.on) { if (DM.br && !NET.wantRoom) { clearInterval(autoNextT); netLeave(); netStart(); } return; } clearInterval(autoNextT); if (lastStart.opts.mode === 'dm') { playMatch(false); return; } startMission(lastStart.idx, lastStart.opts); };
+$('again').onclick = () => { unlockAudio(); if (NET.on) { if (DM.br && !NET.wantRoom) { clearInterval(autoNextT); netLeave(); if (NOBOTS) netNb(); else netStart(); } return; } clearInterval(autoNextT); if (lastStart.opts.mode === 'dm') { playMatch(false); return; } startMission(lastStart.idx, lastStart.opts); };
 $('menuBtn').onclick = openLobby; $('pauseMenu').onclick = () => quitAsk();
 // v29: "leave the match?" confirm with an optional feedback box (stored in Supabase as a 'feedback' event)
 function quitAsk() {
@@ -2230,6 +2252,7 @@ function applyRemote() {                                                        
   if (touch && !settings.fUser) settings.fireMode = RC.touchAutoFire ? 'auto' : 'button';
 }
 function openLobby() {
+  warmExit();
   if (NET.ws) netLeave(); clearInterval(autoNextT); nextBar(null);
   modeMenu(false); $('settings')?.classList.remove('show');                          // overlays that are not panels would stay on top of the lobby
   music.pause(false); music.menu(); ambience.stop();
@@ -2458,6 +2481,7 @@ let netOnlineN = 0;
 const otherTeam = t => t === 'A' ? 'B' : 'A';
 function netMsgBox(txt, sub = '', frac = -1) {                                     // full-screen status (UI v2 artboard 22): big title, skewed bar, yellow sub line
   let el = $('dmLoad'); if (!txt) { el?.remove(); return; }
+  if (el && !el.querySelector('.dlBar')) { el.remove(); el = null; }              // dmStart's plain 'LOADING <MAP>…' card: replace it
   if (!el) { el = document.createElement('div'); el.id = 'dmLoad'; el.className = 'b2'; el.innerHTML = '<div class="b2-stage"><b class="dlT"></b><div class="dlW"><div class="dlBar"><i></i></div><span class="dlS"></span><button class="dlX b2-bt" type="button"><span>QUIT TO LOBBY</span></button></div></div>'; document.body.append(el); }
   const x = el.querySelector('.dlX'); x.style.display = netCancel ? '' : 'none'; x.onclick = () => netCancel?.();   // while searching for players: a way back to the lobby
   el.querySelector('.dlT').textContent = txt; el.querySelector('.dlS').textContent = sub;
@@ -2492,7 +2516,7 @@ async function netStart(def = false, direct = false) {   // direct (tests): join
     }
     NET.handler = netOnMsg; netMsgBox(null);
     track('net', { k: 'join', m: NET.mode, n: netHumans(), host: NET.host ? 1 : 0 });
-    crazy.room(NET.room, true);
+    crazy.room(NET.room, NET.joinable, NET.mode);
     netRound();
     if (NET.note) setTimeout(() => NET.on && FX.announce(NET.note, 'objective'), 2600);   // the server sent us elsewhere (both battle royales full)
   } catch (e) {                                                                   // server down: play the same mode against bots instead of a dead end
@@ -2519,7 +2543,7 @@ async function netWake(ab) {                                                    
   const http = mpUrl().replace(/^ws/, 'http'), t0 = performance.now();
   for (;;) {
     const left = Math.ceil(60 - (performance.now() - t0) / 1000); if (left <= 0 || ab?.off) return false;
-    netMsgBox('WAKING THE SERVER…', `${left}S`, 1 - left / 60);
+    if (ab?.quiet) WARM.status = 'wake'; else netMsgBox('WAKING THE SERVER…', `${left}S`, 1 - left / 60);
     try { const r = await fetch(http, { cache: 'no-store', signal: AbortSignal.timeout?.(8000) }); if (r.ok && (await r.json()).ok) return true; } catch { /* still asleep */ }
     await new Promise(res => setTimeout(res, 2500));
   }
@@ -2527,8 +2551,8 @@ async function netWake(ab) {                                                    
 function netRound() {
   NET.ready = false; NET.wantEnd = null;
   if (NET.mode === 'br') {                                                         // battle royale: the island needs all four arenas loaded
-    netMsgBox('LOADING ISLAND RING…');
-    brLoad().then(() => { netMsgBox(null); startMission(0, { route: 'default', abilities: [], mode: 'dm', dmMap: BR_IDX }); }).catch(e => { errors.push('br map: ' + e); netQuit('MAP FAILED TO LOAD'); });
+    netMsgBox('LOADING ISLAND RING…'); crazy.loading(true);
+    brLoad().then(() => { netMsgBox(null); crazy.loading(false); startMission(0, { route: 'default', abilities: [], mode: 'dm', dmMap: BR_IDX }); }).catch(e => { crazy.loading(false); errors.push('br map: ' + e); netQuit('MAP FAILED TO LOAD'); });
     return;
   }
   dmStart(false, NET.map);
@@ -2539,6 +2563,111 @@ function netMoved(m) {                                                          
   if (m.note) setTimeout(() => NET.on && FX.announce(m.note, 'objective'), 2600);
 }
 function netLeave() { NET.handler = () => {}; NET.close(); crazy.room(null); }
+// ---------- warm-up + no-bots matchmaking (NOBOTS builds, e.g. CrazyGames) ----------
+// The player is never in an empty menu: PLAY puts them on a real arena with pop-up targets (a gun range down the middle) while the
+// server holds them in a no-bots room. When a second player is in, the server starts the round and both drop into the match.
+// The room is joinable the whole time (Room data -> invites / Join from the CrazyGames UI).
+const WARM = { on: false, range: null, hits: 0, gun: 0, n: 1, need: 2, online: 0, status: 'connecting', retryT: 0, hudT: 0, hud: '' };
+const warmMapIdx = () => { const i = DM_MAPS.findIndex(d => d.id === (RC.warmMap || 'lantern')); return i < 0 ? 0 : i; };
+function warmEnter(status) {
+  WARM.status = status; if (NET.ws) { NET.on = false; NET.wait = true; NET.ready = false; }
+  if (WARM.on) { warmHud(true); return; }
+  WARM.on = true; WARM.hits = 0; WARM.gun = 0; DM.warm = true; WARM.hud = '';
+  clearInterval(autoNextT); nextBar(null); $('end').classList.remove('show'); if (running) endMatch();
+  document.body.classList.add('warm'); track('warm', { k: 'in', s: status });
+  dmStart(false, warmMapIdx());
+}
+function warmExit() {
+  if (!WARM.on && !WARM.range) return;
+  WARM.on = false; DM.warm = false; WARM.retryT = 0; document.body.classList.remove('warm'); $('warmBox')?.remove();
+  dmStart.tok = (dmStart.tok || 0) + 1; const ld = $('dmLoad'); if (ld && !ld.querySelector('.b2-stage')) ld.remove();   // a warm-up map still loading: never start it
+  if (WARM.range) { WARM.range.dispose(); WARM.range = null; }
+}
+function warmSetup() {                                                              // dmSetup for the warm-up: no bots, no clock, targets down the arena
+  DM.br = false; brClear(); DM.tdm = false; DM.gun = false; DM.hill = false; document.body.classList.remove('br', 'teams');
+  DM.score = { A: 0, B: 0 }; DM.hits = []; DM.target = 1e9; DM.level = dmLevel; DM.gunI = 0; DM.grace = false; DM.walk = -1; DM.ease = 0; DM.roster = [];
+  Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, ast: 0, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: false });
+  clock = 1e9;
+  const T = map.teamSpawns, b = map.bounds, sp = T ? T.A.clone() : player.pos.clone(), to = T ? T.B : V((b.min.x + b.max.x) / 2, 0, (b.min.z + b.max.z) / 2);
+  { const f = V(to.x - sp.x, 0, to.z - sp.z).normalize(), p2 = sp.clone().addScaledVector(f, RC.warmFwd ?? 6), n = world.nearestNode(p2);   // a few steps out of the spawn nook: open sky over the range
+    if (n && Math.hypot(n.pos.x - p2.x, n.pos.z - p2.z) < 1.6 && Math.abs(n.pos.y - sp.y) < 0.6) sp.set(n.pos.x, sp.y, n.pos.z); }
+  player.pos.copy(sp); player.vel.set(0, 0, 0); player.yaw = Math.atan2(-(to.x - sp.x), -(to.z - sp.z)); player.pitch = 0;
+  if (WARM.range) WARM.range.dispose();
+  WARM.range = createRange(THREE, scene, world, { spawn: sp, face: V(to.x - sp.x, 0, to.z - sp.z), toonify, outline });
+  DM.boardDirty = true; warmHud(true);
+}
+function warmTick(dt) {
+  WARM.range?.update(dt);
+  if (!player.alive) { player.hp = 100; player.alive = true; }
+  if (WARM.status === 'down' && WARM.retryT > 0 && (WARM.retryT -= dt) <= 0) { WARM.retryT = 15; netNb(); }
+  warmHud(false);
+  return '';
+}
+function warmHit(h, end, dir, w) {
+  const head = h.part === 'head'; WARM.range.hit(h); WARM.hits++;
+  const sp = toScreen(end); if (sp.on) FX.damageNumber(sp.x, sp.y, Math.round(w.dmg * (head ? w.head : 1)), { head, kill: h.ring === 3 });
+  FX.hitPunch(head ? 1 : 0.5); hitMarker(h.ring === 3, head); sfx.hit(head); addImpact(end, dir.clone().negate(), false);
+  if (WARM.hits === 1) track('warm', { k: 'hit1' });
+  warmHud(true);
+}
+function warmGun() {
+  if (!DM.warm || !player.alive) return;
+  WARM.gun = (WARM.gun + 1) % GUN_LADDER.length; gunStep(WARM.gun, true);
+  FX.announce(WEAPONS[GUN_LADDER[WARM.gun]].name.toUpperCase(), 'start');
+}
+function warmHud(force) {
+  const t = performance.now(); if (!force && t - WARM.hudT < 250) return; WARM.hudT = t;
+  let el = $('warmBox');
+  if (!el) {
+    el = document.createElement('div'); el.id = 'warmBox';
+    el.innerHTML = '<div class="wTop"><b class="wT">WARM-UP</b><span class="wH"></span></div><div class="wS"></div><div class="wN"></div><button class="wG" type="button"><span>NEXT GUN</span><i>G</i></button>';
+    $('hud').append(el);
+    const g = el.querySelector('.wG'); g.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); warmGun(); }); g.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+  }
+  const more = Math.max(1, WARM.need - WARM.n);
+  const st = WARM.status === 'wait' ? `WAITING FOR PLAYERS · ${WARM.n}/${WARM.need}` : WARM.status === 'down' ? 'ONLINE UNAVAILABLE · RETRYING' : WARM.status === 'wake' ? 'WAKING THE SERVER…' : 'CONNECTING…';
+  const sub = WARM.status === 'wait' ? `MATCH STARTS WHEN ${more} MORE PLAYER${more > 1 ? 'S JOIN' : ' JOINS'}${WARM.online > WARM.n ? ` · ${WARM.online} ONLINE` : ''}` : 'SHOOT THE TARGETS WHILE WE CONNECT';
+  const key = st + '|' + sub + '|' + WARM.hits; if (key === WARM.hud) return; WARM.hud = key;
+  el.querySelector('.wS').textContent = st; el.querySelector('.wN').textContent = sub;
+  el.querySelector('.wH').textContent = WARM.hits ? `${WARM.hits} HIT${WARM.hits > 1 ? 'S' : ''}` : '';
+  el.classList.toggle('live', WARM.status === 'wait');
+}
+function warmToMatch() {                                                           // the server started the round: out of the warm-up, into the match
+  NET.on = true; NET.wait = false; warmExit(); if (running) endMatch(); matchOver = false;
+  track('net', { k: 'nbstart', m: NET.mode, n: netHumans() + 1 });
+  netRound();
+  const k = NET.mode === 'ffa' ? 'dm' : NET.mode; setTimeout(() => NET.on && FX.announce(`MATCH FOUND · ${MODE_NAME[k] || ''}`, 'objective'), 1800);
+}
+function netWaitMsg(m) {                                                           // the room has too few players (again): warm-up until someone joins
+  WARM.n = m.n; WARM.need = m.need; WARM.online = m.online;
+  if (WARM.on) { WARM.status = 'wait'; warmHud(true); return; }
+  const was = running && !matchOver; warmEnter('wait');
+  if (was) setTimeout(() => FX.announce('PLAYERS LEFT · WARM-UP UNTIL SOMEONE JOINS', 'objective'), 1200);
+}
+async function netNb({ room = '', mode: m0 = '' } = {}) {                         // no-bots PLAY: warm-up at once, join the busiest no-bots room
+  if (netNb.busy || (NET.ws && (NET.on || NET.wait))) return;
+  netNb.busy = true; unlockAudio();
+  const want = ['br', 'tdm', 'hill', 'ffa', 'gun'].includes(m0) ? m0 : brOn() ? 'br' : hillOn() ? 'hill' : teamsOn() ? 'tdm' : gunOn() ? 'gun' : 'ffa';
+  if (!WARM.on) warmEnter('connecting'); else if (WARM.status !== 'wait') WARM.status = 'connecting';
+  try {
+    const name = (await crazy.username()) || store.get('sz_name', '');
+    const go = () => NET.connect(mpUrl(), { mode: want, name, room, dev: IS_TOUCH ? 'm' : 'd', nb: 1, quick: room ? 0 : 1 });
+    try { await go(); } catch (e) {                                                // a sleeping free-plan server: wake it (quietly, the warm-up keeps going)
+      if ((e?.message !== 'timeout' && e?.message !== 'closed') || navigator.onLine === false) throw e;
+      if (!(await netWake({ off: !WARM.on, quiet: true }))) throw e;
+      WARM.status = 'connecting'; await go();
+    }
+    if (!WARM.on) { NET.close(); return; }                                         // left to the lobby meanwhile
+    NET.handler = netOnMsg; WARM.need = NET.need || 2; WARM.n = netHumans() + 1;
+    track('net', { k: 'nbjoin', m: NET.mode, st: NET.state, n: WARM.n, inv: room ? 1 : 0 });
+    crazy.room(NET.room, NET.joinable, NET.mode);
+    if (NET.state === 'wait') warmEnter('wait'); else warmToMatch();
+  } catch (e) {
+    track('net', { k: 'nbfail', m: String(e?.message || e).slice(0, 40) });
+    if (!/^(timeout|closed|full|version)$/.test(e?.message || '')) { errors.push('netNb: ' + (e?.message || e)); console.error(e); }
+    NET.close(); if (WARM.on) { WARM.status = 'down'; WARM.retryT = e?.message === 'version' ? 0 : 15; warmHud(true); }
+  } finally { netNb.busy = false; }
+}
 function netQuit(why) { netLeave(); if (running || matchOver) { endMatch(); openLobby(); } FX.announce(why, 'objective'); }
 function netSetup() {                                                              // dmSetup for an online round
   DM.br = NET.mode === 'br'; document.body.classList.toggle('br', DM.br); brClear();
@@ -2946,6 +3075,15 @@ function netMyKill(v, head) {                                                   
   killTick(head, null); matchXP.kills += META.XP.kill; if (head) matchXP.heads += META.XP.head; sfx.kill(stats.kills, head);
 }
 function netOnMsg(m) {
+  if (m.t === 'jn') { NET.joinable = m.j; crazy.room(NET.room, m.j, NET.mode); return; }
+  if (m.t === 'wait') { netWaitMsg(m); return; }
+  if (m.t === 'round' && WARM.on) { warmToMatch(); return; }
+  if (m.t === 'closed' && NOBOTS) {                                                 // no-bots build: back to (or stay in) the warm-up and reconnect from there
+    if (!(running || paused || matchOver || WARM.on)) return;
+    track('net', { k: 'lost', m: NET.mode, w: WARM.on ? 1 : 0 }); const was = running && !WARM.on;
+    netLeave(); warmEnter('down'); WARM.retryT = 2; if (was) setTimeout(() => FX.announce('CONNECTION LOST · RECONNECTING', 'objective'), 900);
+    return;
+  }
   if (m.t === 'closed') {                                                           // dropped: rejoin a match of the same mode once (not back to the menu), else the menu
     if (!(running || paused || matchOver)) return;
     const t = performance.now(); track('net', { k: 'lost', m: NET.mode, br: DM.br ? DR.st || 'ground' : '' });
@@ -3061,7 +3199,7 @@ window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return D
   brReach() { const T = new THREE.Vector3(116, 0.1, 128); return (map.regions || []).map(r => { const d = DM_MAPS.find(q => q.id === r.id), out = []; for (const [fx, fz] of [[0.5, 0.5], [0.3, 0.5], [0.7, 0.5]]) { const p = new THREE.Vector3(r.x0 + d.w * fx, 0.5, r.z0 + d.d * fz), path = world.findPath(p, T); let ex = null; if (path) for (const q of path) if (q.x < r.x0 || q.x > r.x0 + d.w || q.z < r.z0 || q.z > r.z0 + d.d) { ex = [Math.round(q.x), Math.round(q.z)]; break; } out.push(path ? { n: path.length, ex, end: [Math.round(path.at(-1).x), Math.round(path.at(-1).z)] } : null); } return [r.id, out]; }); },
   get mapInfo() { return map && { br: !!map.br, pois: map.pois, regions: map.regions?.map(r => { let n = 0, g = 0; r.objs[0].traverse(o => { if (o.isMesh) { n++; if (o.geometry.attributes.position) g++; } }); return [r.id, r.x0, r.z0, r.objs[0].visible, r.objs[0].parent === scene, n, g, r.objs[0].position.toArray()]; }) }; },
   get net() { const pz = [...enemies, ...allies].filter(e => e.net); return { on: NET.on, ready: !!NET.ready, host: NET.host, team: NET.team, me: NET.me, room: NET.room, mode: NET.mode, map: NET.map, ents: NET.ents.size, puppets: pz.length, livePuppets: pz.filter(e => e.alive && e.netOk).length, stuck: pz.filter(e => e.alive && !e.netOk && NET.ents.get(e.nid)?.buf.length).length, stuckInfo: pz.filter(e => e.alive && !e.netOk && NET.ents.get(e.nid)?.buf.length).map(e => { const n = NET.ents.get(e.nid); return [e.nid, n.bot, n.alive, n.buf[n.buf.length - 1]?.slice(1, 4)]; }), roster: DM.roster?.length || 0, aiBots: DM.roster?.filter(r => r.e?.alive).length || 0, score: { ...NET.score }, clock: NET.clock, ping: NET.ping, hill: DM.hillPos?.toArray(), hillOwn: NET.hillOwn }; },
-  netStart: (k = 'tdm') => { setModeKey(k); netStart(false, true); }, play: k => { setModeKey(k); playMatch(false); }, modeMenu, get modeKey() { return modeKey(); }, get br() { return { on: !!DM.br, near: BR.near ? BR.near.i : -1, prompt: BR.prompt || '', loot: BR.loot.length, taken: BR.loot.filter(o => o.taken).length, ar: BR.ar, place: BR.place, zone: NET.zone, alive: NET.alive, slots: W.slots.slice(), out: document.body.classList.contains('brOut') }; }, brLoot: () => BR.loot.map(o => [o.i, o.w || o.kind, +o.p.x.toFixed(1), +o.p.y.toFixed(1), +o.p.z.toFixed(1), o.taken, o.kind, o.rr | 0]), brRar: () => BR.rr | 0, netLeave: () => { netLeave(); openLobby(); }, netObj: id => { const e = netObj(id); return e && { pos: e.pos.toArray(), alive: e.alive, hp: e.hp, net: !!e.net, visible: e.root.visible }; }, NET,
+  netStart: (k = 'tdm') => { setModeKey(k); netStart(false, true); }, netNb: (k = 'tdm', o) => { setModeKey(k); return netNb(o); }, get warm() { return { on: WARM.on, status: WARM.status, n: WARM.n, need: WARM.need, hits: WARM.hits, targets: WARM.range?.n || 0, gun: W.slots[0], netOn: NET.on, wait: !!NET.wait, state: NET.state, room: NET.room, mode: NET.mode, joinable: NET.joinable }; }, warmShoot(i = 0) { const t = WARM.range?.targets[i]; if (!t) return false; t.board.getWorldPosition(_spG); const eye = camera.getWorldPosition(V()); const d = _spG.clone().sub(eye).normalize(); player.yaw = Math.atan2(-d.x, -d.z); player.pitch = Math.asin(d.y); return true; }, play: k => { setModeKey(k); playMatch(false); }, modeMenu, get modeKey() { return modeKey(); }, get br() { return { on: !!DM.br, near: BR.near ? BR.near.i : -1, prompt: BR.prompt || '', loot: BR.loot.length, taken: BR.loot.filter(o => o.taken).length, ar: BR.ar, place: BR.place, zone: NET.zone, alive: NET.alive, slots: W.slots.slice(), out: document.body.classList.contains('brOut') }; }, brLoot: () => BR.loot.map(o => [o.i, o.w || o.kind, +o.p.x.toFixed(1), +o.p.y.toFixed(1), +o.p.z.toFixed(1), o.taken, o.kind, o.rr | 0]), brRar: () => BR.rr | 0, netLeave: () => { netLeave(); openLobby(); }, netObj: id => { const e = netObj(id); return e && { pos: e.pos.toArray(), alive: e.alive, hp: e.hp, net: !!e.net, visible: e.root.visible }; }, NET,
   get state() { return { running, matchOver, clock, mission: mission?.id, hp: player.hp, shield: player.shield, pos: player.pos.toArray(), onGround: player.onGround, weapon: cur(), ammo: st() && { ...st() }, reloading: W.reloadT > 0, enemies: enemies.map(e => ({ type: e.type, alive: e.alive, hp: e.hp, state: e.state, pos: e.pos.toArray(), blind: e.blindT, revealed: e.revealT > 0 })), objective: { ...objective, charge: undefined }, zones: Object.fromEntries(Object.entries(zones).map(([k, v]) => [k, v.length])), picks, abilityCD: [...abilityCD], stats: { ...stats }, fps, end: $('end').classList.contains('show') ? $('endTitle').textContent : null }; },
   start: (i, o = {}) => startMission(i, o), openBriefing, openLobby, openShop, openPass, openProfile, META, doSpray, detonateBarrel, revive,
   get charm() { return charm; }, get sprays() { return sprays; },
@@ -3103,7 +3241,7 @@ const MODE_NAME = { br: 'BATTLE ROYALE', tdm: 'TEAM DEATHMATCH', hill: 'HOLD THE
 const PVP_MODES = [['br', 'BATTLE ROYALE', 'skull', 'UP TO 50 · LAST ONE STANDING'], ['tdm', 'TEAM DEATH MATCH', 'squad', 'TEAM VS TEAM · MOST KILLS'], ['hill', 'HOLD THE HILL', 'flag', 'TEAM VS TEAM · STAND IN THE ZONE'], ['dm', 'FREE FOR ALL', 'skull', 'EVERY KILL COUNTS'], ['gun', 'GUN RUN', 'assault-rifle', 'EVERY KILL, A NEW GUN']];
 const modeList = () => onlineOn() ? PVP_MODES : PVP_MODES.filter(m => m[0] !== 'br');   // battle royale needs the server (offline builds: the other four)
 function setModeKey(k) { k = String(k).replace(/^o(br|tdm|hill|dm|gun)$/, '$1'); store.set('sz_br', k === 'br' ? 1 : 0); playMode = 'dm'; store.set('sz_mode', 'dm'); store.set('sz_teams', k === 'tdm' || k === 'hill' ? 1 : 0); store.set('sz_gun', k === 'gun' ? 1 : 0); store.set('sz_hill', k === 'hill' ? 1 : 0); }
-function playMatch(def = false) { if (onlineOn()) netStart(def); else dmStart(def); }   // every PLAY / rematch / mode switch: look for real players first
+function playMatch(def = false) { if (NOBOTS && onlineOn()) netNb(); else if (onlineOn()) netStart(def); else dmStart(def); }   // every PLAY / rematch / mode switch: look for real players first
 const SS = {}, mmss = s => { s = Math.max(0, Math.ceil(s)); return `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}`; };
 const BOT_W = { pistol: 'vex_p9', assault: 'ar7_lance', 'machine gun': 'hailstorm_mg', sniper: 'longshot_bolt' };
 function stripSetup() {
@@ -3232,7 +3370,15 @@ function modeMenu(on) {                                                         
   playMode = 'dm';                                                                // rebrand: arena modes only (story campaign cut)
   if (firstRun && playMode === 'dm' && RC.dmNewMaps && dmPreP) await Promise.race([dmPreP, new Promise(r => setTimeout(r, 8000))]);   // first launch goes straight into the arena, no lobby flash
   if (Q.has('brief')) openBriefing(); else if (!(firstRun && playMode === 'dm' && dmMapReady(DM_MAPS[DM.nextMap].id))) openLobby();
-  if (Q.has('onboard')) startOnboarding(true);
+  const inv = NOBOTS && onlineOn() && !TEST ? crazy.inviteRoom() : '', instant = NOBOTS && onlineOn() && !TEST && (!!inv || crazy.instantMP);
+  if (NOBOTS && onlineOn() && !TEST) crazy.onJoinRoom(p => {                      // Join / invite accepted from the CrazyGames UI while already in the game
+    if (!p.roomId || String(p.roomId) === NET.room) return; track('net', { k: 'joinroom' });
+    if (NET.ws) netLeave(); netNb({ room: String(p.roomId), mode: p.mode || '' });
+  });
+  if (instant) {                                                                  // opened from an invite / CG Instant Multiplayer: straight into that room
+    try { localStorage.setItem('sz_onboard_done', '1'); } catch { /* blocked */ }
+    track('net', { k: inv ? 'invite' : 'instant' }); netNb({ room: inv, mode: crazy.inviteMode() });
+  } else if (Q.has('onboard')) startOnboarding(true);
   else if (firstRun) {                                                            // first launch: straight into the mission-1 drill, no menus (CG load time = page open -> gameplayStart)
     try { localStorage.setItem('sz_onboard_done', '1'); } catch { /* blocked */ }
     selected = 0;                                                                // first click on the canvas grabs the mouse + unlocks audio

@@ -944,3 +944,23 @@ body.touch:has(#loading.show,#dmLoad) #rotateCard{display:none!important}
   body.touch #hud #feed>div{max-width:210px;font-size:14px!important;padding:4px 8px!important;gap:6px}
   body.touch #hud #feed>div>span:not(.fi){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
+
+/* ---------- warm-up (no-bots online build): status card top-centre, NEXT GUN button ---------- */
+body.warm #hud #sStrip,body.warm #hud #dmBar,body.warm #hud #objp,body.warm #hud #dmBoard,body.warm #hud #thr{display:none!important}
+#warmBox{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:12;display:flex;flex-direction:column;align-items:center;gap:4px;pointer-events:none;
+  font-family:'Barlow Condensed','Arial Narrow',Impact,sans-serif;font-style:normal;color:#fff;text-align:center;text-shadow:0 2px 0 rgba(0,0,0,.55)}
+#warmBox .wTop{display:flex;align-items:center;gap:8px;transform:skewX(-8deg);background:#15171c;border:3px solid #000;box-shadow:3px 3px 0 #000;padding:3px 16px 2px}
+#warmBox .wT{font-weight:800;font-size:28px;letter-spacing:.04em;color:#ffd23b;transform:skewX(8deg)}
+#warmBox .wH{font-weight:800;font-size:18px;color:#2dd4e4;transform:skewX(8deg)}
+#warmBox .wH:empty{display:none}
+#warmBox .wS{font-weight:800;font-size:19px;letter-spacing:.05em;background:rgba(10,12,18,.72);padding:2px 12px;border-radius:2px}
+#warmBox.live .wS::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:#2fd07a;margin-right:8px;vertical-align:1px;animation:warmDot 1.2s ease-in-out infinite}
+#warmBox .wN{font-weight:700;font-size:14px;letter-spacing:.06em;color:#ffe9a0}
+#warmBox .wG{pointer-events:auto;margin-top:6px;display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px;transform:skewX(-8deg);cursor:pointer;
+  background:linear-gradient(180deg,#fff3ad 0%,#ffc928 52%,#d98a0a 100%);border:3px solid #000;box-shadow:3px 3px 0 #000;color:#111;font:800 17px/1 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.05em;font-style:normal}
+#warmBox .wG>span{transform:skewX(8deg)}
+#warmBox .wG>i{transform:skewX(8deg);font-style:normal;background:#111;color:#ffd23b;border-radius:3px;padding:2px 6px;font-size:14px}
+#warmBox .wG:active{transform:skewX(-8deg) translate(2px,2px);box-shadow:1px 1px 0 #000}
+body.touch #warmBox .wG>i{display:none}
+@media (max-height:500px){#warmBox{top:6px;gap:2px}#warmBox .wT{font-size:22px}#warmBox .wS{font-size:15px}#warmBox .wN{font-size:12px}#warmBox .wG{height:30px;font-size:15px;margin-top:3px}}
+@keyframes warmDot{50%{opacity:.25}}

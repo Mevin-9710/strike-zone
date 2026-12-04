@@ -1,7 +1,7 @@
 // CrazyGames SDK v3 wrapper. Every call is a safe no-op when the SDK is absent (local dev, ?test=1, blocked script).
 // Hooks: crazy.init(), loading(on), gameplay(on), happy(), midgame(), rewarded(onDone), onAd(cb) for mute/pause.
 let MIN_AD_GAP = 180000;           // midgame ads at most every 3 min (the SDK also enforces its own cooldown)
-const KEYS = ['sz_audio', 'sz_loadout', 'sz_profile', 'sz_progress', 'sz_settings', 'sz_tutorial_done', 'sz_onboard_done', 'sz_daily', 'sz_surv_best', 'sz_parts', 'sz_login', 'sz_quests', 'sz_dm_best', 'sz_dm_played', 'sz_dm_level', 'sz_mode', 'sz_days', 'sz_gifts'];
+const KEYS = ['sz_name', 'sz_br', 'sz_gun', 'sz_hill', 'sz_teams', 'sz_dm_losses', 'sz_fb_done', 'sz_audio', 'sz_loadout', 'sz_profile', 'sz_progress', 'sz_settings', 'sz_tutorial_done', 'sz_onboard_done', 'sz_daily', 'sz_surv_best', 'sz_parts', 'sz_login', 'sz_quests', 'sz_dm_best', 'sz_dm_played', 'sz_dm_level', 'sz_mode', 'sz_days', 'sz_gifts'];
 import { track } from './telemetry.js';
 let muteCb = null, S = null, lastAd = 0, gsSent = false, adsArmed = false, adHook = () => {}, playing = false, inAd = false;
 
@@ -47,13 +47,20 @@ export const crazy = {
   // online play: the CrazyGames username (shown above your player), invite links and room info for the CG multiplayer features
   async username() { try { const u = S ? await S.user.getUser() : null; return u?.username || ''; } catch (e) { return ''; } },
   inviteRoom() { return safe(s => s.game.getInviteParam?.('roomId')) || new URLSearchParams(location.search).get('room') || ''; },
-  room(id, joinable = true) {
+  inviteMode() { return safe(s => s.game.getInviteParam?.('mode')) || new URLSearchParams(location.search).get('rmode') || ''; },
+  // CrazyGames "Instant Multiplayer": the player came from a multiplayer entry point and should go straight into a joinable room
+  get instantMP() { return !!safe(s => s.game.isInstantMultiplayer ?? s.game.isInstantJoin); },
+  // Room data (updateRoom / leftRoom): the CG UI shows friends where you are and lets them join or invite. joinable: false when full,
+  // when the BR drop is over or the round is nearly done (the server says so). Invite params carry the mode: a room id alone
+  // can't be joined (the server matches a room by mode + id).
+  room(id, joinable = true, mode = '') {
     safe(s => {
-      if (!id) { s.game.leftRoom?.(); s.game.hideInviteButton?.(); return; }
-      s.game.updateRoom?.({ roomId: id, isJoinable: joinable, inviteParams: { roomId: id } });
-      s.game.showInviteButton?.({ roomId: id });
+      if (!id) { s.game.leftRoom?.(); return; }
+      s.game.updateRoom?.({ roomId: id, isJoinable: !!joinable, inviteParams: mode ? { roomId: id, mode } : { roomId: id } });
     });
   },
+  // a player already in the game accepted an invite / clicked Join in the CG UI: cb({ roomId, mode }) (no page reload needed)
+  onJoinRoom(cb) { safe(s => s.game.addJoinRoomListener?.(p => cb(p || {}))); },
   // resolves when the ad (if any) is over; never rejects. Skips if an ad ran < 3 min ago or SDK absent.
   midgame() {
     if (!S || inAd || !adsArmed || Date.now() - lastAd < MIN_AD_GAP) return Promise.resolve();
