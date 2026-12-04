@@ -32,6 +32,7 @@ const BR_MAP = 4;                                      // map index the client r
 if (process.env.ROUND_TIME) for (const m of Object.values(MODES)) m.time = Number(process.env.ROUND_TIME);   // tests: short rounds
 const MAPS = 4;                                        // the four Blastline arenas (world/dm-maps.js order)
 const END_PAUSE = Number(process.env.END_PAUSE || 12);                                  // seconds on the end screen before the same room starts the next round
+const NB_MIN = Number(process.env.NB_MIN || 2);     // no-bots rooms (the CrazyGames build): a round starts once this many real players are in
 const JOIN_CUTOFF = 45;                                // a new player is not put into a round with less than this many seconds left
 const HILL = { radius: 5, rate: 1 };
 const BOT_NAMES = ['VIPER', 'ROOK', 'GHOST', 'NOMAD', 'HEX', 'BRAVO', 'KILO', 'RAZOR', 'SABLE', 'ONYX', 'WRAITH', 'JINX', 'FLINT', 'MANTIS', 'COBALT', 'EMBER'];
@@ -83,9 +84,9 @@ const pub = e => ({ id: e.id, sl: e.sl, bot: e.bot, team: e.team, name: e.name, 
 
 // ---------- rooms ----------
 function takeSlot(r) { for (let i = 0; i < 255; i++) if (!r.slots.has(i)) { r.slots.add(i); return i; } return 255; }   // room-local id used in snapshots (1 byte)
-function makeRoom(mode, priv = false) {
-  const r = { id: (nextRoom++).toString(36) + Math.random().toString(36).slice(2, 6), mode, cfg: MODES[mode], priv, ents: new Map(), host: 0,
-    state: 'play', map: mode === 'br' ? BR_MAP : (Math.random() * MAPS) | 0, t0: now(), clock: MODES[mode].time, score: { A: 0, B: 0 }, endT: 0, hill: null, hillOwn: '', hillAcc: 0, botSeq: 0, round: 1, slots: new Set() };
+function makeRoom(mode, priv = false, nb = false) {
+  const r = { id: (nextRoom++).toString(36) + Math.random().toString(36).slice(2, 6), mode, cfg: MODES[mode], priv, nb, ents: new Map(), host: 0,
+    state: nb ? 'wait' : 'play', map: mode === 'br' ? BR_MAP : (Math.random() * MAPS) | 0, t0: now(), clock: MODES[mode].time, score: { A: 0, B: 0 }, endT: 0, hill: null, hillOwn: '', hillAcc: 0, botSeq: 0, round: 1, slots: new Set() };
   if (mode === 'br') brReset(r);
   rooms.set(r.id, r); fill(r); return r;
 }
@@ -132,6 +133,7 @@ function addBot(r, team, like) {
 function removeEnt(r, e) { for (const o of r.ents.values()) o.seen?.delete(e.id); r.ents.delete(e.id); r.slots.delete(e.sl); broadcast(r, { t: 'del', id: e.id }); }
 // bot fill: each team always has `size/2` members; humans push bots out, leaving humans are replaced by bots
 function fill(r) {
+  if (r.nb) return;                                                                   // no-bots room: real players only
   if (isBr(r)) {                                                                       // BR: humans + bots = size, but only while the drop window is open
     if (!brOpen(r)) return;
     const bots = [...r.ents.values()].filter(e => e.bot); let need = r.cfg.size - humans(r).length - bots.length;
@@ -153,10 +155,10 @@ function fill(r) {
   }
 }
 function pickRoom(mode, roomId, noNew) {
-  if (roomId) { const r = rooms.get(roomId); if (r && r.mode === mode && humans(r).length < r.cfg.size) return r; }
+  if (roomId) { const r = rooms.get(roomId); if (r && !r.nb && r.mode === mode && humans(r).length < r.cfg.size) return r; }
   let best = null;
   for (const r of rooms.values()) {
-    if (r.mode !== mode || r.priv || humans(r).length >= r.cfg.size) continue;
+    if (r.mode !== mode || r.priv || r.nb || humans(r).length >= r.cfg.size) continue;
     if (r.state !== 'play' || r.clock < JOIN_CUTOFF) continue;                       // not into an end screen: the client would sit in a dead round
     if (isBr(r) && !brOpen(r)) continue;                                               // BR: no joining once the drop is over
     if (!best || humans(r).length > humans(best).length) best = r;                   // fill the busiest room first so people meet
@@ -174,10 +176,10 @@ function pickOther(mode, roomId) {                                              
 // battle royale matchmaking: an open drop, else a new BR (up to MAX_BR and the load budget), else a bot's place in a running BR,
 // else Team Deathmatch (or Hill), else full
 function pickBr(roomId) {
-  if (roomId) { const r = rooms.get(roomId); if (r && isBr(r) && brOpen(r) && humans(r).length < r.cfg.size) return { r }; }
+  if (roomId) { const r = rooms.get(roomId); if (r && !r.nb && isBr(r) && brOpen(r) && humans(r).length < r.cfg.size) return { r }; }
   let open = null, n = 0, take = null, tb = null, tbS = -1;
   for (const r of rooms.values()) {
-    if (!isBr(r) || r.priv) continue; n++;
+    if (!isBr(r) || r.priv || r.nb) continue; n++;
     if (brOpen(r)) { if (humans(r).length < r.cfg.size && (!open || humans(r).length > humans(open).length)) open = r; continue; }
     if (r.state !== 'play' || r.zone.ph > TAKE_PH || r.clock < JOIN_CUTOFF || aliveN(r) < TAKE_MIN_ALIVE) continue;
     const b = takeBot(r); if (b && b.s > tbS) { take = r; tb = b.e; tbS = b.s; }
@@ -199,7 +201,27 @@ function takeBot(r) {                                                           
   return best ? { e: best, s: bs } : null;
 }
 const playerCount = () => { let n = 0; for (const r of rooms.values()) for (const e of r.ents.values()) if (!e.bot) n++; return n; };
-function joinable(r) { return humans(r).length < r.cfg.size && !(r.state === 'play' && r.clock < JOIN_CUTOFF) && (!isBr(r) || brOpen(r)); }
+function joinable(r) { return humans(r).length < r.cfg.size && (r.state === 'wait' || (!(r.state === 'play' && r.clock < JOIN_CUTOFF) && (!isBr(r) || brOpen(r)))); }
+// no-bots matchmaking (CrazyGames build): the busiest joinable no-bots room of ANY mode (ties: the mode asked for), so the few
+// players online meet; a room by id (invite) when it can still be joined; else a new room of the wanted mode that waits for NB_MIN players
+function pickNb(want, roomId, quick) {
+  if (roomId) { const r = rooms.get(roomId); if (r && r.nb && !r.priv && joinable(r)) return { r }; }
+  if (!fits(want === 'br' ? COST_BR : COST_HUM)) return null;
+  let best = null, bs = -1;
+  for (const r of rooms.values()) {
+    if (!r.nb || r.priv || !joinable(r) || (!quick && r.mode !== want)) continue;
+    const sc = humans(r).length * 2 + (r.mode === want ? 1 : 0);
+    if (sc > bs) { bs = sc; best = r; }
+  }
+  return { r: best || makeRoom(want, false, true) };
+}
+function roomJn(r) { const j = joinable(r); if (j !== r.lastJ) { r.lastJ = j; broadcast(r, { t: 'jn', j }); } }   // joinable changed: clients update the CrazyGames room data
+function waitInfo(r) { return { t: 'wait', n: humans(r).length, need: NB_MIN, online: playerCount() }; }
+function toWait(r) {                                                                   // no-bots room down to one player: back to the warm-up until someone joins
+  if (r.state === 'wait') return;
+  r.state = 'wait'; r.clock = r.cfg.time; r.lastWN = -1;
+  log(`room ${r.id} waiting for players (${humans(r).length})`);
+}
 function setHost(r) {                                                                   // desktops first (they run the bot AI better), then the longest-connected
   const h = humans(r).sort((a, b) => (b.desk - a.desk) || (a.joinT - b.joinT))[0]; r.host = h ? h.id : 0;
   if (h) send(h.ws, { t: 'host', on: true });
@@ -214,7 +236,7 @@ function join(ws, m) {
   if (m.v !== VERSION) { send(ws, { t: 'err', why: 'version', need: VERSION }, true); ws.close(); return; }
   if (MAX_PLAYERS && playerCount() >= MAX_PLAYERS) { stats.full = (stats.full || 0) + 1; send(ws, { t: 'err', why: 'full' }, true); ws.close(); return; }
   const want = MODES[m.mode] ? m.mode : 'tdm', roomId = m.room ? String(m.room) : null;
-  const pk = process.env.LOADTEST && m.fresh ? { r: makeRoom(want) } : want === 'br' ? pickBr(roomId) : pickOther(want, roomId);   // loadtest: a room per group
+  const pk = m.nb ? pickNb(want, roomId, !!m.quick) : process.env.LOADTEST && m.fresh ? { r: makeRoom(want) } : want === 'br' ? pickBr(roomId) : pickOther(want, roomId);   // loadtest: a room per group
   if (!pk) { stats.full = (stats.full || 0) + 1; send(ws, { t: 'err', why: 'full' }, true); ws.close(); return; }
   const r = pk.r, mode = r.mode, bot = pk.bot;
   if (pk.note) stats.toTdm = (stats.toTdm || 0) + 1;
@@ -236,7 +258,7 @@ function join(ws, m) {
 }
 function sendWelcome(r, e, note, moved) {
   send(e.ws, { t: 'welcome', hz: TICK, you: e.id, team: e.team, room: r.id, mode: r.mode, map: r.map, round: r.round, host: r.host === e.id, clock: r.clock, state: r.state,
-    target: r.cfg.target, score: r.score, hill: r.hill, hillOwn: r.hillOwn, ents: [...r.ents.values()].map(pub), joinable: joinable(r), ...brInfo(r),
+    target: r.cfg.target, score: r.score, hill: r.hill, hillOwn: r.hillOwn, ents: [...r.ents.values()].map(pub), joinable: joinable(r), nb: r.nb ? 1 : 0, need: NB_MIN, ...brInfo(r),
     ...(note ? { note } : {}), ...(e.take ? { late: e.take } : {}), ...(moved ? { moved: 1 } : {}) });
   broadcast(r, { t: 'add', e: pub(e) }, e.id);
 }
@@ -265,7 +287,7 @@ function leave(ws) {
   const e = ws.ent, r = ws.room; if (!e || !r) return; ws.ent = null;
   removeEnt(r, e);
   if (!humans(r).length) { rooms.delete(r.id); log(`room ${r.id} closed`); return; }
-  if (isBr(r) && r.state === 'play' && !brOpen(r) && e.alive) {                       // BR quitter: a waiting player takes their place (same spot, health, armor), else a bot
+  if (isBr(r) && !r.nb && r.state === 'play' && !brOpen(r) && e.alive) {                       // BR quitter: a waiting player takes their place (same spot, health, armor), else a bot
     const like = { p: e.p.slice(), hp: e.hp, ar: e.ar || 0, k: e.k }, w = r.zone.ph <= TAKE_PH && r.clock >= JOIN_CUTOFF && aliveN(r) >= TAKE_MIN_ALIVE - 1 ? waiting(1)[0] : null;
     if (w) moveToBr(r, w, { p: like.p, hp: like.hp, ar: like.ar });
     else { const b = addBot(r, '', like); setPos(b, e.p[0], e.p[1], e.p[2], now()); stats.subs = (stats.subs || 0) + 1; }
@@ -348,6 +370,7 @@ function soloWinner(r) {                                                        
   return !l.length || !l[0].k || (l[1] && l[1].k === l[0].k && l[1].d === l[0].d) ? 0 : l[0].id;
 }
 function newRound(r) {
+  if (r.nb && humans(r).length < NB_MIN) { toWait(r); return; }
   let m = (Math.random() * MAPS) | 0; if (MAPS > 1 && m === r.map) m = (m + 1) % MAPS; if (isBr(r)) m = BR_MAP;
   Object.assign(r, { state: 'play', map: m, t0: now(), clock: r.cfg.time, score: { A: 0, B: 0 }, hill: null, hillOwn: '', hillAcc: 0, round: r.round + 1, fillDone: false });
   if (isBr(r)) { brReset(r); for (const e of [...r.ents.values()]) if (e.bot) { r.ents.delete(e.id); r.slots.delete(e.sl); } fill(r); }
@@ -496,6 +519,13 @@ function tick(t, dt) {
 function tickRooms(t, dt) {
   for (const r of rooms.values()) {
     for (const e of humans(r)) if (t - e.lastMsg > 30) { log(`timeout ${e.name}`); e.ws.terminate(); }
+    if (r.nb) {                                                                        // no-bots room: start at NB_MIN players, back to waiting below it
+      const n = humans(r).length;
+      if (r.state === 'wait') { if (n >= NB_MIN) newRound(r); else if (n !== r.lastWN) { r.lastWN = n; broadcast(r, waitInfo(r)); } }
+      else if (r.state === 'play' && n < NB_MIN && (!isBr(r) || brOpen(r))) { toWait(r); broadcast(r, waitInfo(r)); r.lastWN = n; }
+      if (r.state === 'wait') { roomJn(r); continue; }
+    }
+    roomJn(r);
     if (r.state === 'play') {
       r.clock = Math.max(0, r.cfg.time - (t - r.t0));
       hillTick(r, dt);
@@ -647,7 +677,7 @@ function log(s) { if (!process.env.QUIET) console.log(new Date().toISOString().s
 const srv = http.createServer((req, res) => {
   const n = [...rooms.values()].reduce((a, r) => a + humans(r).length, 0);
   res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
-  const body = { ok: true, v: VERSION, players: n, rooms: rooms.size, load: Math.round(load()), loadMax: LOAD_MAX || null };
+  const body = { ok: true, v: VERSION, players: n, nb: [...rooms.values()].reduce((a, r) => a + (r.nb ? humans(r).length : 0), 0), rooms: rooms.size, load: Math.round(load()), loadMax: LOAD_MAX || null };
   if (req.url === '/stats') Object.assign(body, { ents: [...rooms.values()].reduce((a, r) => a + r.ents.size, 0), ...stats, sockOut: sockBytes(), outBy, mem: Math.round(process.memoryUsage().rss / 1e6) });
   res.end(JSON.stringify(body));
 });

@@ -41,7 +41,7 @@ export function createNet() {
         let ws; try { ws = new WebSocket(url); } catch (e) { rej(e); return; }
         N.ws = ws; let done = false;
         const to = setTimeout(() => { if (!done) { done = true; rej(new Error('timeout')); try { ws.close(); } catch { /* closed */ } } }, 6000);
-        ws.onopen = () => ws.send(JSON.stringify({ t: 'join', v: NET_VERSION, mode: opts.mode, name: opts.name, room: opts.room || '', dev: opts.dev || 'd', mv: 1 }));   // mv: this client can be moved into a BR when a slot opens
+        ws.onopen = () => ws.send(JSON.stringify({ t: 'join', v: NET_VERSION, mode: opts.mode, name: opts.name, room: opts.room || '', dev: opts.dev || 'd', mv: 1, nb: opts.nb ? 1 : 0, quick: opts.quick ? 1 : 0 }));   // nb: no-bots room (CrazyGames build), quick: any mode   // mv: this client can be moved into a BR when a slot opens
         ws.binaryType = 'arraybuffer';
         ws.onmessage = ev => {
           if (typeof ev.data === 'string') { N.bytes += ev.data.length; onText(ev.data); return; }
@@ -62,11 +62,11 @@ export function createNet() {
           else track(m);
           N.handler(m);
         };
-        ws.onclose = () => { clearInterval(ws.ka); const was = N.ws === ws; if (was) { N.ws = null; if (N.on) N.handler({ t: 'closed' }); N.on = false; } if (!done) { done = true; clearTimeout(to); rej(new Error('closed')); } };
+        ws.onclose = () => { clearInterval(ws.ka); const was = N.ws === ws; if (was) { N.ws = null; if (N.on || N.wait) N.handler({ t: 'closed' }); N.on = false; N.wait = false; } if (!done) { done = true; clearTimeout(to); rej(new Error('closed')); } };
         ws.onerror = () => {};
       });
     },
-    close() { N.on = false; if (N.ws) { const w = N.ws; N.ws = null; clearInterval(w.ka); try { w.close(); } catch { /* already closed */ } } N.ents.clear(); N.slots.length = 0; },
+    close() { N.on = false; N.wait = false; if (N.ws) { const w = N.ws; N.ws = null; clearInterval(w.ka); try { w.close(); } catch { /* already closed */ } } N.ents.clear(); N.slots.length = 0; },
     send(m) { if (N.ws && N.ws.readyState === 1) N.ws.send(JSON.stringify(m)); },
     // my state, 20 Hz, binary (layout: server/server.mjs "binary uploads"); also remembers where I am for the interpolation delay
     sendState(t, p, yaw, pitch, speed, w, alive) {
@@ -141,7 +141,7 @@ export function createNet() {
   function setEnts(list) { N.ents.clear(); N.slots.length = 0; for (const e of list) { const o = ent(e); N.ents.set(e.id, o); N.slots[e.sl] = o; } }
   function welcome(m) {
     if (m.hz > 0) TICK = 1 / m.hz;
-    Object.assign(N, { on: true, me: m.you, team: m.team, host: m.host, room: m.room, mode: m.mode, map: m.map, round: m.round, clock: m.clock, target: m.target, score: m.score, state: m.state, hill: m.hill, hillOwn: m.hillOwn || '', br: m.br || null, alive: m.br?.alive || 0, offOk: false, note: m.note || '', lateJoin: m.late || null });
+    Object.assign(N, { on: true, joinable: m.joinable !== false, need: m.need || 2, nb: !!m.nb, me: m.you, team: m.team, host: m.host, room: m.room, mode: m.mode, map: m.map, round: m.round, clock: m.clock, target: m.target, score: m.score, state: m.state, hill: m.hill, hillOwn: m.hillOwn || '', br: m.br || null, alive: m.br?.alive || 0, offOk: false, note: m.note || '', lateJoin: m.late || null });
     zoneFrom(m.br); setEnts(m.ents);
   }
   // binary snapshot (layout in server/server.mjs, "binary snapshots"): applies the deltas, fills the interpolation buffers
@@ -216,6 +216,7 @@ export function createNet() {
     else if (m.t === 'hill') N.hillOwn = m.own;
     else if (m.t === 'hillpos') N.hill = m.p;
     else if (m.t === 'end') { N.state = 'end'; N.score = m.score; }
+    else if (m.t === 'wait') N.state = 'wait';
     else if (m.t === 'round') { Object.assign(N, { state: 'play', map: m.map, round: m.round, clock: m.clock, target: m.target, score: { A: 0, B: 0 }, hill: null, hillOwn: '', br: m.br || null, alive: m.br?.alive || 0 }); zoneFrom(m.br); setEnts(m.ents); }
   }
   return N;
