@@ -23,7 +23,8 @@ const MODES = {
 };
 // battle royale zone: starts over the whole island, each phase waits, then shrinks to a smaller circle inside the last one
 const BR_C = 116, BR_R0 = 175, BR_DROP = Number(process.env.BR_DROP || 40);
-const BR_DMG = Number(process.env.BR_DMG || 0.5);                 // BR: every hit does half (fights last longer: a rifle needs ~8 body hits, ~15 through a full shield)
+const BR_DMG = Number(process.env.BR_DMG || 1);                   // BR: hits do the same damage as Team Deathmatch (4 rifle body hits from 100 HP, like TDM)
+const BR_AR_MAX = 50, BR_AR_SOAK = 0.5;                                 // BR shield: at most 50, takes half of each hit until gone (a full shield adds ~2 rifle hits)
 const DROP_I0 = 1000;                                                   // BR death boxes: loot indices from here (the seeded floor loot and chests are below)   // island centre/radius; humans can still join for BR_DROP s
 const ZONE = (process.env.ZONE_FAST ? [[8, 8, 110, 6], [6, 6, 70, 8], [6, 6, 40, 10], [5, 5, 18, 14], [5, 5, 3, 20]]
   : [[90, 60, 110, 2], [60, 50, 70, 4], [45, 45, 40, 6], [35, 35, 18, 9], [30, 30, 3, 14]]);   // [wait s, shrink s, radius m, damage/s outside]: last circle closes at 8 min of the 10-min round
@@ -116,7 +117,7 @@ function brZone(r, t, dt) {
     if ((e.p[0] - z.c[0]) ** 2 + (e.p[2] - z.c[1]) ** 2 <= z.r * z.r || e.p[1] < -20) { e.zAcc = 0; continue; }
     e.zAcc = (e.zAcc || 0) + dt * z.dps; if (e.zAcc < 1 && e.hp > e.zAcc) continue;
     const d = Math.min(e.hp, Math.floor(e.zAcc) || e.zAcc); e.zAcc -= d; e.hp = Math.max(0, e.hp - d);
-    sendDmg(r, { t: 'dmg', s: 0, v: e.id, d: Math.round(d), hp: Math.round(e.hp), hd: false, z: 1 }, e, null);
+    sendDmg(r, { t: 'dmg', s: 0, v: e.id, d: Math.round(d), hp: Math.round(e.hp), hd: false, z: 1, ar: Math.round(e.ar || 0) }, e, null);
     if (e.hp <= 0) kill(r, null, e, false);
   }
 }
@@ -300,7 +301,7 @@ function hit(r, from, m) {
   }
   if (m.w !== 'blast' && !losMap(r.map, s.p, v.p) && !(vp && losMap(r.map, s.p, vp))) return reject(s, 'wall');   // splash damage goes round corners; the victim may be where the shooter saw them
   s.lastHit = t; stats.hits++;
-  if (isBr(r)) { d *= BR_DMG; if (v.ar > 0) { const soak = Math.min(v.ar, d); v.ar -= soak; d -= soak; } }   // BR: slower fights; the shield takes whole hits until it is gone
+  if (isBr(r)) { d *= BR_DMG; if (v.ar > 0) { const soak = Math.min(v.ar, d * BR_AR_SOAK); v.ar -= soak; d -= soak; } }   // BR: TDM damage; the shield takes half of each hit until it is gone
   v.hp = Math.max(0, v.hp - d); v.hurtT = t;
   const head = !!m.hd;
   sendDmg(r, { t: 'dmg', s: s.id, v: v.id, d: Math.round(d), hp: Math.round(v.hp), hd: head, ar: Math.round(v.ar || 0) }, v, s);
@@ -470,8 +471,8 @@ function onMsg(ws, raw, bin) {
       const i = m.i | 0; if (!isBr(r) || r.state !== 'play' || r.taken.has(i) || i < 0 || i > 2000 || (i >= DROP_I0 && !r.drops.some(d => d[0] === i))) break;
       const by = m.s && m.s !== e.id ? r.ents.get(m.s) : e; if (!by || !by.alive || (by !== e && !(by.bot && e.id === r.host))) break;
       r.taken.add(i);
-      if (m.k === 'med') by.hp = Math.min(100, by.hp + 50); else if (m.k === 'armor') by.ar = Math.min(100, by.ar + 50);
-      else if (m.k === 'chest') by.ar = Math.min(100, by.ar + 25);                      // chest: a good gun (client) + 25 shield
+      if (m.k === 'med') by.hp = Math.min(100, by.hp + 50); else if (m.k === 'armor') by.ar = Math.min(BR_AR_MAX, by.ar + 50);
+      else if (m.k === 'chest') by.ar = Math.min(BR_AR_MAX, by.ar + 25);                      // chest: a good gun (client) + 25 shield
       else if (m.k === 'box') by.hp = Math.min(100, by.hp + 30);                        // death box: their gun (client) + 30 health
       if ((m.k === 'gun' || m.k === 'chest' || m.k === 'box') && WPN[m.w] && (!by.bw || (m.rr | 0) >= (by.rr | 0))) { by.bw = m.w; by.rr = Math.max(0, Math.min(4, m.rr | 0)); }   // best gun so far: what their death box holds
       broadcast(r, { t: 'took', i, by: by.id, hp: Math.round(by.hp), ar: Math.round(by.ar) });
