@@ -809,3 +809,9 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Quality: Auto can now climb to shadows (level 2) after 4 s at >= 56 FPS (phones get 1x pixels + 1024 shadow map); when slow it drops resolution a little, then shadows, then more resolution; stops retrying shadows after 2 drops.
 - Phone/UI sweep (tools/shots_phone.cjs, 667x375, 740x360, 844x390, upright, DESK=1 907x510): scoreboard re-played its fade-in twice a second (looked half transparent) -> no replay on refresh; key hints hidden on touch (1-4 on the death card, (M), mouse sensitivity, "Hold TAB"); mode menu in the no-bots build says real players only (it said bots fill in).
 - Tests: run.cjs 120/123 (charm, spray, v28 boost: known), new tests/fast_boot.cjs 4/4, mp_nobots 15/15, mp_pvp 13/13.
+
+## 2026-12-05 · Separate PC and mobile CrazyGames builds (Mevin: "2 builds, separate games for pc and mobile")
+- `PLATFORM=desktop|mobile bash tools/build_dist.sh` sets `window.BLASTLINE_PLATFORM`; `game/touch.js isTouchDevice()` uses it instead of guessing from touch (CG docs warn touch detection shows phone controls on touch laptops). Safety net: desktop build on a phone with no mouse still gets touch controls; mobile build on a PC with no touch screen gets mouse + keyboard. `?desk` forces desktop controls for testing.
+- Desktop build drops the phone-only "turn sideways" card. Telemetry `page` event carries `pf` so the two listings can be told apart. Unset PLATFORM = the old one-for-all build.
+- Both builds: online (Render server), no bots, same server pool, so PC and phone players still meet in matches.
+- Checked in Chromium: desktop build on desktop = mouse UI, mobile build on Pixel 7 landscape = touch UI, both 0 page errors. Tests: run.cjs 119/123 (charm, spray, v28 boost known; v30.1 TDM spawn sightline random, untouched by this change).
