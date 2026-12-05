@@ -822,3 +822,9 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Nav: fine 1 m grid on the core, 4 m coarse grid on the ring (`buildNav(..., { coarse })`), stitched at the seam. Loot (46 chests + 400 floor) also spawns on the mountains. Bot landing / spawn spacing 70 m (was 40 m).
 - Storm starts at 330 m (was 175 m), one extra phase (200 m), BR round 12 min (was 10), last circle closes ~9.6 min. Drop ship 15 m/s on a longer line (ride ~31 s).
 - Cost: BR load ~+0.6 s headless (nav ~+0.3 s), draw calls in view 135 -> ~210.
+## 2026-12-05 · Online hits through walls (Mevin: "others can hit me through walls")
+- The server already refused wall hits (`server/los.mjs`) but too loosely: 0.5-10% of shooter/victim pairs fully hidden behind walls still passed (Island Ring worst).
+- Causes: every collider was trimmed 0.35 m, which opened slits at each joint of walls built from touching boxes; shoulder points 0.45 m out could sit inside a wall the victim hugged, and a box holding a target point was skipped; the grid walk sampled every 1.5 m and could skip a cell corner.
+- Fix: no trimming (the victim is already rewound to what the shooter saw), shoulders 0.3 m (inside the hit capsule), target points inside a box are dropped instead of switching the box off, exact grid walk (DDA). Eye 1.5 -> 1.75 m (the real camera height; arena 1 refused 6% of visible hits over chest-high walls). Victim rewind (`posAt`) now blends between uploads instead of taking the older one.
+- Result (tests/los.cjs, fixed sample): hidden pairs accepted 0% on all 5 maps; visible pairs refused 0.2-3%; ~2 us per check.
+- Tests: los.cjs 11/11, mp_solo 17/17, mp 16/16 (one earlier run 14/16: host killed by a bot mid-check, passed on rerun), br 17/19 (bot loot + LOS-hits check fail on main too). Server-only change; ships when merged to main (Render redeploys).
