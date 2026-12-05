@@ -67,6 +67,18 @@ if [ "$MP" != 0 ] && [ -n "$MP" ]; then
   grep -q BLASTLINE_MP dist/index.html || { echo 'BLASTLINE_MP not injected' >&2; exit 1; }
   echo "online server: $MP${EXTRA:+ (no bots)}"
 else echo 'online: off (offline build)'; fi
+# Dec 5 split builds: PLATFORM=desktop|mobile makes a one-platform build for its own CrazyGames listing (game/touch.js).
+# Unset = one build that picks controls from the device (the web build and the original CG entry).
+PF="${PLATFORM-}"
+if [ -n "$PF" ]; then
+  case "$PF" in desktop|mobile) ;; *) echo "PLATFORM must be desktop or mobile" >&2; exit 1;; esac
+  python3 -c 'import sys;p="dist/index.html";h=open(p).read();open(p,"w").write(h.replace("<head>","<head><script>window.BLASTLINE_PLATFORM=\""+sys.argv[1]+"\"</script>",1))' "$PF"
+  if [ "$PF" = desktop ]; then
+    # no phone-only overlay in the PC build
+    python3 -c 'import re;p="dist/index.html";h=open(p).read();h2=re.sub(r"<div id=\"rotateCard\".*?</div>","",h,count=1,flags=re.S);assert h2!=h;open(p,"w").write(h2)'
+  fi
+  echo "platform: $PF"
+fi
 # Dec 5: one stylesheet instead of four (fewer requests before the first frame)
 python3 - <<'PY'
 import re

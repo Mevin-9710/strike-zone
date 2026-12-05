@@ -1,7 +1,17 @@
 // Touch controls (phones in landscape + tablets): floating move stick on the left half, drag to look on the
 // right half, minimal buttons. The game reads the state each frame; pulses (jump, ability, swap) are consumed.
-export const isTouchDevice = () => new URLSearchParams(location.search).has('touch') ||
-  (matchMedia('(pointer: coarse)').matches && ('ontouchstart' in window || navigator.maxTouchPoints > 0));
+// Dec 5: split CrazyGames builds. tools/build_dist.sh PLATFORM=desktop|mobile sets window.BLASTLINE_PLATFORM, which
+// fixes the control scheme instead of guessing from touch (CG: touch detection shows phone controls on touch laptops).
+// Safety net only: a desktop build on a phone with no mouse still gets touch controls, and a mobile build on a PC
+// with no touch screen still gets mouse + keyboard, so neither is ever unplayable.
+const touchy = () => matchMedia('(pointer: coarse)').matches && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+export const isTouchDevice = () => {
+  const q = new URLSearchParams(location.search); if (q.has('touch')) return true; if (q.has('desk')) return false;
+  const pf = window.BLASTLINE_PLATFORM;
+  if (pf === 'desktop') return touchy() && !matchMedia('(any-pointer: fine)').matches;
+  if (pf === 'mobile') return 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  return touchy();
+};
 
 export class TouchControls {
   constructor(root, settings) {
