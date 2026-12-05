@@ -944,7 +944,16 @@ body.touch:has(#loading.show,#dmLoad) #rotateCard{display:none!important}
 @media (orientation:landscape){
   body.touch #hud #feed>div{max-width:210px;font-size:14px!important;padding:4px 8px!important;gap:6px}
   body.touch #hud #feed>div>span:not(.fi){min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  /* 6. (5 Dec) The feed still sat on top of the right score box (38 ALIVE / RED) on phones up to ~930 px wide:
+        it now starts under the score strip (strip ends at ~50 artboard px), clear of the aim button on its right.
+        Rows were capped at 5; phones show the newest 3 so the list stops above the reload button. */
+  body.touch #hud #feed{top:58px!important}
+  body.touch #hud #feed>div:nth-child(n+4){display:none!important}
 }
+/* 7. (5 Dec) Phone BR timer read "ZONE CLOSING 0:33" in a box too narrow for it, cut on both sides.
+      The subtitle under it already says ZONE CLOSING, so phones show just the time (still red when low). */
+body.touch #hud #sStrip .sT.zc::before{content:none}
+body.touch #hud #sStrip .sT.zc{color:#ff6b6b}
 
 /* ---------- warm-up (no-bots online build): status card top-centre, NEXT GUN button ---------- */
 body.warm #hud #sStrip,body.warm #hud #dmBar,body.warm #hud #objp,body.warm #hud #dmBoard,body.warm #hud #thr{display:none!important}

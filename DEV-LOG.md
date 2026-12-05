@@ -828,3 +828,8 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Fix: no trimming (the victim is already rewound to what the shooter saw), shoulders 0.3 m (inside the hit capsule), target points inside a box are dropped instead of switching the box off, exact grid walk (DDA). Eye 1.5 -> 1.75 m (the real camera height; arena 1 refused 6% of visible hits over chest-high walls). Victim rewind (`posAt`) now blends between uploads instead of taking the older one.
 - Result (tests/los.cjs, fixed sample): hidden pairs accepted 0% on all 5 maps; visible pairs refused 0.2-3%; ~2 us per check.
 - Tests: los.cjs 11/11, mp_solo 17/17, mp 16/16 (one earlier run 14/16: host killed by a bot mid-check, passed on rerun), br 17/19 (bot loot + LOS-hits check fail on main too). Server-only change; ships when merged to main (Render redeploys).
+
+## 2026-12-05 · Phone top HUD: zone timer cut off, kill feed over ALIVE (Mevin: "the zone text is cut off")
+- BR on landscape phones showed "ZONE CLOSING 0:33" in the centre box, wider than the box, so both ends were cut. The subtitle under it already says ZONE CLOSING, so phones (`body.touch`) now show just the time, in red while the zone closes. Desktop keeps the long label.
+- The kill feed (top right, right:70) overlapped the right score box (38 ALIVE / RED / TARGET) on every phone from 667 to 932 px wide, in all modes. On landscape phones it now starts under the score strip (top 58 artboard px) and shows the newest 3 rows (was 5) so it ends above the reload button.
+- CSS only (bl2.css sections 6 and 7). Checked BR at 667x375, 740x360, 780x343 (Mevin's phone), 844x390, 915x412, 932x430 and TDM / FFA / Gun Run / Hold the Hill at 780x343.
