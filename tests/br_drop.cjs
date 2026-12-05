@@ -60,7 +60,7 @@ const shot = (pg, n) => SHOTS ? pg.screenshot({ path: path.join(SHOTS, n + '.png
     // bots ride and jump too: count the ones the phone sees in the air while it still rides (the drop is long, so sample now too)
     const botsInAir = () => B.pg.evaluate(() => __game.drop.st === 'ride' ? __game.drop.air.filter(x => !x[1]).length : 0);
     let botsAir = await botsInAir();
-    ok = await until(A.pg, () => __game.drop.st === 'glide' && __game.drop.glider, null, 25000);
+    ok = await until(A.pg, () => __game.drop.st === 'glide' && __game.drop.glider, null, 35000);   // longer flight over the 456 m island
     a = await A.pg.evaluate(() => __game.drop);
     check('glider opens about 35 m above the ground', ok && a.agl <= 36 && a.agl > 5, JSON.stringify({ st: a.st, agl: a.agl, prompt: a.prompt }));
     await A.pg.evaluate(() => { __game.player.pitch = 0.9; }); await sleep(300); await shot(A.pg, 'drop_desk_glide_up');
