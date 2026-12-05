@@ -426,9 +426,11 @@ function capTime(e, ms) {                                                       
 const HIST = 32, REWIND_MAX = 0.6;
 function posAt(e, t, out) {                                                               // where e was at server time t (from its recent uploads)
   const h = e.hist; out[0] = e.p[0]; out[1] = e.p[1]; out[2] = e.p[2]; if (!h) return out;
-  let best = -1, bt = -1e9;
-  for (let k = 0; k < HIST; k++) { const ht = h[k * 4]; if (ht && ht <= t && ht > bt) { bt = ht; best = k; } }   // newest sample at or before t
-  if (best >= 0) { out[0] = h[best * 4 + 1]; out[1] = h[best * 4 + 2]; out[2] = h[best * 4 + 3]; }
+  let best = -1, bt = -1e9, nx = -1, nt = 1e18;
+  for (let k = 0; k < HIST; k++) { const ht = h[k * 4]; if (!ht) continue; if (ht <= t) { if (ht > bt) { bt = ht; best = k; } } else if (ht < nt) { nt = ht; nx = k; } }   // samples either side of t
+  if (best < 0) return out;
+  const b = best * 4, u = nx >= 0 && nt > bt ? (t - bt) / (nt - bt) : 0, n = nx >= 0 ? nx * 4 : b;   // in between: blend, as the shooter's screen did
+  out[0] = h[b + 1] + (h[n + 1] - h[b + 1]) * u; out[1] = h[b + 2] + (h[n + 2] - h[b + 2]) * u; out[2] = h[b + 3] + (h[n + 3] - h[b + 3]) * u;
   return out;
 }
 const _vp = [0, 0, 0];
