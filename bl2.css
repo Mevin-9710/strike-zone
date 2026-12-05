@@ -419,6 +419,7 @@ body.brOut #hud::after{content:"";position:fixed;inset:0;box-shadow:inset 0 0 ca
 #hud #tabBoard{zoom:var(--b2-k);left:0!important;top:100px!important;width:1280px;transform:none!important;display:none;justify-content:center;align-items:flex-start;gap:20px!important;z-index:25;font-style:normal}
 #hud #tabBoard.show{display:flex}
 #tabBoard>.sbP,#tabBoard>.sbM{animation:b2-rise 180ms ease-out backwards}
+#tabBoard.live>.sbP,#tabBoard.live>.sbM{animation:none}   /* Dec 5: the 2x-a-second refresh used to replay the rise-in, so the board flickered / read half-transparent */
 .sbP{width:420px;background:linear-gradient(170deg,#1f2a44,#0b1020);border:3px solid #000;box-shadow:6px 6px 0 #000;color:#fff;font-style:normal;text-align:left}
 .sbP.ta{border-top:10px solid #3d7bff}.sbP.tb{border-top:10px solid #ff4d5e}
 .sbP.sbF{width:520px}

@@ -251,14 +251,14 @@ function join(ws, m) {
   ws.ent = e; ws.room = r; e.sl = takeSlot(r); e.seen = new Map();
   r.ents.set(e.id, e); fill(r);                                                       // a bot on the new player's team steps out
   if (!r.host) r.host = e.id;
-  sendWelcome(r, e, pk.note);
+  nbRetarget(r); sendWelcome(r, e, pk.note);
   if (pk.fresh) for (const w of waiting(r.cfg.size - humans(r).length)) moveToBr(r, w, null);   // a new BR opened: players waiting in TDM come over too
   const h = r.ents.get(r.host); if (e.desk && h && h !== e && !h.desk) handHost(r, e);
   log(`join ${e.name} -> room ${r.id} (${mode}${pk.note ? ', BR full' : ''}${bot ? ', took ' + bot.name : ''}) team ${team}, ${humans(r).length} players`);
 }
 function sendWelcome(r, e, note, moved) {
   send(e.ws, { t: 'welcome', hz: TICK, you: e.id, team: e.team, room: r.id, mode: r.mode, map: r.map, round: r.round, host: r.host === e.id, clock: r.clock, state: r.state,
-    target: r.cfg.target, score: r.score, hill: r.hill, hillOwn: r.hillOwn, ents: [...r.ents.values()].map(pub), joinable: joinable(r), nb: r.nb ? 1 : 0, need: NB_MIN, ...brInfo(r),
+    target: tgt(r), score: r.score, hill: r.hill, hillOwn: r.hillOwn, ents: [...r.ents.values()].map(pub), joinable: joinable(r), nb: r.nb ? 1 : 0, need: NB_MIN, ...brInfo(r),
     ...(note ? { note } : {}), ...(e.take ? { late: e.take } : {}), ...(moved ? { moved: 1 } : {}) });
   broadcast(r, { t: 'add', e: pub(e) }, e.id);
 }
@@ -347,8 +347,8 @@ function kill(r, s, v, head) {                                                  
     r.drops.push(d); broadcast(r, { t: 'drop', d });
   }
   broadcast(r, { t: 'kill', s: s ? s.id : 0, v: v.id, hd: head, score: r.score, sk: s ? s.k : 0, vd: v.d, pl: place, alive: isBr(r) ? aliveN(r) : 0 });
-  if (r.mode === 'tdm' && s && r.score[s.team] >= r.cfg.target) endRound(r);
-  if (r.cfg.solo && s && s.k >= r.cfg.target) endRound(r);                           // free for all: first to the target; Gun Run: a kill with the last gun
+  if (r.mode === 'tdm' && s && r.score[s.team] >= tgt(r)) endRound(r);
+  if (r.cfg.solo && s && s.k >= tgt(r)) endRound(r);                           // free for all: first to the target; Gun Run: a kill with the last gun
   if (isBr(r)) brCheckEnd(r);
 }
 function brCheckEnd(r) {                                                               // last one standing, or no human left in it (then the room is free for the next drop sooner)
@@ -365,6 +365,21 @@ function endRound(r) {
   broadcast(r, { t: 'end', win, score: r.score, next: END_PAUSE, board: [...r.ents.values()].map(e => ({ id: e.id, name: e.name, team: e.team, k: e.k, d: e.d, bot: e.bot })) });
   log(`room ${r.id} round ${r.round} over: A ${r.score.A} - B ${r.score.B}`);
 }
+// no-bots rooms (CrazyGames build) can start with only 2 players: the kill target scales with the real players in the round
+// (TDM 5 kills a player, 10 at 2 players up to 40 at 8; FFA 10 at 2-3 players up to 20). Bot-filled rooms are always full: fixed target.
+function nbTarget(r) {
+  if (!r.nb) return r.cfg.target;
+  const n = humans(r).length;
+  if (r.mode === 'tdm') return Math.min(r.cfg.target, Math.max(10, 5 * n));
+  if (r.mode === 'ffa') return Math.min(r.cfg.target, 5 * Math.ceil((n + 2) / 2));
+  return r.cfg.target;                                                                 // Hill (points over time), Gun Run (gun ladder), BR: not player-count based
+}
+const tgt = r => r.target || r.cfg.target;
+function nbRetarget(r) {                                                               // a player joined mid-round: raise the target (never lower it under the lead)
+  if (!r.nb || r.state !== 'play') return;
+  const t = nbTarget(r); if (t <= tgt(r)) return;
+  r.target = t; broadcast(r, { t: 'target', target: t });
+}
 function soloWinner(r) {                                                               // free for all / Gun Run: most kills (ties: fewer deaths); 0 when nobody scored or the top is tied
   const l = [...r.ents.values()].sort((a, b) => b.k - a.k || a.d - b.d);
   return !l.length || !l[0].k || (l[1] && l[1].k === l[0].k && l[1].d === l[0].d) ? 0 : l[0].id;
@@ -376,7 +391,8 @@ function newRound(r) {
   if (isBr(r)) { brReset(r); for (const e of [...r.ents.values()]) if (e.bot) { r.ents.delete(e.id); r.slots.delete(e.sl); } fill(r); }
   for (const e of r.ents.values()) if (e.seen) { e.seen.clear(); e.info = 0; }        // clients rebuild their roster on 'round': start the deltas over
   for (const e of r.ents.values()) { e.k = 0; e.d = 0; e.hp = 100; e.ar = 0; e.bw = null; e.rr = 0; e.alive = e.bot; e.spawned = false; e.spawnT = now(); setPos(e, 0, -50, 0, now()); }
-  broadcast(r, { t: 'round', map: m, round: r.round, clock: r.clock, target: r.cfg.target, ents: [...r.ents.values()].map(pub), ...brInfo(r) });
+  r.target = 0; r.target = nbTarget(r);
+  broadcast(r, { t: 'round', map: m, round: r.round, clock: r.clock, target: tgt(r), ents: [...r.ents.values()].map(pub), ...brInfo(r) });
   if (isBr(r) && !r.priv) for (const w of waiting(r.cfg.size - humans(r).length)) moveToBr(r, w, null);   // a new drop: players waiting in TDM come over
 }
 function hillTick(r, dt) {
@@ -390,7 +406,7 @@ function hillTick(r, dt) {
   if (own !== r.hillOwn) { r.hillOwn = own; broadcast(r, { t: 'hill', own }); }
   if (own === 'A' || own === 'B') {
     r.hillAcc += dt * HILL.rate;
-    while (r.hillAcc >= 1) { r.hillAcc -= 1; r.score[own]++; if (r.score[own] >= r.cfg.target) { endRound(r); return; } }
+    while (r.hillAcc >= 1) { r.hillAcc -= 1; r.score[own]++; if (r.score[own] >= tgt(r)) { endRound(r); return; } }
   }
 }
 

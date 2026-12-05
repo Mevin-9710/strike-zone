@@ -17,6 +17,17 @@ mkdir -p dist/models/dm; cp models/dm/*.glb models/dm/*.json dist/models/dm/
 find dist \( -name '*.md' -o -name 'project.godot' \) -delete
 # guard: no absolute/root-relative asset paths (the CrazyGames iframe serves the zip from a sub-path)
 if grep -nE "(src|href)=\"/[^/]|from '/|import\('/" dist/index.html dist/game.js dist/game/*.js dist/world/*.js dist/fx/*.js; then echo 'absolute path found' >&2; exit 1; fi
+# Dec 5 load-time pass: one minified ES module instead of ~45 files (fewer round trips on slow phone networks, ~40% fewer bytes).
+# esbuild comes from tools/node_modules (npm i in tools/). target es2020 also lowers ??= etc. for older phones / Chromebooks.
+ESB="tools/node_modules/.bin/esbuild"
+if [ -x "$ESB" ] && [ "${BUNDLE-1}" = 1 ]; then
+  "$ESB" dist/game.js --bundle --format=esm --minify --keep-names --target=es2020 --legal-comments=none \
+    --alias:three=./dist/lib/three.module.js --outfile=dist/game.bundle.js --log-level=warning
+  mv dist/game.bundle.js dist/game.js
+  rm -rf dist/game dist/world dist/fx dist/lib
+  python3 -c 'import re;p="dist/index.html";h=open(p).read();h=re.sub(r"\s*<script type=\"importmap\">.*?</script>","",h,flags=re.S);open(p,"w").write(h)'
+  echo "bundle: dist/game.js $(stat -c%s dist/game.js) bytes"
+else
 # v45: no import map needed at runtime: rewrite bare 'three' imports to relative paths (browsers without import-map
 # support, e.g. iOS < 16.4, otherwise sit forever on the loading card), and modulepreload the whole static module graph
 # so it downloads in parallel instead of as a 4-5 deep request waterfall.
@@ -45,6 +56,7 @@ k = '<script type="importmap">'; assert k in h
 open(p, 'w', encoding='utf8').write(h.replace(k, tags + '\n  ' + k, 1))
 print('modulepreload:', len(seen) - 1, 'modules')
 PY
+fi
 # online play (4 Dec): the CrazyGames build talks to the Blastline server by default, real players only (no bots).
 # MP_URL overrides it; MP_URL=0 builds the old offline-only game (no Battle Royale, bots only).
 MP="${MP_URL-wss://blastline-server-37xa.onrender.com}"
@@ -55,6 +67,28 @@ if [ "$MP" != 0 ] && [ -n "$MP" ]; then
   grep -q BLASTLINE_MP dist/index.html || { echo 'BLASTLINE_MP not injected' >&2; exit 1; }
   echo "online server: $MP${EXTRA:+ (no bots)}"
 else echo 'online: off (offline build)'; fi
+# Dec 5: one stylesheet instead of four (fewer requests before the first frame)
+python3 - <<'PY'
+import re
+p = 'dist/index.html'; h = open(p, encoding='utf8').read(); css = []
+def take(m):
+    css.append(open('dist/' + m.group(1), encoding='utf8').read()); return '\n<link rel="stylesheet" href="app.css">' if len(css) == 1 else ''
+h2 = re.sub(r'\s*<link rel="stylesheet" href="((?:menu|v14|ui26|bl2)\.css)">', take, h)
+assert len(css) == 4, css
+open('dist/app.css', 'w', encoding='utf8').write('\n'.join(css))
+open(p, 'w', encoding='utf8').write(h2)
+PY
+rm -f dist/menu.css dist/v14.css dist/ui26.css dist/bl2.css
+# no-bots build: the warm-up arena + starting guns download in parallel with game.js (game/boot code asks for them ~1 s later)
+if [ "${NB-}" = 1 ]; then
+  python3 - <<'PY'
+p = 'dist/index.html'; h = open(p, encoding='utf8').read()
+urls = ['models/dm/lantern.glb', 'models/dm/lantern.json'] + [f'models/weapons/{w}.glb' for w in ('ar7_lance', 'vex_p9', 'harrow_45')]
+tags = ''.join(f'<link rel="preload" as="fetch" href="{u}" crossorigin>' for u in urls)
+k = '<link rel="modulepreload" href="game.js">'; assert k in h
+open(p, 'w', encoding='utf8').write(h.replace(k, k + tags, 1))
+PY
+fi
 if grep -rnE "from ?'three'" dist --include=*.js; then echo "bare 'three' import left" >&2; exit 1; fi
 # guard (v43.1): every relative ES module import in dist must resolve to a file in dist (a missing one blanks the game)
 miss=0

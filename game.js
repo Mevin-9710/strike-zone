@@ -173,14 +173,18 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.autoClear = false;
 let qLevel = 2, lowFpsT = 0, dynScale = 1;            // dynScale: dynamic resolution 0.5..1                         // 0 low, 1 medium, 2 high
-// Quality levels: 2 = high (shadows, up to 1.5x pixels, PC only), 1 = medium (no shadows, 1x pixels), 0 = low (0.7x pixels).
+// Quality levels: 2 = high (shadows, up to 1.5x pixels on PC), 1 = medium (no shadows, 1x pixels), 0 = low (0.7x pixels).
+// Dec 5: Auto may now reach shadows too (phones / Chromebooks that hold the frame rate get the full look, at 1x pixels and a
+// 1024 shadow map on touch); when a device slows down it drops resolution a little first, then shadows, and only then more resolution.
 function applyQuality() {
-  const want = settings.quality === 'low' ? 0 : settings.quality === 'high' ? 2 : Math.min(qLevel, 1);
+  const auto = settings.quality !== 'low' && settings.quality !== 'high';
+  const want = settings.quality === 'low' ? 0 : settings.quality === 'high' ? 2 : Math.max(0, Math.min(qLevel, 2));
   qLevel = want; setLite(want === 0);
-  renderer.setPixelRatio((want === 0 ? Math.min(devicePixelRatio, 0.75) : want === 1 ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 1.5)) * dynScale);
+  renderer.setPixelRatio((want === 0 ? Math.min(devicePixelRatio, 0.75) : want === 1 || (auto && IS_TOUCH) ? Math.min(devicePixelRatio, 1) : Math.min(devicePixelRatio, 1.5)) * dynScale);
   const shadowChange = renderer.shadowMap.enabled !== (want === 2);
   renderer.shadowMap.enabled = want === 2;
-  if (sun) { sun.castShadow = want === 2; if (sun.shadow.mapSize.x !== 2048) { sun.shadow.mapSize.set(2048, 2048); sun.shadow.map?.dispose(); sun.shadow.map = null; } }
+  const sm = IS_TOUCH ? 1024 : 2048;
+  if (sun) { sun.castShadow = want === 2; if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; } }
   if (map) for (const l of map.kit.lights || []) l.visible = want > 0;
   if (scene && shadowChange) scene.traverse(o => { if (o.isMesh && o.material) o.material.needsUpdate = true; });
   renderer.setSize(innerWidth, innerHeight);
@@ -196,28 +200,39 @@ addEventListener('resize', resize); resize();
 // ---------- assets ----------
 const loader = makeLoader();   // v43: meshopt-compressed models (world/gltf.js)
 const A = { weapons: {}, icons: {}, props: {}, enemies: null, rhea: null };
-async function loadAll() {
-  const ids = Object.keys(WEAPONS), total = ids.length + 2 + 1 + Object.keys(ENEMY_TYPES).length; let done = 0;   // weapons + props + operative + enemies (v44: kits load in the background)
+async function loadAll(fast = false, after = null) {   // after: the warm-up arena download (the rest waits for it: no fight over a slow link)
+  // fast (Dec 5, no-bots CG build): only what the first screen needs (the guns + the warm-up arena, loaded by the caller) holds up
+  // boot; the rigged characters, story props and enemy kits download right after you are playing (A.restP). Every match waits for them.
+  const ids = Object.keys(WEAPONS); let total = ids.length + 2 + 1 + Object.keys(ENEMY_TYPES).length, done = 0;   // weapons + props + operative + enemies (v44: kits load in the background)
   const bar = $('lbar').firstElementChild, ldSent = {}, tick = () => { done++; const pc = Math.min(99, Math.round(done / total * 100)); bar.style.width = `${pc}%`; for (const m of [25, 50, 75]) if (pc >= m && !ldSent[m]) { ldSent[m] = 1; track('ld', { p: m }); } };
   const origLoad = loader.loadAsync.bind(loader);   // every GLB (weapons, kenney kits, arch, enemies, operative) advances the bar
   loader.loadAsync = async u => { try { return await origLoad(u); } finally { tick(); } };
   // v43: all groups download in parallel (they used to load one group after another, so slow phone networks paid
   // six round-trip waits). Enemies only need the weapon scenes to be in first.
   A.ops = {};
-  const wP = Promise.all(ids.map(async id => { const g = await loader.loadAsync(`models/weapons/${id}.glb`); A.weapons[id] = g.scene; vm.register(id, g.scene); }));
-  const pP = Promise.all(['covenant_device', 'counter_charge'].map(async id => { const g = await loader.loadAsync(`models/props/${id}.glb`); g.scene.traverse(o => { if (o.isMesh) o.castShadow = true; }); A.props[id] = g.scene; }));
+  const prepW = id => { A.icons[id] = renderIcon(A.weapons[id]); const m = vm.models[id]; toonify(m.scene); outline(m.scene, { thick: 0.0035 }); };
+  const loadW = list => Promise.all(list.map(async id => { const g = await loader.loadAsync(`models/weapons/${id}.glb`); A.weapons[id] = g.scene; vm.register(id, g.scene); if (A.wReady) prepW(id); }));
+  // fast boot: the guns you start the warm-up with first; the other eight come with the characters (warm-up NEXT GUN skips any still loading)
+  const first = fast ? [...new Set([GUN_LADDER[0], 'vex_p9', 'harrow_45', loadout.primary, loadout.sidearm])].filter(id => ids.includes(id)) : ids;
+  if (fast) total = first.length;
+  const w1 = loadW(first); let wP = w1;
   // Kenney architecture (world/kenney-arch.js) + map props (world/kenney.js); fall back to procedural boxes if missing
   const kits = () => (A.kitsP ??= Promise.all([loadArch(loader), loadKenney(loader)]).catch(() => {}).then(() => { A.kits = true; }));
   A.loadKits = kits;
-  const oP = loadOperative(loadout.operative in OPERATIVES ? loadout.operative : 'rhea').then(g => { A.rhea = g; });
-  const eP = wP.then(() => loadEnemyAssets(loader, A.weapons));
+  const rest = () => {
+    if (fast) wP = loadW(ids.filter(id => !first.includes(id)));
+    const pP = Promise.all(['covenant_device', 'counter_charge'].map(async id => { const g = await loader.loadAsync(`models/props/${id}.glb`); g.scene.traverse(o => { if (o.isMesh) o.castShadow = true; }); A.props[id] = g.scene; }));
+    const oP = loadOperative(loadout.operative in OPERATIVES ? loadout.operative : 'rhea').then(g => { A.rhea ??= g; });
+    const eP = wP.then(() => loadEnemyAssets(loader, A.weapons));   // (fast boot: wP = the other guns, started just above)
+    return Promise.all([pP, oP, eP]).then(([, , en]) => { A.enemies = en; });
+  };
   // v44: the Kenney kits only dress the story maps, so they no longer hold up boot (first launch is a Deathmatch arena).
   // They start downloading at the end of boot; a story map waits for them (startMissionNow). Tests keep them synchronous.
   if (TEST) await kits();
-  await Promise.all([wP, pP, oP]); A.enemies = await eP;
+  if (fast) { await w1; A.restP = Promise.resolve(after).then(rest).catch(e => { errors.push('assets: ' + e); throw e; }); }
+  else { A.restP = rest(); await A.restP; }
   loader.loadAsync = origLoad; bar.style.width = '100%';
-  for (const id of ids) A.icons[id] = renderIcon(A.weapons[id]);
-  for (const m of Object.values(vm.models)) { toonify(m.scene); outline(m.scene, { thick: 0.0035 }); }
+  for (const id of Object.keys(vm.models)) prepW(id); A.wReady = true;            // (guns that arrive later are prepared as they land)
   toonify(vm.root); outline(vm.armR, { thick: 0.003 }); outline(vm.armL, { thick: 0.003 });
 }
 const BOT_OPS = ['kade', 'tomas', 'yuna', 'amara', 'rhea'], HUMANOID = new Set(['enemy_guard', 'enemy_heavy', 'enemy_sniper', 'enemy_commander']), botSkin = {};
@@ -346,7 +361,7 @@ function buildMission(idx, opts = {}) {
   if (!mode && (fails[idx] || 0) >= RC.easyAfterFails) route = { ...route, count: Math.max(3, Math.round(route.count * RC.easyCountMul)), timer: route.timer + RC.easyExtraTime, easy: true };   // stuck: fewer hostiles, more time
   clock = route.timer; elapsed = 0; matchOver = false;
   enemies = []; clearAllies(); DM.tdm = false;
-  map.guards.slice(0, route.count).forEach((p, i) => {
+  if (A.enemies) map.guards.slice(0, route.count).forEach((p, i) => {   // (a warm-up on a fast boot has no characters yet and needs none)
     let type = mission.roster[i % mission.roster.length];
     if (type === 'warden' && route.part < route.parts - 1) type = 'commander';     // the boss only waits in the final part
     if (type === 'warden') p = map.points[map.points.length - 1].clone().add(V(2.5, 0, 0));      // the boss holds the last device
@@ -533,7 +548,7 @@ function dmStart(def, forceMap = null) {
   if (RC.dmNewMaps) {                                                              // v27: the four DM arenas, never the same twice in a row, loaded on demand
     const n = DM_MAPS.length; let j = forceMap ?? DM.nextMap ?? ((Math.random() * n) | 0); if (forceMap == null && n > 1 && j === dmStart.last) j = (j + 1) % n; dmStart.last = j; DM.nextMap = null;
     const tok = dmStart.tok = (dmStart.tok || 0) + 1;                            // a newer start (or leaving the warm-up) cancels this one
-    const go = () => { if (tok !== dmStart.tok) return; $('dmLoad')?.remove(); startMission(0, { route: 'default', abilities: [], mode: 'dm', def: def ? 1 : 0, dmMap: j }); let k = (Math.random() * n) | 0; if (k === j) k = (k + 1) % n; DM.nextMap = k; loadDmMap(DM_MAPS[k].id).catch(() => {}); };
+    const go = () => { if (tok !== dmStart.tok) return; $('dmLoad')?.remove(); startMission(0, { route: 'default', abilities: [], mode: 'dm', def: def ? 1 : 0, dmMap: j }); let k = (Math.random() * n) | 0; if (k === j) k = (k + 1) % n; DM.nextMap = k; (A.restP || Promise.resolve()).catch(() => {}).then(() => loadDmMap(DM_MAPS[k].id)).catch(() => {}); };   // next arena after the characters (first match needs those first)
     if (dmMapReady(DM_MAPS[j].id)) { go(); return; }
     let el = $('dmLoad'); if (!el) { el = document.createElement('div'); el.id = 'dmLoad'; document.body.append(el); } el.textContent = `LOADING ${DM_MAPS[j].title.toUpperCase()}…`;
     loadDmMap(DM_MAPS[j].id).then(go).catch(e => { errors.push('dm map: ' + e); el.remove(); if (NET.on) { netQuit('MAP FAILED TO LOAD'); return; } RC.dmNewMaps = false; dmStart(def); });
@@ -1679,6 +1694,12 @@ function startMissionNow(idx, opts) {
   if (opts.part === undefined && !opts.mode && !TEST) opts = { ...opts, part: partOf(idx) };   // resume at the saved part
   if (trialWeapon && !opts.primary) { opts = { ...opts, primary: trialWeapon }; track('trial', { k: 'use', w: trialWeapon }); trialWeapon = null; }
   const o = { route: opts.route ?? selRoute, primary: opts.primary ?? loadout.primary, sidearm: opts.sidearm ?? loadout.sidearm, abilities: opts.abilities ?? selAbilities.slice(), part: opts.part, dmMap: opts.dmMap };
+  if (!A.enemies && !DM.warm) {                                                   // Dec 5 fast boot: the characters are still downloading (only the warm-up runs without them)
+    let el = $('dmLoad'); if (!el) { el = document.createElement('div'); el.id = 'dmLoad'; document.body.append(el); } el.textContent = 'LOADING…';
+    const tok = startMissionNow.tok = (startMissionNow.tok || 0) + 1;
+    A.restP.then(() => { if (tok !== startMissionNow.tok) return; $('dmLoad')?.remove(); startMissionNow(idx, opts); }); return;
+  }
+  startMissionNow.tok = (startMissionNow.tok || 0) + 1;
   if (o.dmMap == null && !A.kits) {                                               // v44: a story map needs the Kenney kits (still downloading in the background)
     let el = $('dmLoad'); if (!el) { el = document.createElement('div'); el.id = 'dmLoad'; document.body.append(el); } el.textContent = 'LOADING MAP…';
     A.loadKits().then(() => { $('dmLoad')?.remove(); startMissionNow(idx, opts); }); return;
@@ -2103,9 +2124,9 @@ function settingsUI() {                                                         
   const pn = (x, y, w, title, rows) => `<div class="b2-pn sPn" style="left:${x}px;top:${y}px;width:${w}px"><div class="b2-cd b2-it b2-up sH">${title}</div>${rows}</div>`;
   st.innerHTML = `<div class="b2-head"><div class="b2-title">SETTINGS</div></div>` + UI2.topRight({ coins: META.profile.coins, lv: META.level(), back: false })
     + `<div id="setRows">`
-    + pn(44, 112, 560, 'AUDIO', slider('data-a', 'master', 'MASTER VOLUME', audio.master, 0, 1, 0.05) + slider('data-a', 'music', 'MUSIC', audio.music, 0, 1, 0.05) + slider('data-a', 'sfx', 'EFFECTS', audio.sfx, 0, 1, 0.05) + toggle('data-a', 'muted', 'MUTE ALL SOUND (M)', audio.muted))
+    + pn(44, 112, 560, 'AUDIO', slider('data-a', 'master', 'MASTER VOLUME', audio.master, 0, 1, 0.05) + slider('data-a', 'music', 'MUSIC', audio.music, 0, 1, 0.05) + slider('data-a', 'sfx', 'EFFECTS', audio.sfx, 0, 1, 0.05) + toggle('data-a', 'muted', IS_TOUCH ? 'MUTE ALL SOUND' : 'MUTE ALL SOUND (M)', audio.muted))
     + pn(44, 478, 560, 'GRAPHICS &amp; HELP', seg('quality', 'QUALITY', ['auto', 'low', 'high']) + `<div class="sRow sSeg"><span class="b2-lbl" style="flex:1">INTERFACE TOUR</span><button id="setTour" type="button" class="b2-bt b2-bc" style="height:36px;font-size:16px"><span>REPLAY</span></button></div>`)
-    + pn(644, 112, 590, 'MOUSE &amp; AIM', slider('data-k', 'sens', 'MOUSE SENSITIVITY', settings.sens, 0.3, 3, 0.05) + toggle('data-k', 'aimAssist', 'AIM ASSIST', settings.aimAssist))
+    + pn(644, 112, 590, IS_TOUCH ? 'AIM' : 'MOUSE &amp; AIM', (IS_TOUCH ? '' : slider('data-k', 'sens', 'MOUSE SENSITIVITY', settings.sens, 0.3, 3, 0.05)) + toggle('data-k', 'aimAssist', 'AIM ASSIST', settings.aimAssist))
     + pn(644, 316, 590, 'TOUCH', slider('data-k', 'touchSens', 'TOUCH SENSITIVITY', settings.touchSens, 0.3, 3, 0.05) + slider('data-k', 'btnSize', 'BUTTON SIZE', settings.btnSize, 0.7, 1.5, 0.05) + slider('data-k', 'btnOpacity', 'BUTTON OPACITY', settings.btnOpacity, 0.3, 1, 0.05) + seg('fireMode', 'TOUCH FIRING', ['button', 'auto']))
     + `</div><button id="setClose" class="b2-bt b2-by" style="right:44px;bottom:26px;height:52px;padding:0 40px;font-size:24px"><span>DONE</span></button>`;
   const save = k => { if (k === 'quality') settings.qUser = 1; if (k === 'fireMode') settings.fUser = 1; store.set('sz_settings', settings); touch?.applySettings(); if (k === 'quality') { qLevel = settings.quality === 'high' ? 2 : 1; applyQuality(); } };
@@ -2458,9 +2479,12 @@ function frame(now) {
     if (running && !manual && settings.quality === 'auto') {
       const target = IS_TOUCH ? 45 : 58;
       if (fps < target - 3) {
-        if (dynScale > 0.55) { dynScale = Math.max(0.5, dynScale - (fps < target * 0.6 ? 0.15 : 0.07)); applyQuality(); }
+        frame.hi = 0;
+        if (qLevel === 2 && dynScale <= 0.86) { qLevel = 1; dynScale = 1; frame.drop2 = (frame.drop2 || 0) + 1; applyQuality(); track('q', { k: 'shadowOff', fps: Math.round(fps) }); }   // shadows cost the most: drop them before going blurrier
+        else if (dynScale > 0.55) { dynScale = Math.max(0.5, dynScale - (fps < target * 0.6 ? 0.15 : 0.07)); applyQuality(); }
         else if (++lowFpsT >= 4 && qLevel > 0) { qLevel--; lowFpsT = 0; dynScale = 0.8; applyQuality(); }
-      } else { lowFpsT = 0; if (fps > target + 1 && (frame.up = (frame.up || 0) + 1) >= 3) { frame.up = 0; if (dynScale < 1) { dynScale = Math.min(1, dynScale + (fps > target * 1.3 ? 0.15 : 0.07)); applyQuality(); } else if (fps > target * 1.35 && qLevel < 1) { qLevel++; dynScale = 0.85; applyQuality(); } } }
+      } else { lowFpsT = 0; if (fps > target + 1 && (frame.up = (frame.up || 0) + 1) >= 3) { frame.up = 0; if (dynScale < 1) { dynScale = Math.min(1, dynScale + (fps > target * 1.3 ? 0.15 : 0.07)); applyQuality(); } else if (fps > target * 1.35 && qLevel < 1) { qLevel++; dynScale = 0.85; applyQuality(); } }
+        if (qLevel === 1 && dynScale >= 1 && (frame.drop2 || 0) < 2 && fps >= 56) { if ((frame.hi = (frame.hi || 0) + 1) >= 8) { frame.hi = 0; qLevel = 2; applyQuality(); track('q', { k: 'shadowOn', fps: Math.round(fps) }); } } else frame.hi = 0; }   // 4 s of headroom: turn shadows on (max look); gives up after 2 drops
     }
   }
   if (NET.on) netPump();
@@ -2590,7 +2614,7 @@ function warmSetup() {                                                          
   clock = 1e9;
   const T = map.teamSpawns, b = map.bounds, sp = T ? T.A.clone() : player.pos.clone(), to = T ? T.B : V((b.min.x + b.max.x) / 2, 0, (b.min.z + b.max.z) / 2);
   { const f = V(to.x - sp.x, 0, to.z - sp.z).normalize(), p2 = sp.clone().addScaledVector(f, RC.warmFwd ?? 6), n = world.nearestNode(p2);   // a few steps out of the spawn nook: open sky over the range
-    if (n && Math.hypot(n.pos.x - p2.x, n.pos.z - p2.z) < 1.6 && Math.abs(n.pos.y - sp.y) < 0.6) sp.set(n.pos.x, sp.y, n.pos.z); }
+    if (n && Math.hypot(n.pos.x - p2.x, n.pos.z - p2.z) < 1.6 && Math.abs(n.pos.y - sp.y) < 0.15) sp.set(n.pos.x, sp.y, n.pos.z); }   // same floor only: Lantern's canal bed is 0.4 m under the decks (spawned you in the water)
   player.pos.copy(sp); player.vel.set(0, 0, 0); player.yaw = Math.atan2(-(to.x - sp.x), -(to.z - sp.z)); player.pitch = 0;
   if (WARM.range) WARM.range.dispose();
   WARM.range = createRange(THREE, scene, world, { spawn: sp, face: V(to.x - sp.x, 0, to.z - sp.z), toonify, outline });
@@ -2612,7 +2636,8 @@ function warmHit(h, end, dir, w) {
 }
 function warmGun() {
   if (!DM.warm || !player.alive) return;
-  WARM.gun = (WARM.gun + 1) % GUN_LADDER.length; gunStep(WARM.gun, true);
+  do WARM.gun = (WARM.gun + 1) % GUN_LADDER.length; while (!vm.models[GUN_LADDER[WARM.gun]]);   // fast boot: skip guns still downloading
+  gunStep(WARM.gun, true);
   FX.announce(WEAPONS[GUN_LADDER[WARM.gun]].name.toUpperCase(), 'start');
 }
 function warmHud(force) {
@@ -2633,6 +2658,7 @@ function warmHud(force) {
   el.classList.toggle('live', WARM.status === 'wait');
 }
 function warmToMatch() {                                                           // the server started the round: out of the warm-up, into the match
+  if (!A.enemies) { warmToMatch.p ??= A.restP.then(() => { warmToMatch.p = null; if (WARM.on && NET.ws && NET.state === 'play') warmToMatch(); }); return; }   // first launch: the characters are still downloading
   NET.on = true; NET.wait = false; warmExit(); if (running) endMatch(); matchOver = false;
   track('net', { k: 'nbstart', m: NET.mode, n: netHumans() + 1 });
   netRound();
@@ -3075,6 +3101,7 @@ function netMyKill(v, head) {                                                   
   killTick(head, null); matchXP.kills += META.XP.kill; if (head) matchXP.heads += META.XP.head; sfx.kill(stats.kills, head);
 }
 function netOnMsg(m) {
+  if (m.t === 'target') { if (NET.on && mode === 'dm' && !DM.br) { DM.target = m.target; DM.boardDirty = true; if (SS.ssG) SS.ssG.textContent = `FIRST TO ${m.target}`; } return; }   // no-bots room: a player joined, kill target went up
   if (m.t === 'jn') { NET.joinable = m.j; crazy.room(NET.room, m.j, NET.mode); return; }
   if (m.t === 'wait') { netWaitMsg(m); return; }
   if (m.t === 'round' && WARM.on) { warmToMatch(); return; }
@@ -3277,9 +3304,10 @@ function boardHTML(compact) {                                                   
   const col = (ally, name, sc) => `<div class="sbP ${ally ? 'ta' : 'tb'}"><div class="sbT"><span class="sbTn">${name}</span><b>${sc}</b></div>${head}${rows.filter(r => r.ally === ally).map(row).join('')}</div>`;
   return col(true, 'BLUE TEAM', DM.score.A) + (compact ? '' : `<div class="sbM"><span class="sbG">${DM.hill ? 'HOLD THE HILL' : 'TEAM DEATHMATCH'}</span><span class="sbMap">${(mission?.title || '').toUpperCase()}</span><span class="sbClock">${mmss(clock)}</span><span class="b2-lbl">FIRST TO ${dmTarget()}</span></div>`) + col(false, 'RED TEAM', DM.score.B);
 }
+const SB_HINT = `<div class="sbHint b2-cap">${IS_TOUCH ? 'Tap the score strip to close' : 'Hold TAB to open'}</div>`;
 function showBoard(on) {
   const el = $('tabBoard'); if (!el) return;
-  if (on && mode === 'dm' && !matchOver) { el.innerHTML = boardHTML(false) + '<div class="sbHint b2-cap">Hold TAB to open · tap the score strip on phone</div>'; el.classList.add('show'); clearInterval(showBoard.t); showBoard.t = setInterval(() => { if (el.classList.contains('show')) el.innerHTML = boardHTML(false) + '<div class="sbHint b2-cap">Hold TAB to open · tap the score strip on phone</div>'; }, 500); }
+  if (on && mode === 'dm' && !matchOver) { el.classList.remove('live'); el.innerHTML = boardHTML(false) + SB_HINT; el.classList.add('show'); clearInterval(showBoard.t); showBoard.t = setInterval(() => { if (el.classList.contains('show')) el.classList.add('live'), el.innerHTML = boardHTML(false) + SB_HINT; }, 500); }
   else { el.classList.remove('show'); clearInterval(showBoard.t); }
 }
 document.addEventListener('keydown', e => { if (e.code === 'Tab' && running) showBoard(true); });
@@ -3338,7 +3366,7 @@ function modeMenu(on) {                                                         
   st.innerHTML = `<div class="b2-head"><div class="b2-title">SELECT MODE</div>${onlineOn() ? `<span class="b2-sub">ONLINE PVP${netOnlineN ? ` · ${netOnlineN} ONLINE` : ''}</span>` : ''}</div>`
     + UI2.topRight({ coins: META.profile.coins, lv: META.level() })
     + L.map(([k, n, , sub], i) => `<button class="mmCard m-${k}${k === cur ? ' on' : ''}" data-m="${k}" style="left:${x0 + i * 236}px;animation-delay:${i * 60}ms"><span class="mmIn">${k === 'br' && onlineOn() ? '<span class="mmOn">ONLINE</span>' : ''}<span class="mmIc">${UI2.ico(IC[k], 92, 'stroke-width:1.6')}</span><span class="mmTx"><b>${n}</b><small class="b2-cap">${sub}</small><em>${k === cur ? 'SELECTED' : 'SELECT'}</em></span></span></button>`).join('')
-    + `<div class="mmNote b2-cap">${onlineOn() ? 'Real players first. Bots only fill in when nobody is found.' : 'Play against bots.'}</div>`;
+    + `<div class="mmNote b2-cap">${onlineOn() ? NOBOTS ? 'Real players only. You warm up on the range until a match is found.' : 'Real players first. Bots only fill in when nobody is found.' : 'Play against bots.'}</div>`;
   st.querySelector('[data-act=back]').onclick = () => modeMenu(false);
   el.querySelectorAll('.mmCard').forEach(b => b.onclick = () => { const k = b.dataset.m; setModeKey(k); track('ui', { k: 'mode', m: k }); modeMenu(false); lobbyV14(); });
   el.classList.add('show');
@@ -3348,15 +3376,21 @@ function modeMenu(on) {                                                         
 (async () => {
   crazy.onAd(on => { audioMute(on); if (on && running) doPause(); });
   const rcP = loadRemote(TEST);
-  await crazy.init(TEST); crazy.loading(true);
+  // Dec 5 load-time pass: the CrazyGames SDK starts up while the game downloads (it used to hold every download back), and the
+  // no-bots CG build boots on the critical path only: the guns + the warm-up arena (Lantern Canal), not a random arena.
+  const sdkP = crazy.init(TEST).then(ok => { crazy.loading(true); return ok; });
+  const fast = NOBOTS && onlineOn() && !TEST;
+  DM.nextMap = fast ? warmMapIdx() : (Math.random() * DM_MAPS.length) | 0; const dmPreP = TEST ? null : loadDmMap(DM_MAPS[DM.nextMap].id).catch(() => {});   // v27: first arena downloads alongside the game assets
+  try { await Promise.all([loadAll(fast, dmPreP), fast ? dmPreP : null]); }
+  catch (e) { $('ltext').textContent = `Failed to load: ${e.message}`; errors.push(String(e)); return; }
+  await sdkP;
   if (crazy.active) {                                                             // cloud save just hydrated localStorage: re-read what was loaded at import time
     progress = Number(store.get('sz_progress', progress)) || 0;
     Object.assign(loadout, store.get('sz_loadout', {})); Object.assign(settings, store.get('sz_settings', {})); Object.assign(META.profile, store.get('sz_profile', {}));
+    const q = settings.quality === 'high' ? 2 : settings.quality === 'low' ? 0 : 1; if (q !== qLevel) { qLevel = q; applyQuality(); }
   }
-  DM.nextMap = (Math.random() * DM_MAPS.length) | 0; const dmPreP = TEST ? null : loadDmMap(DM_MAPS[DM.nextMap].id).catch(() => {});   // v27: first arena downloads alongside the game assets
-  try { await loadAll(); }
-  catch (e) { $('ltext').textContent = `Failed to load: ${e.message}`; errors.push(String(e)); return; }
-  await rcP; applyRemote();
+  await Promise.race([rcP, new Promise(r => setTimeout(r, RC.loaded ? 0 : 400))]); applyRemote();   // remote config: cached copy now, a slow fetch lands for the next match
+  rcP.then(() => RC.loaded && applyRemote());
   crazy.loading(false); stage('ready'); track('boot', { b: 100, g: 'blastline', load: Math.round(performance.now() / 100) / 10, q: settings.quality, rc: RC.loaded ? RC.v : 0 });
   if (!PRIMARIES.includes(loadout.primary)) loadout.primary = 'ar7_lance';
   if (!SIDEARMS.includes(loadout.sidearm)) loadout.sidearm = 'vex_p9';
@@ -3364,9 +3398,10 @@ function modeMenu(on) {                                                         
   const visitDay = MODES.visitDay(), gifts = TEST && !Q.has('gifts') ? [] : MODES.claimGifts(visitDay); if (gifts.length) { returnGifts = gifts; track('gift', { k: 'claim', day: visitDay, ids: gifts.map(g => g.id).join(',') }); }   // v31
   const un = META.unlocked(progress);
   if (!DEBUG) { if (!un.weapons.has(loadout.primary)) loadout.primary = 'ar7_lance'; if (!un.weapons.has(loadout.sidearm)) loadout.sidearm = 'vex_p9'; if (!un.operatives.has(loadout.operative)) loadout.operative = 'rhea'; }
-  buildMission(Math.min(progress, MISSIONS.length - 1));             // a live backdrop behind the lobby
-  running = false;
   const firstRun = !TEST && !Q.has('brief') && !Q.has('onboard') && !store.get('sz_mode', null) && !onboardingDone() && !tutorialDone();
+  if (fast && !firstRun) await A.restP.catch(() => {});                        // a return visit opens the lobby: it needs the characters (cached by now)
+  if (!(fast && firstRun)) buildMission(Math.min(progress, MISSIONS.length - 1));   // a live backdrop behind the lobby (a no-bots first launch goes straight into the warm-up arena)
+  running = false;
   playMode = 'dm';                                                                // rebrand: arena modes only (story campaign cut)
   if (firstRun && playMode === 'dm' && RC.dmNewMaps && dmPreP) await Promise.race([dmPreP, new Promise(r => setTimeout(r, 8000))]);   // first launch goes straight into the arena, no lobby flash
   if (Q.has('brief')) openBriefing(); else if (!(firstRun && playMode === 'dm' && dmMapReady(DM_MAPS[DM.nextMap].id))) openLobby();
@@ -3382,7 +3417,7 @@ function modeMenu(on) {                                                         
   else if (firstRun) {                                                            // first launch: straight into the mission-1 drill, no menus (CG load time = page open -> gameplayStart)
     try { localStorage.setItem('sz_onboard_done', '1'); } catch { /* blocked */ }
     selected = 0;                                                                // first click on the canvas grabs the mouse + unlocks audio
-    if (onlineOn() && !$('lobby').classList.contains('show')) openLobby();      // online: the search box shows over the lobby
+    if (onlineOn() && !NOBOTS && !$('lobby').classList.contains('show')) openLobby();   // online: the search box shows over the lobby (no-bots: the warm-up is the first screen)
     playMatch(true);                                                             // first launch = a match (real players first, else bots)
   }
   requestAnimationFrame(frame);
