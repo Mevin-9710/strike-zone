@@ -833,3 +833,9 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - BR on landscape phones showed "ZONE CLOSING 0:33" in the centre box, wider than the box, so both ends were cut. The subtitle under it already says ZONE CLOSING, so phones (`body.touch`) now show just the time, in red while the zone closes. Desktop keeps the long label.
 - The kill feed (top right, right:70) overlapped the right score box (38 ALIVE / RED / TARGET) on every phone from 667 to 932 px wide, in all modes. On landscape phones it now starts under the score strip (top 58 artboard px) and shows the newest 3 rows (was 5) so it ends above the reload button.
 - CSS only (bl2.css sections 6 and 7). Checked BR at 667x375, 740x360, 780x343 (Mevin's phone), 844x390, 915x412, 932x430 and TDM / FFA / Gun Run / Hold the Hill at 780x343.
+### 2026-12-05 · Easier pistols (Mevin: "it's so hard to use the pistols")
+- Cause: semi-auto guns fired once per press. Phone auto-fire holds the trigger while a target is in the cone, so a pistol shot once and then stopped (measured: 1 shot in 3 s with a bot parked at 12 m). Holding FIRE on phone or the mouse on PC also gave 1 shot, and a click before the cooldown ended was lost.
+- Fix: holding the trigger keeps firing non-scoped semi-auto guns (Vex, Harrow, Bulldog, Warden) at their rpm. Scoped rifles still fire once per press (sniper rules from 3 Dec unchanged). Semi-auto guns recover their recoil kick between shots while held.
+- Stats (rpm, damage, range unchanged, so server WPN table and TTK stay the same): Vex spread 0.010->0.006, move 0.020->0.012, recoil 0.012->0.009; Harrow 0.012->0.007, 0.022->0.013, 0.020->0.014; Bulldog 0.008->0.005, 0.030->0.018, 0.045->0.032.
+- After: phone auto-fire with a bot at 12 m: Vex 15/15 hits, Harrow 9/9 (full mag), Bulldog 6/6 in 3 s. Hold 2 s: 14 / 9 / 5 shots (was 1).
+- Tests: run.cjs 120/123 (charm, spray, v28 boost: known).

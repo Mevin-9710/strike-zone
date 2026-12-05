@@ -1250,14 +1250,16 @@ function updatePlayer(dt) {
 }
 function updateWeapon(dt) {
   W.cd -= dt; W.drawT = Math.max(0, W.drawT - dt); W.bloom = Math.max(0, W.bloom - dt * 0.2);
-  if (W.recoverP > 0) { const r = Math.min(W.recoverP, dt * 0.35); W.recoverP -= r; if (!mouse.l) player.pitch -= r; }
+  const w = cs();
+  if (W.recoverP > 0) { const r = Math.min(W.recoverP, dt * 0.35); W.recoverP -= r; if (!mouse.l || !w.auto) player.pitch -= r; }   // v50: semi-auto guns settle between shots even while held
   if (W.reloadT > 0) {
     W.reloadT -= dt;
     if (W.reloadT <= 0) { const s = st(), n = Math.min(cs().mag - s.mag, s.reserve); s.mag += n; s.reserve -= n; W.reloadT = 0; }
   }
-  const w = cs();
+  // v50: holding the trigger keeps firing pistols / revolver / Warden at their fire rate (phone auto-fire holds it while a target
+  // is in the cone, so these guns fired once and stopped; a click before the cooldown ended was also lost). Scopes stay one shot per press.
   if (mouse.l && player.alive && objective.active < 0 && !DR.st) {
-    if (w.auto) fire(); else if (!W.firedSemi) { fire(); W.firedSemi = true; }
+    if (w.auto || !w.scope) fire(); else if (!W.firedSemi) { fire(); W.firedSemi = true; }
   } else W.firedSemi = false;
   const adsT = mouse.r && W.reloadT <= 0 && W.drawT <= 0 && objective.active < 0 ? 1 : 0;
   W.ads += (adsT - W.ads) * Math.min(1, dt * 12);

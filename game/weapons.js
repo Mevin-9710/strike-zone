@@ -4,9 +4,9 @@ import * as THREE from 'three';
 // rpm: rounds per minute; dmg: body damage; head: headshot multiplier; spread: radians (hip, standing);
 // move: extra spread while running; recoil: camera kick per shot (rad); reload: seconds; zoom: ADS fov.
 export const WEAPONS = {
-  vex_p9:        { name: 'Vex P9',     cls: 'pistol',      auto: false, rpm: 420, dmg: 26, head: 3.0, mag: 15, reserve: 60,  reload: 1.4, spread: 0.010, move: 0.020, recoil: 0.012, zoom: 60, range: 60 },
-  harrow_45:     { name: 'Harrow .45', cls: 'pistol',      auto: false, rpm: 320, dmg: 38, head: 3.0, mag: 9,  reserve: 45,  reload: 1.6, spread: 0.012, move: 0.022, recoil: 0.020, zoom: 60, range: 60 },
-  bulldog_r6:    { name: 'Bulldog R6', cls: 'revolver',    auto: false, rpm: 130, dmg: 64, head: 2.5, mag: 6,  reserve: 30,  reload: 2.3, spread: 0.008, move: 0.030, recoil: 0.045, zoom: 58, range: 80 },
+  vex_p9:        { name: 'Vex P9',     cls: 'pistol',      auto: false, rpm: 420, dmg: 26, head: 3.0, mag: 15, reserve: 60,  reload: 1.4, spread: 0.006, move: 0.012, recoil: 0.009, zoom: 60, range: 60 },
+  harrow_45:     { name: 'Harrow .45', cls: 'pistol',      auto: false, rpm: 320, dmg: 38, head: 3.0, mag: 9,  reserve: 45,  reload: 1.6, spread: 0.007, move: 0.013, recoil: 0.014, zoom: 60, range: 60 },
+  bulldog_r6:    { name: 'Bulldog R6', cls: 'revolver',    auto: false, rpm: 130, dmg: 64, head: 2.5, mag: 6,  reserve: 30,  reload: 2.3, spread: 0.005, move: 0.018, recoil: 0.032, zoom: 58, range: 80 },
   ar7_lance:     { name: 'AR-7 Lance', cls: 'assault',     auto: true,  rpm: 620, dmg: 28, head: 3.0, mag: 30, reserve: 120, reload: 2.0, spread: 0.006, move: 0.030, recoil: 0.010, zoom: 55, range: 120 },
   kestrel_bp:    { name: 'Kestrel',    cls: 'assault',     auto: true,  rpm: 760, dmg: 24, head: 3.0, mag: 30, reserve: 120, reload: 2.2, spread: 0.008, move: 0.026, recoil: 0.008, zoom: 55, range: 100 },
   warden_br:     { name: 'Warden',     cls: 'assault',     auto: false, rpm: 380, dmg: 44, head: 2.6, mag: 20, reserve: 80,  reload: 2.4, spread: 0.004, move: 0.034, recoil: 0.022, zoom: 45, range: 140 },
