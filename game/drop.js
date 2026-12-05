@@ -5,12 +5,12 @@ import * as THREE from 'three';
 
 export const DROP = {
   alt: 140,         // ship altitude (m): a long, readable drop
-  speed: 11,        // ship speed (m/s)
+  speed: 15,        // ship speed (m/s): faster since the island doubled (Dec 2026), the ride stays ~31 s
   wait: 4,          // s after the round start before the ship moves (first players load the island)
-  from: -150,       // path start (m along the path from the island centre, over the sea)
-  open: -100,       // doors open (over the island's edge)
-  eject: 112,       // last chance: everyone still aboard jumps here
-  to: 200,          // the ship leaves the scene here
+  from: -265,       // path start (m along the path from the island centre, over the sea)
+  open: -210,       // doors open (over the island's edge)
+  eject: 205,       // last chance: everyone still aboard jumps here
+  to: 330,          // the ship leaves the scene here
   fall: 8,          // freefall speed (m/s); looking down dives faster. ~13 s of freefall from the ship
   dive: 15,
   fallH: 13,        // freefall steering speed
@@ -23,10 +23,10 @@ export const DROP = {
 export const rideEnd = () => DROP.wait + (DROP.eject - DROP.from) / DROP.speed;   // s after the round start: the auto-jump
 export const openAt = () => DROP.wait + (DROP.open - DROP.from) / DROP.speed;     // s after the round start: doors open
 
-// the round's flight line: through the island centre +- 35 m, any heading
+// the round's flight line: through the island centre +- 70 m, any heading
 export function shipPath(seed, C) {
   const h1 = Math.imul(seed ^ 0x9e3779b9, 2654435761) >>> 0, h2 = Math.imul(seed ^ 0x5bd1e995, 1597334677) >>> 0;
-  const a = h1 / 4294967296 * Math.PI * 2, off = (h2 / 4294967296 - 0.5) * 70, dx = Math.cos(a), dz = Math.sin(a);
+  const a = h1 / 4294967296 * Math.PI * 2, off = (h2 / 4294967296 - 0.5) * 140, dx = Math.cos(a), dz = Math.sin(a);
   return { cx: C - dz * off, cz: C + dx * off, dx, dz, yaw: Math.atan2(dx, dz) };
 }
 export const shipS = el => DROP.from + Math.max(0, el - DROP.wait) * DROP.speed;    // distance along the path at el s after the round start

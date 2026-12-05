@@ -37,7 +37,7 @@ const tp = (pg, o, dx = 0) => pg.evaluate(([x, y, z]) => __game.teleport(x, y + 
     let ok = await until(A.pg, () => __game.net.ready && __game.br.on, null, 90000);
     const L = await A.pg.evaluate(() => __game.brLoot());
     const by = k => L.filter(x => x[6] === k), guns = by('gun'), rar = [0, 1, 2, 3, 4].map(r => guns.filter(x => x[7] === r).length);
-    check('loot: 28 chests + 240 floor items (guns, meds, shields)', ok && by('chest').length === 28 && guns.length > 90 && by('med').length > 40 && by('armor').length > 40, JSON.stringify({ chest: by('chest').length, gun: guns.length, med: by('med').length, shield: by('armor').length }));
+    check('loot: 46 chests + 400 floor items (guns, meds, shields)', ok && by('chest').length === 46 && guns.length > 150 && by('med').length > 60 && by('armor').length > 60, JSON.stringify({ chest: by('chest').length, gun: guns.length, med: by('med').length, shield: by('armor').length }));
     check('floor guns come in all 5 rarities, common most', rar.every(n => n > 0) && rar[0] > rar[4], JSON.stringify(rar));
     check('chests hold rare or better guns', by('chest').every(x => x[7] >= 2), JSON.stringify(by('chest').slice(0, 3)));
     const B = await client(browser, { phone: true, name: 'Bravo' });

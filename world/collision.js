@@ -23,6 +23,12 @@ export class World {
     const c = { min: min.clone(), max: max.clone(), ramp: { axis, dir }, tag, id: this.solids.length };
     this.solids.push(c); this._index(c); return c;
   }
+  // Terrain cell: the box x0..x1 / z0..z1 from below the ground up to its highest corner; the walkable surface is
+  // bilinear between the corner heights h = [x0z0, x1z0, x0z1, x1z1] (BR mountains)
+  addTerrain(x0, z0, x1, z1, h, tag = 'terrain') {
+    const c = { min: new THREE.Vector3(x0, -1, z0), max: new THREE.Vector3(x1, Math.max(...h), z1), ramp: null, hf: h, tag, id: this.solids.length };
+    this.solids.push(c); this._index(c); return c;
+  }
   // Remove a collider (breached wall, destroyed prop). Nav links gated on it open up.
   removeBox(c) {
     c.dead = true;
@@ -46,6 +52,8 @@ export class World {
 
   // ---------- shape queries ----------
   surface(c, x, z) {
+    if (c.hf) { const u = Math.min(1, Math.max(0, (x - c.min.x) / (c.max.x - c.min.x))), v = Math.min(1, Math.max(0, (z - c.min.z) / (c.max.z - c.min.z))), h = c.hf;
+      return (h[0] * (1 - u) + h[1] * u) * (1 - v) + (h[2] * (1 - u) + h[3] * u) * v; }
     if (!c.ramp) return c.max.y;
     const { axis, dir } = c.ramp;
     const lo = axis === 'x' ? c.min.x : c.min.z, hi = axis === 'x' ? c.max.x : c.max.z;
@@ -151,7 +159,7 @@ export class World {
       if (t0 > t1) return null;
     }
     let t = t0;
-    if (c.ramp) {
+    if (c.ramp || c.hf) {
       let found = false;
       for (let k = 0; k <= 16; k++) {
         const tt = t0 + (t1 - t0) * (k / 16);
@@ -199,27 +207,40 @@ export class World {
 
   // ---------- navigation graph ----------
   // Walkable nodes on a grid (every surface level), linked when a capsule can walk between them.
-  buildNav(bounds, { spacing = 1.0, r = 0.45, h = 1.8, step = 0.45 } = {}) {
+  // coarse (optional): { spacing, bounds, skip(x, z) } a second, sparser grid (BR outer island) linked to the fine one at its edge
+  buildNav(bounds, { spacing = 1.0, r = 0.45, h = 1.8, step = 0.45, coarse = null } = {}) {
     const nodes = [], cells = new Map();
     this.gates = this.solids.filter(c => c.navSkip && !c.dead);
     const saved = new Map(); for (const [k, l] of this.grid) { const f = l.filter(c => !c.navSkip); if (f.length !== l.length) { saved.set(k, l); this.grid.set(k, f); } }
-    for (let x = bounds.min.x + spacing / 2; x < bounds.max.x; x += spacing)
-      for (let z = bounds.min.z + spacing / 2; z < bounds.max.z; z += spacing) {
-        const heights = new Set();
-        for (const c of this.near(x, z, 0.01)) {
-          if (x < c.min.x || x > c.max.x || z < c.min.z || z > c.max.z) continue;
-          heights.add(Math.round(this.surface(c, x, z) * 100) / 100);
-        }
-        for (const y of heights) {
-          const pos = new THREE.Vector3(x, y, z);
-          if (this.groundHeight(x, z, r * 0.7, y, 0.02) < y - 0.02) continue;
-          if (this.overlaps(pos, r, h, step)) continue;
-          const key = Math.round(x / spacing) + ',' + Math.round(z / spacing);
-          const node = { id: nodes.length, pos, links: [], key };
-          nodes.push(node); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(node);
-        }
+    const cc = new Map();                                                // coarse nodes by coarse cell
+    const sample = (x, z, cs, ck) => {
+      const heights = new Set();
+      for (const c of this.near(x, z, 0.01)) {
+        if (x < c.min.x || x > c.max.x || z < c.min.z || z > c.max.z) continue;
+        heights.add(Math.round(this.surface(c, x, z) * 100) / 100);
       }
+      for (const y of heights) {
+        const pos = new THREE.Vector3(x, y, z);
+        if (this.groundHeight(x, z, r * 0.7, y, 0.02) < y - 0.02) continue;
+        if (this.overlaps(pos, r, h, step)) continue;
+        const key = Math.round(x / spacing) + ',' + Math.round(z / spacing);
+        const node = { id: nodes.length, pos, links: [], key, cs, ck };
+        nodes.push(node); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(node);
+        if (cs) { if (!cc.has(ck)) cc.set(ck, []); cc.get(ck).push(node); }
+      }
+    };
+    for (let x = bounds.min.x + spacing / 2; x < bounds.max.x; x += spacing)
+      for (let z = bounds.min.z + spacing / 2; z < bounds.max.z; z += spacing) sample(x, z, 0);
     const tmp = new THREE.Vector3();
+    const tryLink = (n, m) => {
+      for (let k = 1; k < 6; k++) {
+        tmp.lerpVectors(n.pos, m.pos, k / 6);
+        const g = this.groundHeight(tmp.x, tmp.z, r * 0.5, tmp.y + step, step * 2);
+        if (g < tmp.y - step) return;
+        tmp.y = g; if (this.overlaps(tmp, r * 0.9, h, step)) return;
+      }
+      const d = n.pos.distanceTo(m.pos), gate = this._gateAt(n.pos, m.pos); n.links.push([m, d, gate]); m.links.push([n, d, gate]);
+    };
     for (const n of nodes) {
       const [gx, gz] = n.key.split(',').map(Number);
       for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
@@ -227,14 +248,30 @@ export class World {
         for (const m of cells.get((gx + dx) + ',' + (gz + dz)) || []) {
           if (m.id < n.id) continue;
           if (Math.abs(m.pos.y - n.pos.y) > spacing * 0.75 + 0.05) continue;
-          let ok = true;
-          for (let k = 1; k < 6 && ok; k++) {
-            tmp.lerpVectors(n.pos, m.pos, k / 6);
-            const g = this.groundHeight(tmp.x, tmp.z, r * 0.5, tmp.y + step, step * 2);
-            if (g < tmp.y - step) ok = false;
-            else { tmp.y = g; if (this.overlaps(tmp, r * 0.9, h, step)) ok = false; }
+          tryLink(n, m);
+        }
+      }
+    }
+    if (coarse) {                                                        // the coarse grid: own cells, linked to its 8 neighbours, and to fine nodes along the fine grid's edge
+      const cs = coarse.spacing, B = coarse.bounds, n0 = nodes.length, I = x => Math.round((x - B.min.x - cs / 2) / cs);
+      for (let x = B.min.x + cs / 2; x < B.max.x; x += cs) for (let z = B.min.z + cs / 2; z < B.max.z; z += cs) if (!coarse.skip(x, z)) sample(x, z, cs, I(x) + ',' + I(z));
+      const R = Math.ceil(cs * 1.5 / spacing), edge = cs * 1.6;
+      for (let i = n0; i < nodes.length; i++) {
+        const n = nodes[i], [ix, iz] = n.ck.split(',').map(Number);
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+          if (!dx && !dz) continue;
+          for (const m of cc.get((ix + dx) + ',' + (iz + dz)) || []) {
+            if (m.id < n.id) continue;
+            if (Math.abs(m.pos.y - n.pos.y) > Math.hypot(m.pos.x - n.pos.x, m.pos.z - n.pos.z) * 0.75 + 0.05) continue;
+            tryLink(n, m);
           }
-          if (ok) { const d = n.pos.distanceTo(m.pos), gate = this._gateAt(n.pos, m.pos); n.links.push([m, d, gate]); m.links.push([n, d, gate]); }
+        }
+        const p = n.pos; if (p.x < bounds.min.x - edge || p.x > bounds.max.x + edge || p.z < bounds.min.z - edge || p.z > bounds.max.z + edge) continue;
+        const [gx, gz] = n.key.split(',').map(Number);
+        for (let dx = -R; dx <= R; dx++) for (let dz = -R; dz <= R; dz++) for (const m of cells.get((gx + dx) + ',' + (gz + dz)) || []) {
+          if (m.cs) continue; const hd = Math.hypot(m.pos.x - p.x, m.pos.z - p.z);
+          if (hd > cs * 1.5 || Math.abs(m.pos.y - p.y) > hd * 0.75 + 0.05) continue;
+          tryLink(n, m);
         }
       }
     }

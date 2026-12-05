@@ -9,7 +9,7 @@ import { loadArch } from './world/kenney-arch.js';
 import { crazy } from './game/crazy.js';
 import { buildM1, buildM2, buildM3, LIGHTING } from './world/maps.js';
 import { DM_MAPS, loadDmMap, dmMapReady, buildDmMap } from './world/dm-maps.js';
-import { buildBrIsland, BR_MAP_IDS, BR_SIZE, BR_C } from './world/br-map.js';
+import { buildBrIsland, BR_MAP_IDS, BR_MIN, BR_MAX, BR_C } from './world/br-map.js';
 import { makeLoader } from './world/gltf.js';
 import { buildLobbyRoom } from './world/lobby-room.js';
 import { portrait } from './game/portrait.js';
@@ -331,7 +331,7 @@ function buildMission(idx, opts = {}) {
   sun.userData.off = V(...L.sunPos).normalize().multiplyScalar(120);
   scene.add(sun, sun.target); applyQuality();
   vm.hemi.color.set(L.hemi[0]); vm.hemi.groundColor.set(L.hemi[1]); vm.sun.color.set(L.sun[0]);
-  world.buildNav(map.bounds);
+  world.buildNav(map.navBounds || map.bounds, map.navCoarse ? { coarse: map.navCoarse } : undefined);   // BR: fine grid on the core, 3 m grid on the mountain ring
   if (map.procedural) {                       // keep only objectives / intel a player can actually walk to
     const sp = map.spawns.default, pts = [];
     for (const p of [...map.points, ...map.pointPool]) { if (pts.length >= map.wantPoints) break; if (pts.every(q => q.distanceTo(p) > 6) && world.reachable(sp, p)) pts.push(p); }
@@ -2732,7 +2732,7 @@ const BR_AR_MAX = 50, BR_BOT_PISTOL = 18;                                       
 // loot rarity (Blastline colours): each step +8% damage on that gun
 const BR_RAR = [{ n: 'COMMON', c: 0xc9d0d8, m: 1 }, { n: 'UNCOMMON', c: 0x33c46a, m: 1.08 }, { n: 'RARE', c: 0x2f8bff, m: 1.16 }, { n: 'EPIC', c: 0xa24bff, m: 1.24 }, { n: 'LEGENDARY', c: 0xffb020, m: 1.34 }];
 const BR_COL = { med: 0xe3141b, armor: 0x36d6f0, chest: 0xffd23b, box: 0xffffff };
-const BR_FLOOR = 240, BR_CHESTS = 28, BR_BOXES = 120, BR_I0 = 1000;              // floor items, chests (seeded, same on every client), death-box slots (server index BR_I0+)
+const BR_FLOOR = 400, BR_CHESTS = 46, BR_BOXES = 120, BR_I0 = 1000;              // floor items, chests (seeded, same on every client), death-box slots (server index BR_I0+)
 const _brM = new THREE.Matrix4(), _brQ = new THREE.Quaternion(), _brS = V(), _brP = V(), _brC = new THREE.Color();
 const brRoll = (R, w) => { let x = R() * w.reduce((a, b) => a + b, 0), i = 0; while (x >= w[i]) x -= w[i++]; return i; };
 const brName = o => `${BR_RAR[o.rr | 0].n} ${WEAPONS[o.w]?.name.toUpperCase() || ''}`;
@@ -2767,7 +2767,7 @@ function brSetup() {
 function brSpot() {                                                                // a ground spot far from everyone already on the island
   const others = []; for (const e of [...enemies, ...allies]) if (e.alive) others.push(e.pos);
   let best = null, bd = -1;
-  for (let i = 0; i < 60; i++) { const p = DM.pool[(Math.random() * DM.pool.length) | 0]; if (!p) continue; let d = 1e9; for (const o of others) d = Math.min(d, o.distanceToSquared(p)); if (d > bd) { bd = d; best = p; } if (d > 1600) break; }   // 40 m+ from everyone when there is room
+  for (let i = 0; i < 60; i++) { const p = DM.pool[(Math.random() * DM.pool.length) | 0]; if (!p) continue; let d = 1e9; for (const o of others) d = Math.min(d, o.distanceToSquared(p)); if (d > bd) { bd = d; best = p; } if (d > 4900) break; }   // 70 m+ from everyone when there is room (bigger island, Dec 2026)
   return (best || DM.pool[0] || V(116, 0, 116)).clone();
 }
 function brLootBuild() {                                                           // same list on every client: the map's nav grid + the round's seed (+ death boxes from the server)
@@ -2775,11 +2775,11 @@ function brLootBuild() {                                                        
   const R = brRng(b.seed), nodes = world.nav?.nodes || [], out = [];
   const free = (p, d2) => !out.some(o => (o.p.x - p.x) ** 2 + (o.p.z - p.z) ** 2 < d2);
   for (let tries = 0; out.length < BR_CHESTS && tries < 6000 && nodes.length; tries++) {   // chests first: spread 18 m+ apart, a rare+ gun inside
-    const n = nodes[(R() * nodes.length) | 0]; if (!n || n.links.length < 4 || n.pos.y > 6 || !free(n.pos, 324)) continue;
+    const n = nodes[(R() * nodes.length) | 0]; if (!n || n.links.length < 4 || (n.pos.y > 6 && !n.cs) || !free(n.pos, 324)) continue;
     out.push({ i: out.length, p: n.pos.clone(), kind: 'chest', w: BR_GUNS[(R() * BR_GUNS.length) | 0], rr: 2 + brRoll(R, [50, 35, 15]), taken: false, pend: -9 });
   }
   for (let tries = 0; out.length < BR_CHESTS + BR_FLOOR && tries < 12000 && nodes.length; tries++) {   // floor loot: guns (rarity), meds, shields
-    const n = nodes[(R() * nodes.length) | 0], r = R(); if (!n || n.links.length < 6 || n.pos.y > 6 || !free(n.pos, 36)) continue;
+    const n = nodes[(R() * nodes.length) | 0], r = R(); if (!n || n.links.length < 6 || (n.pos.y > 6 && !n.cs) || !free(n.pos, 36)) continue;
     const o = { i: out.length, p: n.pos.clone(), kind: r < 0.5 ? 'gun' : r < 0.75 ? 'med' : 'armor', taken: false, pend: -9, rr: 0 };
     if (o.kind === 'gun') { o.w = BR_GUNS[(R() * BR_GUNS.length) | 0]; o.rr = brRoll(R, [40, 30, 18, 9, 3]); }
     out.push(o);
@@ -2823,7 +2823,7 @@ function brZoneFx() {                                                           
   BR.zone.renderOrder = BR.ring.renderOrder = 4; BR.ring.visible = false; scene.add(BR.zone, BR.ring); brZoneTick();
 }
 function brZoneTick() {
-  const z = NET.zone || [NET.br?.from?.[0] ?? 116, NET.br?.from?.[1] ?? 116, NET.br?.from?.[2] ?? 175];
+  const z = NET.zone || [NET.br?.from?.[0] ?? 116, NET.br?.from?.[1] ?? 116, NET.br?.from?.[2] ?? 330];
   if (BR.zone) { BR.zone.position.set(z[0], 20, z[1]); BR.zone.scale.set(z[2], 60, z[2]); }
   const to = NET.br?.to; if (BR.ring && to && NET.br.ph >= 0) { BR.ring.visible = true; BR.ring.position.set(to[0], 0.35, to[1]); BR.ring.scale.set(to[2], 1, to[2]); }
   return z;
@@ -2903,7 +2903,7 @@ function dropPlayer(dt) {                                                       
   const k = Math.min(1, dt * (gl ? 2 : 1.5));
   player.vel.x += (wx * hs - player.vel.x) * k; player.vel.z += (wz * hs - player.vel.z) * k; player.vel.y += (vy - player.vel.y) * Math.min(1, dt * (gl ? 3 : 2));
   world.move(player, dt, { step: 0.45, gravity: 0 });
-  player.pos.x = clamp(player.pos.x, 6, BR_SIZE - 6); player.pos.z = clamp(player.pos.z, 6, BR_SIZE - 6);   // land on the island, never in the sea
+  player.pos.x = clamp(player.pos.x, BR_MIN + 6, BR_MAX - 6); player.pos.z = clamp(player.pos.z, BR_MIN + 6, BR_MAX - 6);   // land on the island, never in the sea
   proxy.position.copy(player.pos);
   if (player.onGround) { DR.st = ''; DR.glider.visible = false; player.vel.set(0, 0, 0); sfx.land(8); equip(W.cur, true); track('br', { k: 'land', t: Math.round(dropEl()) }); }
 }
@@ -2933,7 +2933,7 @@ function dropPrompt() {
 }
 function dropSpot() {                                                              // a bot's landing spot: as far as possible from the other bots' spots (40 m+ when there is room)
   let best = null, bd = -1;
-  for (let i = 0; i < 40; i++) { const p = DM.pool[(Math.random() * DM.pool.length) | 0]; if (!p) continue; let d = 1e9; for (const o of DR.tgts) d = Math.min(d, (o.x - p.x) ** 2 + (o.z - p.z) ** 2); if (d > bd) { bd = d; best = p; } if (d > 1600) break; }
+  for (let i = 0; i < 40; i++) { const p = DM.pool[(Math.random() * DM.pool.length) | 0]; if (!p) continue; let d = 1e9; for (const o of DR.tgts) d = Math.min(d, (o.x - p.x) ** 2 + (o.z - p.z) ** 2); if (d > bd) { bd = d; best = p; } if (d > 4900) break; }
   return (best || DM.pool[0] || V(BR_C, 0, BR_C)).clone();
 }
 function dropBotStart(e) {                                                         // host: this bot rides the ship and jumps near its landing spot
@@ -2941,7 +2941,7 @@ function dropBotStart(e) {                                                      
   const tgt = dropSpot(); DR.tgts.push(tgt);
   const jt = clamp(DROP.wait + (alongPath(DR.path, tgt.x, tgt.z) - 15 - DROP.from) / DROP.speed + rand(-1.5, 1.5), openAt() + 0.3, rideEnd());   // when the ship passes the spot
   e.drop = { ph: 0, jt, tgt }; e.state = 'patrol'; e.path = null; e.vel.set(0, 0, 0);
-  if (el >= jt) { e.drop.ph = 1; e.pos.set(clamp(tgt.x + rand(-25, 25), 6, BR_SIZE - 6), DROP.alt, clamp(tgt.z + rand(-25, 25), 6, BR_SIZE - 6)); }   // the ship has passed: straight into the skydive
+  if (el >= jt) { e.drop.ph = 1; e.pos.set(clamp(tgt.x + rand(-25, 25), BR_MIN + 6, BR_MAX - 6), DROP.alt, clamp(tgt.z + rand(-25, 25), BR_MIN + 6, BR_MAX - 6)); }   // the ship has passed: straight into the skydive
   else { shipAt(DR.path, el, e.pos); e.pos.y = -50; }
   e.sync(); return true;
 }

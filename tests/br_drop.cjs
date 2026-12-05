@@ -60,7 +60,7 @@ const shot = (pg, n) => SHOTS ? pg.screenshot({ path: path.join(SHOTS, n + '.png
     // bots ride and jump too: count the ones the phone sees in the air while it still rides (the drop is long, so sample now too)
     const botsInAir = () => B.pg.evaluate(() => __game.drop.st === 'ride' ? __game.drop.air.filter(x => !x[1]).length : 0);
     let botsAir = await botsInAir();
-    ok = await until(A.pg, () => __game.drop.st === 'glide' && __game.drop.glider, null, 25000);
+    ok = await until(A.pg, () => __game.drop.st === 'glide' && __game.drop.glider, null, 35000);   // longer flight over the 456 m island
     a = await A.pg.evaluate(() => __game.drop);
     check('glider opens about 35 m above the ground', ok && a.agl <= 36 && a.agl > 5, JSON.stringify({ st: a.st, agl: a.agl, prompt: a.prompt }));
     await A.pg.evaluate(() => { __game.player.pitch = 0.9; }); await sleep(300); await shot(A.pg, 'drop_desk_glide_up');
@@ -70,7 +70,7 @@ const shot = (pg, n) => SHOTS ? pg.screenshot({ path: path.join(SHOTS, n + '.png
     ok = await until(A.pg, () => __game.drop.st === '' && __game.player.onGround, null, 25000);
     await A.pg.keyboard.up('KeyW');
     a = await A.pg.evaluate(() => ({ d: __game.drop, alive: __game.player.alive }));
-    check('desktop lands on the island and can play (gun back in hand)', ok && a.alive && a.d.pos[1] < 25 && a.d.pos[0] > 0 && a.d.pos[0] < 232 && a.d.pos[2] > 0 && a.d.pos[2] < 232, JSON.stringify(a.d.pos));
+    check('desktop lands on the island and can play (gun back in hand)', ok && a.alive && a.d.pos[1] < 40 && a.d.pos[0] > -112 && a.d.pos[0] < 344 && a.d.pos[2] > -112 && a.d.pos[2] < 344, JSON.stringify(a.d.pos));
     await shot(A.pg, 'drop_desk_landed');
     ok = await until(B.pg, id => { const p = __game.netObj(id); return p && p.alive && p.visible !== undefined && p.pos[1] < 25; }, meA, 8000);
     check('phone sees the landed desktop player on the ground', ok, JSON.stringify(await B.pg.evaluate(id => __game.netObj(id), meA)));
@@ -84,13 +84,13 @@ const shot = (pg, n) => SHOTS ? pg.screenshot({ path: path.join(SHOTS, n + '.png
     ok = await until(B.pg, () => __game.drop.st === 'glide', null, 25000); if (ok) await shot(B.pg, 'drop_phone_glide');
     ok = await until(B.pg, () => __game.drop.st === '' && __game.player.alive, null, 30000);
     const bp = await B.pg.evaluate(() => __game.drop.pos);
-    check('phone glides down and lands on the island', ok && bp[1] < 25, JSON.stringify(bp));
+    check('phone glides down and lands on the island', ok && bp[1] < 40, JSON.stringify(bp));
     // host bots: all landed, spread out
     ok = await until(A.pg, () => __game.drop.bots.every(b => b[0] === 3), null, 45000);
     const all = await A.pg.evaluate(() => __game.drop.bots), bots = all.filter(b => b[4]);   // live bots (some get shot down)
     const nn = bots.map((b, i) => Math.min(...bots.filter((_, j) => j !== i).map(c => Math.hypot(b[1] - c[1], b[3] - c[3]))));
     const avg = nn.reduce((s, v) => s + v, 0) / Math.max(1, nn.length);
-    check('every bot landed on the island', ok && bots.length >= 8 && bots.every(b => b[2] < 25 && b[1] > 0 && b[1] < 232 && b[3] > 0 && b[3] < 232), JSON.stringify({ n: bots.length, dead: all.length - bots.length, landedAll: ok, bad: bots.filter(b => !(b[2] < 25 && b[1] > 0 && b[1] < 232 && b[3] > 0 && b[3] < 232)) }));
+    check('every bot landed on the island', ok && bots.length >= 8 && bots.every(b => b[2] < 40 && b[1] > -112 && b[1] < 344 && b[3] > -112 && b[3] < 344), JSON.stringify({ n: bots.length, dead: all.length - bots.length, landedAll: ok, bad: bots.filter(b => !(b[2] < 40 && b[1] > -112 && b[1] < 344 && b[3] > -112 && b[3] < 344)) }));
     check('bots landed spread out (average nearest bot > 25 m)', avg > 25, `avg=${avg.toFixed(1)} min=${Math.min(...nn).toFixed(1)}`);
     await shot(B.pg, 'drop_phone_landed');
     for (const [n, c] of [['desktop', A], ['phone', B]]) { const e = c.pg.errors.filter(x => !/favicon|404/.test(x)); check(`${n}: no page errors`, !e.length, e.slice(0, 3).join(' | ')); }

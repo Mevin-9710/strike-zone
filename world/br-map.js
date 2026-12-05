@@ -1,4 +1,5 @@
-// Battle royale map "Island Ring": the four Deathmatch arenas as regions on one island (232 x 232 m).
+// Battle royale map "Island Ring": the four Deathmatch arenas as regions on one island. The core (0..232 m) holds the arenas;
+//   an outer ring (112 m wide, island -112..344 m = 456 x 456 m) adds walkable mountains and open land to drop into (Dec 2026).
 //   NW Belltower Square · NE Sandkeep · SW Lantern Canal · SE Neon Alley, open ground between them,
 //   a central market on its own island inside a ring canal (4 bridges), roads from every arena exit to a bridge.
 // Colours follow the Blastline look: cool sky + turquoise sea against warm sand, vivid grass, loud accent props
@@ -10,7 +11,28 @@ import { DM_MAPS, dmMapData, floors } from './dm-maps.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const BR_SIZE = 232, BR_C = 116;
-const S = BR_SIZE, C = BR_C, MKT = 24, CAN = 31;                // market half-size, canal outer half-size
+export const BR_RING = 112, BR_MIN = -BR_RING, BR_MAX = BR_SIZE + BR_RING;      // whole island (core + mountain ring)
+// walkable mountains in the outer ring: [x, z, radius, height]; flat-topped so they make good landing spots
+const MASSIFS = [[-52, -52, 56, 30], [284, -50, 52, 26], [-50, 284, 54, 28], [286, 286, 58, 32],
+  [50, -60, 34, 16], [182, -58, 30, 13], [60, 292, 34, 17], [186, 290, 30, 14], [-60, 56, 32, 18], [-58, 186, 30, 14], [290, 52, 32, 15], [292, 180, 34, 19]];
+const PEAKS = [['FROST PEAK', 0], ['EAGLE RIDGE', 1], ['PINE CRAG', 2], ['SUMMIT', 3]];
+const mh_ = (x, z) => { const h = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return h - Math.floor(h); };
+const mvn = (x, z) => { const xi = Math.floor(x), zi = Math.floor(z), xf = x - xi, zf = z - zi, u = xf * xf * (3 - 2 * xf), v = zf * zf * (3 - 2 * zf);
+  return (mh_(xi, zi) * (1 - u) + mh_(xi + 1, zi) * u) * (1 - v) + (mh_(xi, zi + 1) * (1 - u) + mh_(xi + 1, zi + 1) * u) * v; };
+const mst = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+// mountain height above the ground (0 on the core and near the outer beach)
+export function mountH(x, z) {
+  const S = BR_SIZE, cd = Math.hypot(Math.max(-x, 0, x - S), Math.max(-z, 0, z - S)); if (cd < 4) return 0;
+  const e = Math.min(x - BR_MIN, z - BR_MIN, BR_MAX - x, BR_MAX - z); if (e < 6) return 0;
+  let h = 0;
+  for (const [mx, mz, r, hh] of MASSIFS) {
+    const dx = x - mx, dz = z - mz; if (dx * dx + dz * dz > r * r * 1.4) continue;
+    const n = mvn(x / 11 + 3, z / 11) * 0.65 + mvn(x / 4.5, z / 4.5 + 5) * 0.35, t = Math.sqrt(dx * dx + dz * dz) / r + (n - 0.5) * 0.32;
+    h = Math.max(h, hh * mst(1, 0.34, t) * (0.86 + 0.28 * n));
+  }
+  return h * mst(4, 18, cd) * mst(6, 22, e);
+}
+const S = BR_SIZE, C = BR_C, MKT = 24, CAN = 31, L0 = BR_MIN, L1 = BR_MAX;                // market half-size, canal outer half-size
 // arena placement: [id, x offset, z offset]
 export const BR_REGIONS = [['belltower', 16, 18], ['sandkeep', 158, 14], ['lantern', 14, 172], ['neon', 156, 164]];
 export const BR_MAP_IDS = BR_REGIONS.map(r => r[0]);
@@ -114,7 +136,7 @@ export function buildBrIsland(world, scene) {
   const k = new Kit(world, scene), R = rng(9191), f = c => k.mat('flat', { color: c });
   const regions = [], rects = [], flats = [];                                  // rects: footprints to keep clear of filler props
   const keep = (x0, z0, x1, z1, pad = 0) => rects.push([x0 - pad, z0 - pad, x1 + pad, z1 + pad]);
-  const free = (x, z, r = 1) => x > 12 + r && z > 12 + r && x < S - 12 - r && z < S - 12 - r && !rects.some(q => x + r > q[0] && x - r < q[2] && z + r > q[1] && z - r < q[3]);
+  const free = (x, z, r = 1) => x > L0 + 12 + r && z > L0 + 12 + r && x < L1 - 12 - r && z < L1 - 12 - r && !(mountH(x, z) > 0.12) && !rects.some(q => x + r > q[0] && x - r < q[2] && z + r > q[1] && z - r < q[3]);
 
   // ---------- the four arenas ----------
   for (const [id, ox, oz] of BR_REGIONS) {
@@ -182,13 +204,15 @@ export function buildBrIsland(world, scene) {
   const gbox = (x0, z0, x1, z1) => world.addBox(V(x0, -4, z0), V(x1, 0, z1), 'floor');
   const a = C - CAN, b = C + CAN, m0 = C - MKT, m1 = C + MKT;
   gbox(-4, -4, S + 4, a); gbox(-4, b, S + 4, S + 4); gbox(-4, a, a, b); gbox(b, a, S + 4, b); gbox(m0, m0, m1, m1);
+  gbox(L0 - 4, L0 - 4, L1 + 4, -4); gbox(L0 - 4, S + 4, L1 + 4, L1 + 4); gbox(L0 - 4, -4, -4, S + 4); gbox(S + 4, -4, L1 + 4, S + 4);   // outer ring
   for (const [x0, z0, x1, z1] of [[a, a, b, m0], [a, m1, b, b], [a, m0, m0, m1], [m1, m0, b, m1]]) world.addBox(V(x0, -4, z0), V(x1, -0.4, z1), 'floor');
   const sandBox = (x0, z0, x1, z1) => k.box((x0 + x1) / 2, -4.03, (z0 + z1) / 2, x1 - x0, 4, z1 - z0, f(PAL.sand), { collide: false, cullBottom: true });   // 3 cm under the arena floors (no z-fight)
   sandBox(-4, -4, S + 4, a); sandBox(-4, b, S + 4, S + 4); sandBox(-4, a, a, b); sandBox(b, a, S + 4, b); sandBox(m0, m0, m1, m1);   // open over the canal ring
-  const sea = 420; k.waterPlane(-sea, -sea, S + sea, -2, -0.35, PAL.sea); k.waterPlane(-sea, S + 2, S + sea, S + sea, -0.35, PAL.sea);
-  k.waterPlane(-sea, -2, -2, S + 2, -0.35, PAL.sea); k.waterPlane(S + 2, -2, S + sea, S + 2, -0.35, PAL.sea);
-  k.box(S / 2, -6, S / 2, S + 2 * sea, 0.2, S + 2 * sea, f(0x1b8fb0), { collide: false });          // sea floor tint
-  for (const [x0, z0, x1, z1] of [[0, 0, S, 0], [0, S, S, S], [0, 0, 0, S], [S, 0, S, S]]) k.invisibleWall(x0, z0, x1, z1);
+  sandBox(L0 - 4, L0 - 4, L1 + 4, -4); sandBox(L0 - 4, S + 4, L1 + 4, L1 + 4); sandBox(L0 - 4, -4, -4, S + 4); sandBox(S + 4, -4, L1 + 4, S + 4);
+  const sea = 420; k.waterPlane(L0 - sea, L0 - sea, L1 + sea, L0 - 2, -0.35, PAL.sea); k.waterPlane(L0 - sea, L1 + 2, L1 + sea, L1 + sea, -0.35, PAL.sea);
+  k.waterPlane(L0 - sea, L0 - 2, L0 - 2, L1 + 2, -0.35, PAL.sea); k.waterPlane(L1 + 2, L0 - 2, L1 + sea, L1 + 2, -0.35, PAL.sea);
+  k.box(C, -6, C, L1 - L0 + 2 * sea, 0.2, L1 - L0 + 2 * sea, f(0x1b8fb0), { collide: false });          // sea floor tint
+  for (const [x0, z0, x1, z1] of [[L0, L0, L1, L0], [L0, L1, L1, L1], [L0, L0, L0, L1], [L1, L0, L1, L1]]) k.invisibleWall(x0, z0, x1, z1);
   // canal: water, banks, bed
   keep(a, a, b, b, 1);
   for (const [x0, z0, x1, z1] of [[a, a, b, m0], [a, m1, b, b], [a, m0, m0, m1], [m1, m0, b, m1]]) { k.box((x0 + x1) / 2, -0.6, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0, f(0x1f7f95), { collide: false }); k.waterPlane(x0, z0, x1, z1, -0.12, PAL.water); }
@@ -239,7 +263,7 @@ export function buildBrIsland(world, scene) {
     }
     keep(X0, Z0, X1, Z1, 0.5); flats.push([X0, Z0, X1, Z1]);
   };
-  road(C, 14, C, a - 1); road(C, b + 1, C, S - 14); road(14, C, a - 1, C); road(b + 1, C, S - 14, C);   // the cross
+  road(C, L0 + 18, C, a - 1); road(C, b + 1, C, L1 - 18); road(L0 + 18, C, a - 1, C); road(b + 1, C, L1 - 18, C);   // the cross, out to the outer beach
   road(78, 40, C - 4, 40);                                          // Belltower east gate
   road(67, 64, 67, 170);                                            // Belltower south gate <-> Lantern north gate (west road)
   road(164, 72, 164, C - 4);                                        // Sandkeep south gate
@@ -268,6 +292,7 @@ export function buildBrIsland(world, scene) {
     lantern: { near: 0x7a6440, far: 0x2f8a4a, tree: 'pine', rock: 0x7f8f86 },                      // muddy bank -> deep forest
     neon: { near: 0x3d4258, far: 0x5a4f8a, tree: 'neon', rock: 0x4a5068 } };                       // slate -> violet dusk
   const MEADOW = new THREE.Color(0x58b847), BEACH = new THREE.Color(0xf0c46a), tmp = new THREE.Color(), tmp2 = new THREE.Color();
+  const edgeO = (x, z) => Math.min(x - L0, z - L0, L1 - x, L1 - z); let groundH = null;
   const sstep = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
   const rdist = (r, x, z) => Math.hypot(Math.max(r.x0 - x, 0, x - r.x1), Math.max(r.z0 - z, 0, z - r.z1));
   const hsh = (x, z) => { const h = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return h - Math.floor(h); };
@@ -285,7 +310,7 @@ export function buildBrIsland(world, scene) {
     }
     const m = Math.max(0, 1 - wsum); out.r += MEADOW.r * m; out.g += MEADOW.g * m; out.b += MEADOW.b * m; out.multiplyScalar(1 / Math.max(1, wsum + m));
     const n = fbm(x * 1.7, z * 1.7); out.multiplyScalar(0.88 + n * 0.24);             // soft patches
-    const edge = Math.min(x, z, S - x, S - z) + (vnoise(x / 11, z / 11) - 0.5) * 6;
+    const edge = edgeO(x, z) + (vnoise(x / 11, z / 11) - 0.5) * 6;
     out.lerp(BEACH, sstep(17, 9, edge));                                              // beach
     return out;
   };
@@ -294,24 +319,49 @@ export function buildBrIsland(world, scene) {
     for (const r of regions) d = Math.min(d, rdist(r, x, z)); return Math.min(d, Math.hypot(Math.max(a - 2 - x, 0, x - b - 2), Math.max(a - 2 - z, 0, z - b - 2))); };
   {
     const G = 2, N = S / G, pos = [], col = [], idx = [], vid = new Int32Array((N + 1) * (N + 1)).fill(-1), c = new THREE.Color();
+    const coreD = (x, z) => Math.hypot(Math.max(-x, 0, x - S), Math.max(-z, 0, z - S)), seamD = (x, z) => coreD(x, z) || Math.min(x, z, S - x, S - z);
+    const rock = new THREE.Color(0x9a8f88), snow = new THREE.Color(0xcfdae4), moss = new THREE.Color(0x4a9a48);
+    groundH = (x, z) => 0.015 + 0.38 * sstep(3, 12, flatD(x, z)) * sstep(8, 18, edgeO(x, z)) * sstep(0, 8, seamD(x, z)) * fbm(x * 1.3 + 50, z * 1.3) + mountH(x, z);
+    const paint = (x, z, h, out) => { groundCol(x, z, out); const m = mountH(x, z); if (m > 0.5) { out.lerp(moss, sstep(0.5, 3, m) * 0.6); out.lerp(tmp.copy(rock).multiplyScalar(0.9 + 0.2 * fbm(x * 2, z * 2)), sstep(5, 12, m) * 0.85); out.lerp(snow, sstep(23, 29, m) * (0.75 + 0.25 * fbm(x * 3, z * 3))); } return out; };
     const inside = (x, z) => regions.some(r => x > r.x0 - 0.3 && x < r.x1 + 0.3 && z > r.z0 - 0.3 && z < r.z1 + 0.3) || (x > a - 1.5 && x < b + 1.5 && z > a - 1.5 && z < b + 1.5);
     const vert = (i, j) => { const k2 = j * (N + 1) + i; if (vid[k2] >= 0) return vid[k2]; const x = i * G, z = j * G;
-      const edge = Math.min(x, z, S - x, S - z), h = 0.015 + 0.38 * sstep(3, 12, flatD(x, z)) * sstep(8, 18, edge) * fbm(x * 1.3 + 50, z * 1.3);
-      pos.push(x, h, z); groundCol(x, z, c); col.push(c.r, c.g, c.b); return (vid[k2] = pos.length / 3 - 1); };
+      const h = groundH(x, z);
+      pos.push(x, h, z); paint(x, z, h, c); col.push(c.r, c.g, c.b); return (vid[k2] = pos.length / 3 - 1); };
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const cx = (i + 0.5) * G, cz = (j + 0.5) * G; if (inside(cx, cz)) continue;
       const v0 = vert(i, j), v1 = vert(i + 1, j), v2 = vert(i, j + 1), v3 = vert(i + 1, j + 1); idx.push(v0, v2, v1, v1, v2, v3);
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const gm = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true })); gm.receiveShadow = true; k.root.add(gm);
-    k.minimap.push({ x0: 10, z0: 10, x1: S - 10, z1: S - 10, y: 0, kind: 'grass' });
+    k.minimap.push({ x0: L0 + 10, z0: L0 + 10, x1: L1 - 10, z1: L1 - 10, y: 0, kind: 'grass' });
+    // outer ring: 4 m grid (the core is 2 m; both are 1.5 cm high along the seam, so no cracks), mountains walkable (terrain cells)
+    const G2 = 4, rp = [], rc = [], ri = [], rv = new Map(), J0 = L0 / G2, J1 = L1 / G2;
+    const rvert = (i, j) => { const key = i * 4096 + j; let v = rv.get(key); if (v !== undefined) return v; const x = i * G2, z = j * G2, h = groundH(x, z);
+      rp.push(x, h, z); paint(x, z, h, c); rc.push(c.r, c.g, c.b); v = rp.length / 3 - 1; rv.set(key, v); return v; };
+    for (let j = J0; j < J1; j++) for (let i = J0; i < J1; i++) {
+      const x0 = i * G2, z0 = j * G2; if (x0 >= 0 && x0 < S && z0 >= 0 && z0 < S) continue;
+      const v0 = rvert(i, j), v1 = rvert(i + 1, j), v2 = rvert(i, j + 1), v3 = rvert(i + 1, j + 1); ri.push(v0, v2, v1, v1, v2, v3);
+      const hs = [rp[v0 * 3 + 1], rp[v1 * 3 + 1], rp[v2 * 3 + 1], rp[v3 * 3 + 1]];
+      if (Math.max(mountH(x0, z0), mountH(x0 + G2, z0), mountH(x0, z0 + G2), mountH(x0 + G2, z0 + G2)) > 0.25) world.addTerrain(x0, z0, x0 + G2, z0 + G2, hs);
+    }
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3)); rg.setAttribute('color', new THREE.Float32BufferAttribute(rc, 3)); rg.setIndex(ri); rg.computeVertexNormals();
+    const rm = new THREE.Mesh(rg, new THREE.MeshLambertMaterial({ vertexColors: true })); rm.receiveShadow = true; k.root.add(rm);
+    // pines on the mountain slopes (one merged mesh, no colliders)
+    const pines = [], pc = new THREE.Color();
+    for (let i = 0, np = 0; i < 2500 && np < 170; i++) {
+      const x = L0 + 14 + R() * (L1 - L0 - 28), z = L0 + 14 + R() * (L1 - L0 - 28), m = mountH(x, z); if (m < 1.2 || m > 17) continue;
+      const hgt = 4 + R() * 3, g = new THREE.ConeGeometry(1.5 + R() * 0.6, hgt, 6).toNonIndexed(), y = groundH(x, z) - 0.3;
+      pc.setHex(R() < 0.5 ? 0x2f8a4a : 0x3aa64a); const cols = []; for (let v = 0; v < g.attributes.position.count; v++) { const s2 = 0.8 + hsh(v, i) * 0.3; cols.push(pc.r * s2, pc.g * s2, pc.b * s2); }
+      g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3)); g.deleteAttribute('uv'); g.translate(x, y + hgt / 2 + 0.8, z); pines.push(g); np++;
+    }
+    if (pines.length) k.root.add(new THREE.Mesh(mergeGeos(pines), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })));
   }
 
   // mountains ringing the island (in the sea, backdrop + frame), one vertex-coloured mesh: green foot, rock, snow cap
   {
     const parts = [], foot = new THREE.Color(0x4a9a48), rockC = new THREE.Color(0x9a8f88), snow = new THREE.Color(0xf4f7fb), c = new THREE.Color();
     for (let i = 0; i < 26; i++) {
-      const t = i / 26 * Math.PI * 2 + R() * 0.12, rad = 262 + R() * 50, x = C + Math.cos(t) * rad, z = C + Math.sin(t) * rad;
+      const t = i / 26 * Math.PI * 2 + R() * 0.12, rad = (L1 - C + 60 + R() * 50) / Math.max(Math.abs(Math.cos(t)), Math.abs(Math.sin(t))) * 0.92, x = C + Math.cos(t) * rad, z = C + Math.sin(t) * rad;
       const hgt = 55 + R() * 60, wid = 42 + R() * 30, g = new THREE.ConeGeometry(wid, hgt, 7, 4).toNonIndexed(), p = g.attributes.position, cols = [];
       for (let v = 0; v < p.count; v++) { const y = p.getY(v), f2 = (y + hgt / 2) / hgt; if (f2 > 0.02 && f2 < 0.98) { const jx = hsh(p.getX(v) + i, y) - 0.5, jz = hsh(y, p.getZ(v) - i) - 0.5; p.setX(v, p.getX(v) + jx * wid * 0.25); p.setZ(v, p.getZ(v) + jz * wid * 0.25); } }
       g.computeVertexNormals();
@@ -333,8 +383,8 @@ export function buildBrIsland(world, scene) {
     world.addBox(V(x - s * 0.62, 0, z - s * 0.62), V(x + s * 0.62, s * 0.95, z + s * 0.62)); keep(x - s, z - s, x + s, z + s, 1.5); flats.push([x - s, z - s, x + s, z + s]);
   };
   let nb = 0;
-  for (let i = 0; i < 900 && nb < 26; i++) {
-    const x = 20 + R() * (S - 40), z = 20 + R() * (S - 40), s = 3.5 + R() * 4.5; if (!free(x, z, s + 1.5)) continue;
+  for (let i = 0; i < 1800 && nb < 44; i++) {
+    const x = L0 + 20 + R() * (L1 - L0 - 40), z = L0 + 20 + R() * (L1 - L0 - 40), s = 3.5 + R() * 4.5; if (!free(x, z, s + 1.5)) continue;
     const { b: B, d } = biomeOf(x, z); boulder(x, z, s, d < 70 ? B.rock : 0x8d98a8); nb++;
     if (R() < 0.6) { const t = R() * 6.3, s2 = s * (0.4 + R() * 0.3), x2 = x + Math.cos(t) * s * 1.1, z2 = z + Math.sin(t) * s * 1.1; if (free(x2, z2, s2)) boulder(x2, z2, s2, d < 70 ? B.rock : 0x8d98a8); }
   }
@@ -343,7 +393,7 @@ export function buildBrIsland(world, scene) {
     for (let i = 0; i < 40; i++) {
       const side = (R() * 4) | 0, t = R(), x = side < 2 ? r.x0 + t * (r.x1 - r.x0) : side === 2 ? r.x0 - 3 : r.x1 + 3, z = side >= 2 ? r.z0 + t * (r.z1 - r.z0) : side === 0 ? r.z0 - 3 : r.z1 + 3;
       const lx = x - r.x0, lz = z - r.z0; if (gates.some(g => lx > g[0] - 8 && lx < g[3] + 8 && lz > g[2] - 8 && lz < g[5] + 8)) continue;
-      const s = 2 + R() * 2.5; if (x < 12 || z < 12 || x > S - 12 || z > S - 12) continue;
+      const s = 2 + R() * 2.5; if (x < L0 + 12 || z < L0 + 12 || x > L1 - 12 || z > L1 - 12) continue;
       if (flats.some(q => x + s > q[0] && x - s < q[2] && z + s > q[1] && z - s < q[3])) continue;
       boulder(x, z, s, B.rock);
     }
@@ -352,9 +402,9 @@ export function buildBrIsland(world, scene) {
 
   // scatter: trees (style follows the biome), rocks, crate stacks
   let n = 0;
-  for (let i = 0; i < 3000 && n < 260; i++) {
-    const x = 14 + R() * (S - 28), z = 14 + R() * (S - 28); if (!free(x, z, 2.2)) continue;
-    const r = R(), { b: B, d } = biomeOf(x, z), edge = Math.min(x, z, S - x, S - z); n++;
+  for (let i = 0; i < 6000 && n < 420; i++) {
+    const x = L0 + 14 + R() * (L1 - L0 - 28), z = L0 + 14 + R() * (L1 - L0 - 28); if (!free(x, z, 2.2)) continue;
+    const r = R(), { b: B, d } = biomeOf(x, z), edge = edgeO(x, z); n++;
     const style = edge < 17 ? 'palm' : d < 55 + R() * 20 ? B.tree : 'meadow';
     if (r < 0.72) tree(k, f, x, z, R, style); else if (r < 0.86) rock(k, f, x, z, R); else crates(k, f, x, z, R);
     keep(x - 1.6, z - 1.6, x + 1.6, z + 1.6, 1.0);
@@ -365,10 +415,11 @@ export function buildBrIsland(world, scene) {
 
   k.finish();
   const spawnA = V(C, 0, C + MKT - 3);
-  const pois = [{ name: 'MARKET', x: C, z: C }, ...regions.map(r => ({ name: r.title.toUpperCase(), x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 })), { name: 'FARM', x: 40, z: 116 }, { name: 'CONTAINER YARD', x: 190, z: 116 }];
+  const pois = [{ name: 'MARKET', x: C, z: C }, ...regions.map(r => ({ name: r.title.toUpperCase(), x: (r.x0 + r.x1) / 2, z: (r.z0 + r.z1) / 2 })), { name: 'FARM', x: 40, z: 116 }, { name: 'CONTAINER YARD', x: 190, z: 116 }, ...PEAKS.map(([name, i]) => ({ name, x: MASSIFS[i][0], z: MASSIFS[i][1] }))];
   const CULL = 115, CULL2 = CULL * CULL;
   return {
-    kit: k, time: 'noon', bounds: { min: V(0, -5, 0), max: V(S, 18, S) }, br: true,
+    kit: k, time: 'noon', bounds: { min: V(L0, -5, L0), max: V(L1, 40, L1) }, br: true, groundH,
+    navBounds: { min: V(0, -5, 0), max: V(S, 18, S) }, navCoarse: { spacing: 4, bounds: { min: V(L0, -5, L0), max: V(L1, 40, L1) }, skip: (x, z) => x > 0 && x < S && z > 0 && z < S },
     spawns: { default: spawnA, stealth: spawnA, assault: spawnA }, spawnYaw: 0,
     guards: pois.map(p => V(p.x, 0, p.z)), points: [], holdRadius: 6, dm: true, noDress: true, regions, pois,
     cull(p) {                                                        // hide arenas whose footprint is farther than CULL from the camera

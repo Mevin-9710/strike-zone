@@ -52,7 +52,7 @@ const until = (pg, fn, arg, ms = 30000) => pg.waitForFunction(fn, arg, { timeout
     const tk = await until(B.pg, i => __game.brLoot()[i][5], gun[0], 4000);
     check('E picks up the gun (server confirms, gone for others)', ok && tk, JSON.stringify({ gun: gun[1], slots: (await A.pg.evaluate(() => __game.br.slots)), seenTaken: tk }));
     // host bots go for loot they want (meds, armor, one gun each)
-    ok = await until(A.pg, () => __game.brLoot().filter(x => x[5]).length >= 4, null, 70000);   // bots ride the drop ship first (~30 s)
+    ok = await until(A.pg, () => __game.brLoot().filter(x => x[5]).length >= 4, null, 100000);   // bots ride the drop ship first (~35 s), then fall onto a bigger island
     check('bots pick up loot', ok, `taken=${await A.pg.evaluate(() => __game.brLoot().filter(x => x[5]).length)}`);
     // zone: shrinks (fast zone) and hurts players outside
     ok = await until(A.pg, () => __game.br.zone && __game.br.zone[2] < 120, null, 40000);

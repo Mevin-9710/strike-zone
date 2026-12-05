@@ -816,6 +816,12 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Both builds: online (Render server), no bots, same server pool, so PC and phone players still meet in matches.
 - Checked in Chromium: desktop build on desktop = mouse UI, mobile build on Pixel 7 landscape = touch UI, both 0 page errors. Tests: run.cjs 119/123 (charm, spray, v28 boost known; v30.1 TDM spawn sightline random, untouched by this change).
 
+## BR island 2x bigger + walkable mountains (5 Dec 2026)
+- Island Ring grows from 232 m to 456 m square: the old island is the core (unchanged), a 112 m outer ring adds 12 walkable mountains (4 big flat-topped peaks up to ~33 m: FROST PEAK, EAGLE RIDGE, PINE CRAG, SUMMIT), open meadows, pines, the outer beach. Cross roads run out to the new beach.
+- Mountains collide as terrain cells (`World.addTerrain`, bilinear surface, rays sample it like ramps). Server LOS gets a box per cell up to its lowest corner (maps.json re-exported).
+- Nav: fine 1 m grid on the core, 4 m coarse grid on the ring (`buildNav(..., { coarse })`), stitched at the seam. Loot (46 chests + 400 floor) also spawns on the mountains. Bot landing / spawn spacing 70 m (was 40 m).
+- Storm starts at 330 m (was 175 m), one extra phase (200 m), BR round 12 min (was 10), last circle closes ~9.6 min. Drop ship 15 m/s on a longer line (ride ~31 s).
+- Cost: BR load ~+0.6 s headless (nav ~+0.3 s), draw calls in view 135 -> ~210.
 ## 2026-12-05 · Online hits through walls (Mevin: "others can hit me through walls")
 - The server already refused wall hits (`server/los.mjs`) but too loosely: 0.5-10% of shooter/victim pairs fully hidden behind walls still passed (Island Ring worst).
 - Causes: every collider was trimmed 0.35 m, which opened slits at each joint of walls built from touching boxes; shoulder points 0.45 m out could sit inside a wall the victim hugged, and a box holding a target point was skipped; the grid walk sampled every 1.5 m and could skip a cell corner.
