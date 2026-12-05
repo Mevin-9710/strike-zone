@@ -217,6 +217,7 @@ export function createNet() {
     else if (m.t === 'hillpos') N.hill = m.p;
     else if (m.t === 'end') { N.state = 'end'; N.score = m.score; }
     else if (m.t === 'wait') N.state = 'wait';
+    else if (m.t === 'target') N.target = m.target;
     else if (m.t === 'round') { Object.assign(N, { state: 'play', map: m.map, round: m.round, clock: m.clock, target: m.target, score: { A: 0, B: 0 }, hill: null, hillOwn: '', br: m.br || null, alive: m.br?.alive || 0 }); zoneFrom(m.br); setEnts(m.ents); }
   }
   return N;

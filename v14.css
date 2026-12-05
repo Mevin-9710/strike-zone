@@ -145,3 +145,4 @@ body.touch.tdm #dmBoard{top:calc(var(--u)*4.2);font-size:calc(var(--u)*.8)}
   body.touch.tdm #dmBoard{top:calc(var(--u)*10.5)}
 }
 #dmBoard .tA{color:#6ab8ff}#dmBoard .tB{color:#ff5a5a}#dmBoard .tg{opacity:.7;font-size:.85em}
+body.touch .kbOnly{display:none}   /* Dec 5: key hints (1-4 etc.) mean nothing on a phone */

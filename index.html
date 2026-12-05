@@ -10,8 +10,11 @@
   !function(){try{if(/[?&]test=1/.test(location.search))return;var s=Math.random().toString(36).slice(2,10),d=(matchMedia('(pointer:coarse)').matches?'touch':'desk')+(innerWidth<innerHeight?'-p':'-l'),U='https://tzpebjsikktsqlzqlemb.supabase.co/rest/v1/events',K='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR6cGVianNpa2t0c3FsenFsZW1iIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ0ODk2MTcsImV4cCI6MjExMDA2NTYxN30.tRAsW47PooyFklDqvLQCKEQ-jSof7htupS3BZLOe5Ws',T=window.__szT={sid:s,dev:d,stage:'html'};T.send=function(ev,data){try{fetch(U,{method:'POST',keepalive:true,body:JSON.stringify([{sid:s,dev:d,ev:ev,t:Math.round(performance.now()/100)/10,data:data||{}}]),headers:{apikey:K,Authorization:'Bearer '+K,'Content-Type':'application/json',Prefer:'return=minimal'}}).catch(function(){})}catch(e){}};var ua=navigator.userAgent,ne=0;T.send('page',{ref:(document.referrer||'').split('/')[2]||'',im:HTMLScriptElement.supports&&HTMLScriptElement.supports('importmap')?1:0,ua:((ua.match(/(iPhone OS|CPU OS|Android|Windows NT|Mac OS X|CrOS)[ \d_.]*/)||[''])[0]+' '+(ua.match(/(SamsungBrowser|CriOS|FxiOS|Firefox|Edg|OPR|Chrome|Version)\/\d+/)||[''])[0]).slice(0,60)});addEventListener('pagehide',function(){if(!T.js)T.send('quit0',{stage:T.stage})});addEventListener('error',function(e){if(T.js||ne++>2)return;var t=e.target||{};T.send('err0',{m:String(e.message||'').slice(0,120),f:String(e.filename||t.src||t.href||'').split('/').slice(-2).join('/'),l:e.lineno||0});if(t.tagName==='SCRIPT'||t.tagName==='LINK')setTimeout(R,1500)},true);setTimeout(function(){if(T.js)return;T.send('slow0',{});var l=document.getElementById('ltext');if(l)l.textContent='Slow connection, still loading…'},12000);function R(){if(T.js)return;var c=document.querySelector('#loading .ldBox');if(!c||document.getElementById('lretry'))return;var b=document.createElement('button');b.id='lretry';b.textContent='TAP TO RETRY';b.onclick=function(){T.send('retry0',{});setTimeout(function(){location.reload()},150)};c.appendChild(b)}setTimeout(R,35000)}catch(e){}}()</script>
   <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js" async onerror="window.__noSDK=true"></script>
   <script type="importmap">{ "imports": { "three": "./lib/three.module.js" } }</script>
+  <link rel="modulepreload" href="game.js">
+  <link rel="preload" href="fonts/Oswald.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/bl2/BarlowCondensed-italic-800.woff2" as="font" type="font/woff2" crossorigin>
   <style>
-    @font-face{font-family:"Oswald";src:url(fonts/Oswald.ttf) format("truetype");font-weight:200 700;font-display:block}
+    @font-face{font-family:"Oswald";src:url(fonts/Oswald.woff2) format("woff2"),url(fonts/Oswald.ttf) format("truetype");font-weight:200 700;font-display:block}
     /* ===== HUD style D "Comic bold": yellow panels, heavy ink outlines, skewed, Impact ===== */
     :root{--y:#ffd23b;--ink:#111;--red:#ff3b47;--cyan:#5fe6ff;--u:clamp(11px,1.77vh,18px)}   /* v18: UI ~22% bigger */
     html,body{margin:0;height:100%;overflow:hidden;background:#000;font-family:"Oswald",Impact,"Arial Narrow Bold",sans-serif;font-weight:700;user-select:none;color:var(--ink)}
@@ -251,7 +254,7 @@
   </style>
   <div id="mkFlash"></div>
   <div id="dcard" class="b2"><div class="b2-stage">
-    <div class="dcL2"><div class="b2-lbl dcK">1–4 CHANGE LOADOUT</div><div class="dcCards" id="dcLo"></div></div>
+    <div class="dcL2"><div class="b2-lbl dcK"><span class="kbOnly">1–4 </span>CHANGE LOADOUT</div><div class="dcCards" id="dcLo"></div></div>
     <div class="dcR2 b2-pn"><div class="b2-lbl">ELIMINATED BY</div><div class="dcWhoR"><span class="dcAv" id="dcAv"></span><span id="dcWho">BOT</span></div>
       <div class="b2-lbl">DAMAGE TAKEN</div><div class="dcDmg" id="dcDmg"></div>
       <div class="b2-lbl dcKwL">KILLED WITH</div><div class="dcKw"><img id="dcWimg" alt=""><span id="dcHow"></span></div></div>
@@ -328,7 +331,6 @@
     <div class="eHid"><h1 id="endTitle"></h1><div id="debrief"></div><p id="endText"></p><p id="endStats"></p><p id="endXP"></p><b id="tC"></b><b id="tKD"></b><b id="tSt"></b></div>
   </div></div>
 
-  <link rel="preload" href="fonts/bl2/BarlowCondensed-italic-800.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="menu.css">
   <link rel="stylesheet" href="v14.css">
   <link rel="stylesheet" href="ui26.css">

@@ -123,7 +123,7 @@ const LATE_NAMES = [
 ];
 const samples = Object.create(null);
 let samplesRequested = false;
-const base = () => new URL('../sfx/', import.meta.url);
+const base = () => new URL('sfx/', document.baseURI);   // page-relative (same as models/): works unbundled and in the one-file dist build
 function fetchList(list, then) {
   let left = list.length; const b = base();
   const done = () => { if (--left === 0 && then) then(); };
@@ -476,7 +476,7 @@ const tracks = Object.create(null);
 let want = '', musicIntensity = -1, pending = '';
 function track(name) {
   let T = tracks[name]; if (T) return T;
-  const el = new Audio(); el.src = new URL('../sfx/music/' + TRACKS[name] + '.mp3', import.meta.url).href; el.loop = true; el.preload = 'none';
+  const el = new Audio(); el.src = new URL('sfx/music/' + TRACKS[name] + '.mp3', document.baseURI).href; el.loop = true; el.preload = 'none';
   el.setAttribute('playsinline', ''); el.crossOrigin = 'anonymous';
   T = tracks[name] = { el, g: null, on: false };
   try { const src = ctx.createMediaElementSource(el); T.g = gain(0, musicLP); src.connect(T.g); }
