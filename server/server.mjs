@@ -17,17 +17,17 @@ const TICK = Number(process.env.SNAP_HZ || 15);         // ticks (and snapshots)
 const MODES = {
   tdm: { size: 8, time: 300, target: 40 },             // 4 v 4, first team to 40 kills or most kills after 5 min
   hill: { size: 8, time: 300, target: 100 },           // 4 v 4, first team to 100 hill points
-  br: { size: Number(process.env.BR_SIZE || 50), time: 600, target: 0, br: true },   // battle royale on Island Ring: everyone for themselves, no respawns, last one standing
+  br: { size: Number(process.env.BR_SIZE || 50), time: 720, target: 0, br: true },   // battle royale on Island Ring: everyone for themselves, no respawns, last one standing
   ffa: { size: 8, time: 300, target: 20, solo: true },  // free for all: 8 players, everyone for themselves, first to 20 kills or most kills after 5 min
   gun: { size: 8, time: 300, target: GUN_LADDER.length, solo: true },   // Gun Run: free for all, every kill moves you to the next gun, a kill with the last gun wins
 };
 // battle royale zone: starts over the whole island, each phase waits, then shrinks to a smaller circle inside the last one
-const BR_C = 116, BR_R0 = 175, BR_DROP = Number(process.env.BR_DROP || 40);
+const BR_C = 116, BR_R0 = 330, BR_DROP = Number(process.env.BR_DROP || 40);
 const BR_DMG = Number(process.env.BR_DMG || 1);                   // BR: hits do the same damage as Team Deathmatch (4 rifle body hits from 100 HP, like TDM)
 const BR_AR_MAX = 50, BR_AR_SOAK = 0.5;                                 // BR shield: at most 50, takes half of each hit until gone (a full shield adds ~2 rifle hits)
 const DROP_I0 = 1000;                                                   // BR death boxes: loot indices from here (the seeded floor loot and chests are below)   // island centre/radius; humans can still join for BR_DROP s
 const ZONE = (process.env.ZONE_FAST ? [[8, 8, 110, 6], [6, 6, 70, 8], [6, 6, 40, 10], [5, 5, 18, 14], [5, 5, 3, 20]]
-  : [[90, 60, 110, 2], [60, 50, 70, 4], [45, 45, 40, 6], [35, 35, 18, 9], [30, 30, 3, 14]]);   // [wait s, shrink s, radius m, damage/s outside]: last circle closes at 8 min of the 10-min round
+  : [[100, 70, 200, 1], [70, 55, 120, 2], [50, 45, 70, 4], [40, 35, 40, 6], [30, 30, 18, 9], [25, 25, 3, 14]]);   // [wait s, shrink s, radius m, damage/s outside]: island 456 m (Dec 2026), storm starts at 330 m, last circle closes at ~9.6 min of the 12-min round
 const BR_MAP = 4;                                      // map index the client reads as Island Ring
 if (process.env.ROUND_TIME) for (const m of Object.values(MODES)) m.time = Number(process.env.ROUND_TIME);   // tests: short rounds
 const MAPS = 4;                                        // the four Blastline arenas (world/dm-maps.js order)
