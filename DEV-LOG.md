@@ -828,3 +828,8 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Fix: no trimming (the victim is already rewound to what the shooter saw), shoulders 0.3 m (inside the hit capsule), target points inside a box are dropped instead of switching the box off, exact grid walk (DDA). Eye 1.5 -> 1.75 m (the real camera height; arena 1 refused 6% of visible hits over chest-high walls). Victim rewind (`posAt`) now blends between uploads instead of taking the older one.
 - Result (tests/los.cjs, fixed sample): hidden pairs accepted 0% on all 5 maps; visible pairs refused 0.2-3%; ~2 us per check.
 - Tests: los.cjs 11/11, mp_solo 17/17, mp 16/16 (one earlier run 14/16: host killed by a bot mid-check, passed on rerun), br 17/19 (bot loot + LOS-hits check fail on main too). Server-only change; ships when merged to main (Render redeploys).
+
+## New CrazyGames preview videos: Battle Royale + Blastline home screen (5 Dec 2026)
+- New `tools/br-preview/`: records the online BR smoothly without a GPU (server on a virtual clock via `vclock.mjs`, page on Playwright's paused clock, both stepped 1/30 s per screenshot; CSS slowed by CDP to match). Shots: home screen + SELECT MODE -> Battle Royale -> PLAY, drop ship + jump, glide over the island and mountains, 6 quick fights after looting a machine gun + shield.
+- `make_video.py` cuts 15.7 s landscape (1920x1080) + portrait (1080x1620) videos, no audio, opening on the cover. Output (not in the repo, 8 MB each): project folder `cg-launch/videos/pc/` (Blastline cover) and `cg-launch/videos/mobile/` (Mobile cover). Not uploaded to CrazyGames.
+- Seen while recording: a BR round opens with the banner "FREE FOR ALL · GO!" instead of a battle royale message.
