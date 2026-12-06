@@ -334,7 +334,7 @@ body.br #hud #sStrip .sL{background:#7a3cff!important}
 #hud #sStrip b{font:italic 800 38px/1 'Barlow Condensed',sans-serif!important;font-variant-numeric:tabular-nums;color:#fff!important;min-width:0!important;text-align:center}
 #hud #sStrip .sC{min-width:120px;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:rgba(7,10,18,.78)!important;border:1px solid rgba(255,255,255,.16)!important;padding:0 10px!important}
 #hud #sStrip .sT{font:italic 800 28px/1 'Barlow Condensed',sans-serif!important;color:#fff;font-variant-numeric:tabular-nums;min-width:0!important;background:none!important;border:0!important;padding:0!important;height:auto!important;display:block!important}
-#hud #sStrip .sT.zc::before{content:"ZONE CLOSING "}
+#hud #sStrip .sT.zc{color:#ff6b6b}   /* zone closing: red clock; the label under it already says ZONE CLOSING (the old ::before prefix overflowed the cell on PC) */
 #hud #sStrip .sT.low{color:#ff6b6b;animation:b2-tick 1s steps(1) infinite}
 @keyframes b2-tick{0%{transform:scale(1.15)}20%{transform:scale(1)}}
 #hud #sStrip .sG{font:italic 700 12px/1 'Barlow Condensed',sans-serif!important;letter-spacing:.1em!important;color:#aab4c8!important;text-transform:uppercase;flex-basis:auto!important;padding:0!important;display:block!important}
