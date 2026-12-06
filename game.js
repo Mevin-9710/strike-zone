@@ -1578,7 +1578,7 @@ function updateHud(prompt) {
   sT(H.hp, String(Math.ceil(player.hp))); sS(H.hpf, 'width', `${player.hp}%`);
   sS(H.hpf, 'background', player.hp < 30 ? '#ff5a5a' : '#f4f4f4');
   { const low = player.alive && player.hp < 30; if (low !== hudLow) { hudLow = low; $('vit').classList.toggle('low', low); } }
-  sS(H.shb, 'display', player.shield > 0 ? 'block' : 'none'); sS(H.shf, 'width', `${player.shield / 60 * 100}%`);
+  { const br = !!DM.br, sv = br ? BR.ar : player.shield; sS(H.shb, 'display', br || sv > 0 ? 'block' : 'none'); sS(H.shf, 'width', `${Math.min(100, sv / (br ? BR_AR_MAX : 60) * 100)}%`); }   // blue bar: BR loot shield (server-side, drains as you take hits) or the ability shield
   // ammo
   const ak = W.reloadT > 0 ? 'R' : `${s.mag}/${s.reserve}`;
   if (H.ammo._k !== ak) { H.ammo._k = ak; H.ammo.innerHTML = W.reloadT > 0 ? 'RELOAD' : `${s.mag} <small>/ ${mode === 'dm' && RC.dmInfiniteAmmo ? '∞' : s.reserve}</small>`; }
