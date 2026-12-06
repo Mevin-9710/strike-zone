@@ -35,6 +35,9 @@ jobs:
           node-version: 22
       - name: Portal flow unchanged?
         run: node tools/cg_portal_check.mjs ${{ startsWith(inputs.mode, 'art') && '--art' || '' }}
+      - name: Install esbuild (bundles game.js like the project-folder builds)
+        if: inputs.mode == 'dry' || inputs.mode == 'upload' || inputs.mode == 'ship'
+        run: npm ci --prefix tools --no-audit --no-fund
       - name: Build dist
         if: inputs.mode == 'dry' || inputs.mode == 'upload' || inputs.mode == 'ship'
         env:
