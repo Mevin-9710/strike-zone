@@ -41,7 +41,7 @@ export function createNet() {
         let ws; try { ws = new WebSocket(url); } catch (e) { rej(e); return; }
         N.ws = ws; let done = false;
         const to = setTimeout(() => { if (!done) { done = true; rej(new Error('timeout')); try { ws.close(); } catch { /* closed */ } } }, 6000);
-        ws.onopen = () => ws.send(JSON.stringify({ t: 'join', v: NET_VERSION, mode: opts.mode, name: opts.name, room: opts.room || '', dev: opts.dev || 'd', mv: 1, nb: opts.nb ? 1 : 0, quick: opts.quick ? 1 : 0 }));   // nb: no-bots room (CrazyGames build), quick: any mode   // mv: this client can be moved into a BR when a slot opens
+        ws.onopen = () => ws.send(JSON.stringify({ t: 'join', v: NET_VERSION, mode: opts.mode, name: opts.name, room: opts.room || '', dev: opts.dev || 'd', mv: 1, nb: opts.nb ? 1 : 0, quick: opts.quick ? 1 : 0, ...(opts.priv ? { priv: 1 } : {}) }));   // nb: no-bots room (CrazyGames build), quick: any mode   // mv: this client can be moved into a BR when a slot opens
         ws.binaryType = 'arraybuffer';
         ws.onmessage = ev => {
           if (typeof ev.data === 'string') { N.bytes += ev.data.length; onText(ev.data); return; }
@@ -141,7 +141,7 @@ export function createNet() {
   function setEnts(list) { N.ents.clear(); N.slots.length = 0; for (const e of list) { const o = ent(e); N.ents.set(e.id, o); N.slots[e.sl] = o; } }
   function welcome(m) {
     if (m.hz > 0) TICK = 1 / m.hz;
-    Object.assign(N, { on: true, joinable: m.joinable !== false, need: m.need || 2, nb: !!m.nb, me: m.you, team: m.team, host: m.host, room: m.room, mode: m.mode, map: m.map, round: m.round, clock: m.clock, target: m.target, score: m.score, state: m.state, hill: m.hill, hillOwn: m.hillOwn || '', br: m.br || null, alive: m.br?.alive || 0, offOk: false, note: m.note || '', lateJoin: m.late || null });
+    Object.assign(N, { on: true, joinable: m.joinable !== false, need: m.need || 2, nb: !!m.nb, priv: !!m.priv, me: m.you, team: m.team, host: m.host, room: m.room, mode: m.mode, map: m.map, round: m.round, clock: m.clock, target: m.target, score: m.score, state: m.state, hill: m.hill, hillOwn: m.hillOwn || '', br: m.br || null, alive: m.br?.alive || 0, offOk: false, note: m.note || '', lateJoin: m.late || null });
     zoneFrom(m.br); setEnts(m.ents);
   }
   // binary snapshot (layout in server/server.mjs, "binary snapshots"): applies the deltas, fills the interpolation buffers

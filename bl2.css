@@ -866,7 +866,7 @@ body.touch #lNav button.on{color:#ffc928}
 body.touch #lNav .dot{right:-7px;width:7px;height:7px}
 body.touch #lFriends,body.touch #lNews,body.touch .lbFr,body.touch #lParty,body.touch #lCrate,body.touch #lName{display:none}
 body.touch #lIcons{left:auto;right:10px;top:8px}
-body.touch #lTopR{right:52px;top:8px;gap:10px;font:italic 800 16px/1 'Barlow Condensed',sans-serif;text-shadow:none}
+body.touch #lTopR{right:100px;top:8px;gap:10px;font:italic 800 16px/1 'Barlow Condensed',sans-serif;text-shadow:none}
 body.touch #lTopR #lvl,body.touch #lTopR #coins{order:0;padding:5px 10px;background:rgba(7,10,18,.6);border:2px solid rgba(255,255,255,.18)}
 body.touch #lTopR #lvl{order:-1;color:#2dd4e4}body.touch #lTopR #lvl .pre{display:inline}body.touch #lTopR #lvl .suf{display:none}body.touch #lTopR #lvl b{font-weight:800}
 body.touch #lTopR #coins svg{width:18px;height:18px}
@@ -972,5 +972,42 @@ body.warm #hud #sStrip,body.warm #hud #dmBar,body.warm #hud #objp,body.warm #hud
 #warmBox .wG>i{transform:skewX(8deg);font-style:normal;background:#111;color:#ffd23b;border-radius:3px;padding:2px 6px;font-size:14px}
 #warmBox .wG:active{transform:skewX(-8deg) translate(2px,2px);box-shadow:1px 1px 0 #000}
 body.touch #warmBox .wG>i{display:none}
+#warmBox .wP{display:none;align-items:center;gap:8px;margin-top:4px}
+#warmBox.code .wP{display:flex}
+#warmBox .wC{font-weight:800;font-size:17px;letter-spacing:.08em;color:#2dd4e4;background:rgba(10,12,18,.72);padding:2px 10px;border-radius:2px;user-select:text}
+#warmBox .wI{pointer-events:auto;height:30px;padding:0 12px;transform:skewX(-8deg);cursor:pointer;background:linear-gradient(180deg,#8ff3ff,#2dd4e4 55%,#1392a8);border:3px solid #000;box-shadow:3px 3px 0 #000;color:#000;font:800 15px/1 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.05em;font-style:normal}
+#warmBox .wI>span{display:inline-block;transform:skewX(8deg)}
+#warmBox .wI:active{transform:skewX(-8deg) translate(2px,2px);box-shadow:1px 1px 0 #000}
+/* ---------- party + friends screen (CREATE PARTY / JOIN by code / CrazyGames friends) ---------- */
+#partyMenu.b2-screen{z-index:60}
+#partyMenu .pmCard{top:150px;width:520px;height:480px;box-sizing:border-box;padding:26px 30px;display:flex;flex-direction:column;gap:14px;background:rgba(14,20,36,.92);border:3px solid #000;box-shadow:6px 6px 0 #000}
+#partyMenu .pmL{left:80px}#partyMenu .pmR{left:680px}
+#partyMenu .pmH{font:italic 800 30px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em;color:#ffc928}
+#partyMenu .pmH2{margin-top:18px}
+#partyMenu .b2-cap{font-size:16px;line-height:1.4;margin:0}
+#partyMenu .pmCreate{align-self:flex-start;height:54px;font-size:24px}
+#partyMenu .pmJoin{display:flex;gap:12px}
+#partyMenu .pmCode{flex:1;min-width:0;height:48px;box-sizing:border-box;background:#0d1424;border:3px solid #000;color:#fff;font:italic 800 24px 'Barlow Condensed',sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:0 14px}
+#partyMenu .pmCode:focus{outline:3px solid #2dd4e4;outline-offset:2px}
+#partyMenu .pmJoinB{height:48px}
+#partyMenu button:disabled{filter:grayscale(1) brightness(.6);cursor:default}
+#partyMenu .pmFr{display:flex;flex-direction:column;gap:12px}
+#partyMenu .pmFr p{margin:0}
+#partyMenu .pmSign{align-self:flex-start}
+#partyMenu .pmList{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#partyMenu .pmList li{display:flex;align-items:center;gap:10px;background:#0d1424;border:2px solid #000;padding:6px 10px;font:italic 700 18px 'Barlow Condensed',sans-serif;color:#fff;overflow:hidden}
+#partyMenu .pmList img,#partyMenu .pmList i{width:32px;height:32px;border-radius:50%;flex:none;background:#2a3550}
+#partyMenu .pmList span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.touch #partyMenu .b2-stage{width:844px;height:390px;transform:translate(-50%,-50%) scale(var(--b2-kp,1))}
+body.touch #partyMenu .b2-head{left:16px;top:10px}body.touch #partyMenu .b2-title{font-size:34px}
+body.touch #partyMenu .pmCard{top:64px;width:396px;height:312px;padding:14px 18px;gap:8px}
+body.touch #partyMenu .pmL{left:16px}body.touch #partyMenu .pmR{left:432px}
+body.touch #partyMenu .pmH{font-size:22px}body.touch #partyMenu .pmH2{margin-top:6px}
+body.touch #partyMenu .b2-cap{font-size:13px;line-height:1.3}
+body.touch #partyMenu .pmCreate{height:44px;font-size:20px}
+body.touch #partyMenu .pmCode,body.touch #partyMenu .pmJoinB{height:42px}
+body.touch #partyMenu .pmList li{font-size:15px;padding:4px 8px}body.touch #partyMenu .pmList img,body.touch #partyMenu .pmList i{width:24px;height:24px}
+body.touch #lIcons #lFriends{display:flex;width:32px;height:32px;padding:0!important;border-radius:50%;background:rgba(7,10,18,.6)!important;border:2px solid rgba(255,255,255,.3)!important;box-shadow:none!important;align-items:center;justify-content:center;color:#fff}
+body.touch #lIcons #lFriends svg{width:18px;height:18px}
 @media (max-height:500px){#warmBox{top:6px;gap:2px}#warmBox .wT{font-size:22px}#warmBox .wS{font-size:15px}#warmBox .wN{font-size:12px}#warmBox .wG{height:30px;font-size:15px;margin-top:3px}}
 @keyframes warmDot{50%{opacity:.25}}

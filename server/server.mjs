@@ -205,16 +205,20 @@ const playerCount = () => { let n = 0; for (const r of rooms.values()) for (cons
 function joinable(r) { return humans(r).length < r.cfg.size && (r.state === 'wait' || (!(r.state === 'play' && r.clock < JOIN_CUTOFF) && (!isBr(r) || brOpen(r)))); }
 // no-bots matchmaking (CrazyGames build): the busiest joinable no-bots room of ANY mode (ties: the mode asked for), so the few
 // players online meet; a room by id (invite) when it can still be joined; else a new room of the wanted mode that waits for NB_MIN players
-function pickNb(want, roomId, quick) {
-  if (roomId) { const r = rooms.get(roomId); if (r && r.nb && !r.priv && joinable(r)) return { r }; }
+// party (priv): a new private no-bots room only reachable by its code / invite link. A code that can't be joined (gone, full,
+// round nearly over) falls back to normal matchmaking with a note, so the player is never stuck.
+function pickNb(want, roomId, quick, priv) {
+  if (roomId) { const r = rooms.get(roomId.toLowerCase()); if (r && r.nb && joinable(r)) return { r }; }
   if (!fits(want === 'br' ? COST_BR : COST_HUM)) return null;
+  if (priv) return { r: makeRoom(want, true, true) };
+  const miss = roomId ? 'PARTY NOT AVAILABLE · JOINED A PUBLIC MATCH' : '';
   let best = null, bs = -1;
   for (const r of rooms.values()) {
     if (!r.nb || r.priv || !joinable(r) || (!quick && r.mode !== want)) continue;
     const sc = humans(r).length * 2 + (r.mode === want ? 1 : 0);
     if (sc > bs) { bs = sc; best = r; }
   }
-  return { r: best || makeRoom(want, false, true) };
+  return { r: best || makeRoom(want, false, true), miss };
 }
 function roomJn(r) { const j = joinable(r); if (j !== r.lastJ) { r.lastJ = j; broadcast(r, { t: 'jn', j }); } }   // joinable changed: clients update the CrazyGames room data
 function waitInfo(r) { return { t: 'wait', n: humans(r).length, need: NB_MIN, online: playerCount() }; }
@@ -237,7 +241,7 @@ function join(ws, m) {
   if (m.v !== VERSION) { send(ws, { t: 'err', why: 'version', need: VERSION }, true); ws.close(); return; }
   if (MAX_PLAYERS && playerCount() >= MAX_PLAYERS) { stats.full = (stats.full || 0) + 1; send(ws, { t: 'err', why: 'full' }, true); ws.close(); return; }
   const want = MODES[m.mode] ? m.mode : 'tdm', roomId = m.room ? String(m.room) : null;
-  const pk = m.nb ? pickNb(want, roomId, !!m.quick) : process.env.LOADTEST && m.fresh ? { r: makeRoom(want) } : want === 'br' ? pickBr(roomId) : pickOther(want, roomId);   // loadtest: a room per group
+  const pk = m.nb ? pickNb(want, roomId, !!m.quick, m.priv === 1) : process.env.LOADTEST && m.fresh ? { r: makeRoom(want) } : want === 'br' ? pickBr(roomId) : pickOther(want, roomId);   // loadtest: a room per group
   if (!pk) { stats.full = (stats.full || 0) + 1; send(ws, { t: 'err', why: 'full' }, true); ws.close(); return; }
   const r = pk.r, mode = r.mode, bot = pk.bot;
   if (pk.note) stats.toTdm = (stats.toTdm || 0) + 1;
@@ -252,14 +256,14 @@ function join(ws, m) {
   ws.ent = e; ws.room = r; e.sl = takeSlot(r); e.seen = new Map();
   r.ents.set(e.id, e); fill(r);                                                       // a bot on the new player's team steps out
   if (!r.host) r.host = e.id;
-  nbRetarget(r); sendWelcome(r, e, pk.note);
+  nbRetarget(r); sendWelcome(r, e, pk.note || pk.miss);
   if (pk.fresh) for (const w of waiting(r.cfg.size - humans(r).length)) moveToBr(r, w, null);   // a new BR opened: players waiting in TDM come over too
   const h = r.ents.get(r.host); if (e.desk && h && h !== e && !h.desk) handHost(r, e);
   log(`join ${e.name} -> room ${r.id} (${mode}${pk.note ? ', BR full' : ''}${bot ? ', took ' + bot.name : ''}) team ${team}, ${humans(r).length} players`);
 }
 function sendWelcome(r, e, note, moved) {
   send(e.ws, { t: 'welcome', hz: TICK, you: e.id, team: e.team, room: r.id, mode: r.mode, map: r.map, round: r.round, host: r.host === e.id, clock: r.clock, state: r.state,
-    target: tgt(r), score: r.score, hill: r.hill, hillOwn: r.hillOwn, ents: [...r.ents.values()].map(pub), joinable: joinable(r), nb: r.nb ? 1 : 0, need: NB_MIN, ...brInfo(r),
+    target: tgt(r), score: r.score, hill: r.hill, hillOwn: r.hillOwn, ents: [...r.ents.values()].map(pub), joinable: joinable(r), nb: r.nb ? 1 : 0, priv: r.priv ? 1 : 0, need: NB_MIN, ...brInfo(r),
     ...(note ? { note } : {}), ...(e.take ? { late: e.take } : {}), ...(moved ? { moved: 1 } : {}) });
   broadcast(r, { t: 'add', e: pub(e) }, e.id);
 }

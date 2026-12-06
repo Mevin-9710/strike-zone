@@ -856,3 +856,12 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Cause 2: when the BR clock ran out (12 min) with several alive, the server named the first alive player in its list (usually the human) the winner.
 - Fix: no airstrike in BR. Other online modes: the airstrike only hits foes within 40 m and in sight. Server: BR blasts beyond 60 m are refused. BR time-out: win only if exactly 1 is alive; otherwise the end screen says "TIME UP · #n OF N" (survivors ranked by kills).
 - Tests: new tests/br_win.cjs 4/4. br.cjs 17/19 (bots-loot and LOS-hits checks fail the same way on main).
+
+### 2026-12-06 · Party + friends + CrazyGames "Play with Friends" (Mevin: "does party formation and add friends work? is the CG SDK integrated properly?")
+- Before: ADD FRIEND, the friends icon and JOIN PARTY BY ID only showed "COMING SOON". The SDK already had init, loading/gameplay start-stop, happytime, midgame + rewarded (offers hide when no ad), mute setting, data module cloud save, username, isInstantMultiplayer, updateRoom/leftRoom, addJoinRoomListener and invite params.
+- New party screen (#partyMenu, from ADD FRIEND / friends icon / JOIN PARTY BY ID; phones get the friends icon top right): CREATE PARTY = a private no-bots room (server `priv`, never matched by quick play), warm-up until a friend is in, same room for the next rounds. JOIN = type the code. Unknown/closed code -> public match + "PARTY NOT AVAILABLE" note.
+- Warm-up card shows PARTY CODE / ROOM CODE + COPY INVITE (CG `inviteLink` on CrazyGames, else this page `?room=&rmode=`). Invite links now also work on the Vercel build.
+- CrazyGames friends box: logged-in players see their CG friends (`user.listFriends`), guests get SIGN IN (`showAuthPrompt`), no SDK = a short note. `addAuthListener` updates the name when someone logs in mid-session; profile card shows the CG username.
+- Server: `pickNb` takes `priv`, joins private rooms by code, sends `priv` in welcome and a note when a code missed. No protocol version bump (an old server just ignores `priv`).
+- Not code: lobby sizes go in the CG upload form (TDM / Hill / FFA / Gun Run 8, BR 50).
+- Tests: new tests/party.cjs 13/13 (desktop + phone), mp_nobots.cjs 15/15, run.cjs 120/123 (charm, spray, v28 boost: known).
