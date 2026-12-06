@@ -14,6 +14,15 @@ on:
         description: 'Update notes for qa-submit / ship'
         type: string
         default: 'Gameplay and UI improvements.'
+      id:
+        description: 'CrazyGames submission id (blank = repo variable CG_SUBMISSION_ID). Blastline PC: 61683de6-4ca1-4313-9504-33151bb10afa'
+        type: string
+        default: ''
+      platform:
+        description: 'Build for: desktop (Blastline PC listing), mobile (Blastline Mobile listing) or both (one build for both)'
+        type: choice
+        options: [desktop, mobile, both]
+        default: desktop
 jobs:
   upload:
     runs-on: ubuntu-latest
@@ -26,13 +35,19 @@ jobs:
           node-version: 22
       - name: Portal flow unchanged?
         run: node tools/cg_portal_check.mjs ${{ startsWith(inputs.mode, 'art') && '--art' || '' }}
+      - name: Install esbuild (bundles game.js like the project-folder builds)
+        if: inputs.mode == 'dry' || inputs.mode == 'upload' || inputs.mode == 'ship'
+        run: npm ci --prefix tools --no-audit --no-fund
       - name: Build dist
         if: inputs.mode == 'dry' || inputs.mode == 'upload' || inputs.mode == 'ship'
+        env:
+          NB: '1'
+          PLATFORM: ${{ inputs.platform != 'both' && inputs.platform || '' }}
         run: bash tools/build_dist.sh
       - name: CrazyGames ${{ inputs.mode }}
         env:
           CG_REFRESH_TOKEN: ${{ secrets.CG_REFRESH_TOKEN }}
-          CG_SUBMISSION_ID: ${{ vars.CG_SUBMISSION_ID }}
+          CG_SUBMISSION_ID: ${{ inputs.id || vars.CG_SUBMISSION_ID }}
         run: |
           case "${{ inputs.mode }}" in
             check)  node tools/cg_upload.mjs check ;;
