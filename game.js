@@ -1747,7 +1747,10 @@ function giftToast(g) {
   document.body.append(d); sfx.coin?.(); setTimeout(() => d.remove(), 5000);
 }
 $('dcGo').onclick = dcRespawnNow;
-function endMatch() { $('dcard').classList.remove('show'); tutorial?.abort(); ambience.stop(); touch?.show(false); running = false; matchOver = true; mouse.l = mouse.r = false; keys = {}; document.exitPointerLock?.(); crazy.gameplay(false); }
+// keepLock: warm-up <-> online match hand-over (no menu in between): the mouse stays captured, else the unlock event lands after
+// the new match has started and pops the pause menu over it (6 Dec sweep: desktop players sat on PAUSE while the round ran)
+let selfUnlockT = -1e9;
+function endMatch(keepLock = false) { $('dcard').classList.remove('show'); tutorial?.abort(); ambience.stop(); touch?.show(false); running = false; matchOver = true; paused = false; $('pause').classList.remove('show'); mouse.l = mouse.r = false; keys = {}; if (!keepLock && document.pointerLockElement) { selfUnlockT = performance.now(); document.exitPointerLock?.(); } crazy.gameplay(false); }
 function lose(reason) {
   if (matchOver) return; endMatch(); music.end(false); questP('finish');
   track('fail', { m: mission.id, p: route.part, mode: mode || '', why: player.alive ? 'timer' : 'dead', t: Math.round(elapsed), w: wave, n: fails[missionIdx] || 0, ...lvlStats() }); at('fail:' + mission.id);
@@ -2012,6 +2015,7 @@ const isMenu = () => !running;
 document.addEventListener('keydown', e => {
   keys[e.code] = true; unlockAudio(); noteInput('key');
   if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
+  if (e.code === 'KeyI' && DM.warm && NET.room && !e.repeat) { copyInvite(); return; }   // also under the click-to-play gate / pause
   if (isMenu()) return;
   if ($('dcard').classList.contains('show')) { if (e.code === 'Space') dcRespawnNow(); const d = +e.code.replace('Digit', ''); if (d >= 1 && d <= 4) dcPick(d - 1); return; }
   if (e.code === 'KeyM') { muteToast(toggleMute()); return; }
@@ -2055,10 +2059,12 @@ function lockHint() {                                                           
   const cc = $('ctlCard'); if (cc?.className === 'show') { cc.className = ''; clearTimeout(controlsCard.t); controlsCard.pending = true; }
   if (startAnn && performance.now() - startAnn.at < 3000) { FX.announce('', 'info'); startAnn.pending = true; }   // v37: the controls card waits for the click instead of fading unseen
 }
-document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) pause(); });
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && performance.now() - selfUnlockT > 600) pause(); });   // our own unlock (match end) never pauses the next match
 document.addEventListener('visibilitychange', () => { if ($('clickGo').classList.contains('show')) track('lock', { k: 'vis', h: document.hidden ? 1 : 0 }); });   // v38: do gate leavers tab away?
 document.addEventListener('pointerlockerror', () => { track('lock', { k: 'err' }); setTimeout(lockHint, 50); });
-$('clickGo').addEventListener('mousedown', e => { track('lock', { k: 'click' }); if (controlsCard.pending) { controlsCard.pending = false; controlsCard(); } if (startAnn?.pending) { startAnn.pending = false; FX.announce(startAnn.txt, 'start'); } e.preventDefault(); $('clickGo').classList.remove('show'); unlockAudio(); paused = false; running = true; last = performance.now(); crazy.gameplay(true); lockMouse(); });
+const warmBtnAt = (x, y) => { for (const [s, fn] of [['.wI', copyInvite], ['.wG', warmGun]]) { const b = document.querySelector('#warmBox ' + s); if (!b || !b.offsetParent) continue; const r = b.getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return fn; } return null; };
+$('clickGo').addEventListener('mousedown', e => { const wb = WARM.on && warmBtnAt(e.clientX, e.clientY); if (wb) { e.preventDefault(); wb(); return; }
+  track('lock', { k: 'click' }); if (controlsCard.pending) { controlsCard.pending = false; controlsCard(); } if (startAnn?.pending) { startAnn.pending = false; FX.announce(startAnn.txt, 'start'); } e.preventDefault(); $('clickGo').classList.remove('show'); unlockAudio(); paused = false; running = true; last = performance.now(); crazy.gameplay(true); lockMouse(); });
 $('start').onclick = () => { unlockAudio(); playMatch(false); };   // rebrand: the loadout screen deploys into an arena match
 $('resume').onclick = () => { music.pause(false); $('pause').classList.remove('show'); paused = false; running = true; if (touch) touch.show(true); else lockMouse(); crazy.gameplay(true); };
 $('trySurv').onclick = () => { unlockAudio(); clearInterval(autoNextT); const i = (Math.random() * Math.min(progress, MISSIONS.length)) | 0; startMission(i, { route: MISSIONS[i].routes ? 'assault' : 'default', abilities: [], mode: 'survival' }); };
@@ -2298,7 +2304,7 @@ function lobbyDaylight() {                                                      
 const WICON = { pistol: 'pistol', revolver: 'pistol', assault: 'assault-rifle', 'machine gun': 'assault-rifle', sniper: 'sniper-rifle' };
 function lobbyV14() {                                                              // UI v2 artboard 00 (desktop) / 29 (phone)
   const cur = modeKey();
-  $('lMission').textContent = hillOn() ? `HOLD THE HILL · FIRST TO ${RC.hillScore}` : gunOn() ? `GUN RUN · ${GUN_LADDER.length} GUNS` : brOn() ? 'BATTLE ROYALE · LAST ONE STANDING' : `${MODE_NAME[cur]} · FIRST TO ${dmGoal(dmLevel, teamsOn())}`;
+  $('lMission').textContent = hillOn() ? `HOLD THE HILL · FIRST TO ${RC.hillScore}` : gunOn() ? `GUN RUN · ${GUN_LADDER.length} GUNS` : brOn() ? 'BATTLE ROYALE · LAST ONE STANDING' : onlineOn() ? `${MODE_NAME[cur]} · MOST KILLS WINS` : `${MODE_NAME[cur]} · FIRST TO ${dmGoal(dmLevel, teamsOn())}`;   // online: the kill target scales with the players in the room
   $('lPlay').textContent = 'PLAY';
   { const b = store.get('sz_dm_best', 0); $('mStory').textContent = 'STORY'; $('mDm').textContent = `DEATHMATCH${b ? ' BEST ' + b : ''}`; }
   $('mStory').classList.toggle('on', playMode !== 'dm'); $('mDm').classList.toggle('on', playMode === 'dm'); lobbyModes();
@@ -2332,9 +2338,12 @@ function partyGo(opts) {
   partyMenu(false); if (NET.ws) netLeave();
   netNb(opts);
 }
+// the invite link is made with the CrazyGames SDK (game.inviteLink) as soon as the room code shows, once per room, so it is ready
+// for COPY INVITE (clipboard writes need the click's user gesture: no await before them)
+const inviteFor = (room, mode) => { if (inviteFor.k !== room + '|' + mode) { inviteFor.k = room + '|' + mode; inviteFor.v = crazy.inviteLink(room, mode); } return inviteFor.v; };
 async function copyInvite() {
   if (!NET.room) return;
-  const link = crazy.inviteLink(NET.room, NET.mode);
+  const link = inviteFor(NET.room, NET.mode);
   let ok = false;
   try { await navigator.clipboard.writeText(link); ok = true; } catch { /* iframe without clipboard permission */ }
   if (!ok) try { const t = document.createElement('textarea'); t.value = link; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch { /* no clipboard */ }
@@ -2656,7 +2665,7 @@ function warmEnter(status) {
   WARM.status = status; if (NET.ws) { NET.on = false; NET.wait = true; NET.ready = false; }
   if (WARM.on) { warmHud(true); return; }
   WARM.on = true; WARM.hits = 0; WARM.gun = 0; DM.warm = true; WARM.hud = '';
-  clearInterval(autoNextT); nextBar(null); $('end').classList.remove('show'); if (running) endMatch();
+  clearInterval(autoNextT); nextBar(null); $('end').classList.remove('show'); if (running) endMatch(true);
   document.body.classList.add('warm'); track('warm', { k: 'in', s: status });
   dmStart(false, warmMapIdx());
 }
@@ -2704,8 +2713,8 @@ function warmHud(force) {
   let el = $('warmBox');
   if (!el) {
     el = document.createElement('div'); el.id = 'warmBox';
-    el.innerHTML = '<div class="wTop"><b class="wT">WARM-UP</b><span class="wH"></span></div><div class="wS"></div><div class="wN"></div><button class="wG" type="button"><span>NEXT GUN</span><i>G</i></button><div class="wP"><span class="wC"></span><button class="wI" type="button"><span>COPY INVITE</span></button></div>';
-    $('hud').append(el);
+    el.innerHTML = '<div class="wTop"><b class="wT">WARM-UP</b><span class="wH"></span></div><div class="wS"></div><div class="wN"></div><button class="wG" type="button"><span>NEXT GUN</span><i>G</i></button><div class="wP"><span class="wC"></span><button class="wI" type="button"><span>COPY INVITE</span><i>I</i></button></div>';
+    document.body.append(el);                                                      // not in #hud: the phone touch layer (z 5) would sit on top of the buttons
     const g = el.querySelector('.wG'); g.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); warmGun(); }); g.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
     const iv = el.querySelector('.wI'); iv.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); copyInvite(); }); iv.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
   }
@@ -2715,13 +2724,14 @@ function warmHud(force) {
   const code = WARM.status === 'wait' && NET.room ? `${NET.priv ? 'PARTY' : 'ROOM'} CODE ${partyCode(NET.room)}` : '';   // friends join with this code / the invite link
   const key = st + '|' + sub + '|' + WARM.hits + '|' + code; if (key === WARM.hud) return; WARM.hud = key;
   el.querySelector('.wC').textContent = code; el.classList.toggle('code', !!code);
+  if (code) inviteFor(NET.room, NET.mode);
   el.querySelector('.wS').textContent = st; el.querySelector('.wN').textContent = sub;
   el.querySelector('.wH').textContent = WARM.hits ? `${WARM.hits} HIT${WARM.hits > 1 ? 'S' : ''}` : '';
   el.classList.toggle('live', WARM.status === 'wait');
 }
 function warmToMatch() {                                                           // the server started the round: out of the warm-up, into the match
   if (!A.enemies) { warmToMatch.p ??= A.restP.then(() => { warmToMatch.p = null; if (WARM.on && NET.ws && NET.state === 'play') warmToMatch(); }); return; }   // first launch: the characters are still downloading
-  NET.on = true; NET.wait = false; warmExit(); if (running) endMatch(); matchOver = false;
+  NET.on = true; NET.wait = false; warmExit(); if (running) endMatch(true); matchOver = false; $('pause').classList.remove('show'); paused = false;
   track('net', { k: 'nbstart', m: NET.mode, n: netHumans() + 1 });
   netRound();
   const k = NET.mode === 'ffa' ? 'dm' : NET.mode; setTimeout(() => NET.on && FX.announce(`MATCH FOUND · ${MODE_NAME[k] || ''}`, 'objective'), 1800);
@@ -3397,7 +3407,7 @@ function killCam(dt) {                                                          
   let d = ty - player.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); player.yaw += d * Math.min(1, dt * 4); player.pitch += (tp - player.pitch) * Math.min(1, dt * 4);
 }
 function pauseFill() {                                                             // pause (UI v2 artboard 18): players list, mode cards, loadout for next spawn
-  const dm = mode === 'dm', cur = dm ? (DM.br ? 'br' : DM.hill ? 'hill' : DM.tdm ? 'tdm' : DM.gun ? 'gun' : 'dm') : 'story';
+  const dm = mode === 'dm', cur = DM.warm ? (NET.mode ? (NET.mode === 'ffa' ? 'dm' : NET.mode) : modeKey()) : dm ? (DM.br ? 'br' : DM.hill ? 'hill' : DM.tdm ? 'tdm' : DM.gun ? 'gun' : 'dm') : 'story';   // warm-up: the mode you are waiting for (the range itself runs as FFA)
   const IC = { br: 'ring', tdm: 'flag', hill: 'hill', dm: 'cross', gun: 'gun', story: 'flag' };
   $('pzMap').textContent = (mission?.title || '').toUpperCase(); $('pzIc').innerHTML = UI2.ico(IC[cur], 44);
   $('pzMode').textContent = dm ? MODE_NAME[cur] : mode === 'survival' ? 'SURVIVAL' : mode === 'daily' ? 'DAILY' : 'STORY';
@@ -3411,6 +3421,13 @@ function pauseFill() {                                                          
     setTimeout(() => { delete b.dataset.arm; b.innerHTML = t0; b.classList.remove('arm'); }, 2500);
   });
   const lo = $('pzLo'); lo.innerHTML = '';
+  if (DM.warm) {                                                                   // warm-up: no clock, and the party code + COPY INVITE instead of the loadout (the mouse is free here)
+    $('pzTime').textContent = 'WARM-UP'; $('pzLoW').style.display = NET.room ? '' : 'none';
+    $('pzLoH').textContent = `${NET.priv ? 'PARTY' : 'ROOM'} CODE ${partyCode(NET.room)}`;
+    if (NET.room) { const b = document.createElement('button'); b.className = 'b2-bt b2-bc pzInv'; b.innerHTML = '<span>COPY INVITE</span>'; b.onclick = () => copyInvite(); lo.append(b); }
+    return;
+  }
+  $('pzLoH').textContent = 'LOADOUT · APPLIES NEXT SPAWN';
   $('pzLoW').style.display = dm && !DM.gun ? '' : 'none';
   if (dm && !DM.gun) DM_LOADOUTS.forEach(([name, p], i) => { if (!dcOk(p)) return; const b = document.createElement('button'); b.className = p === (DM.next?.[0] || W.slots[0]) ? 'on' : ''; b.innerHTML = `<img class="gSil" src="${A.icons[p] || ''}" alt=""><b>${name}</b>`; b.onclick = () => { DM.next = [DM_LOADOUTS[i][1], DM_LOADOUTS[i][2]]; pauseFill(); track('ui', { k: 'pzLoadout', w: p }); }; lo.append(b); });
 }
@@ -3420,7 +3437,7 @@ function pzPlay(k) {
 }
 function lobbyModes() {                                                            // SELECT MODE bar above PLAY opens the mode menu (one card per mode, all online)
   const cur = modeKey(), t = touch ? RC.tdmTeamTouch : RC.tdmTeam;
-  const sub = brOn() ? 'UP TO 50 PLAYERS' : teamsOn() ? `${t} V ${t}` : `${RC.dmBots + 1} PLAYERS`;
+  const sub = brOn() ? 'UP TO 50 PLAYERS' : onlineOn() ? (teamsOn() || hillOn() ? 'UP TO 4 V 4' : 'UP TO 8 PLAYERS') : teamsOn() ? `${t} V ${t}` : `${RC.dmBots + 1} PLAYERS`;   // online rooms: server.mjs MODES sizes (8)
   $('lModeSel').innerHTML = `<button id="lmsBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M4 8l8 10 8-10z"/></svg><span><b>SELECT MODE</b><small>${MODE_NAME[cur]} · ${sub}${onlineOn() && netOnlineN ? ` · ${netOnlineN} ONLINE` : ''}</small></span><i class="ch">CHANGE</i></button>`;
   $('lmsBtn').onclick = () => { track('ui', { k: 'modeMenu' }); modeMenu(true); };
 }
