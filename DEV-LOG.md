@@ -840,3 +840,8 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Stats (rpm, damage, range unchanged, so server WPN table and TTK stay the same): Vex spread 0.010->0.006, move 0.020->0.012, recoil 0.012->0.009; Harrow 0.012->0.007, 0.022->0.013, 0.020->0.014; Bulldog 0.008->0.005, 0.030->0.018, 0.045->0.032.
 - After: phone auto-fire with a bot at 12 m: Vex 15/15 hits, Harrow 9/9 (full mag), Bulldog 6/6 in 3 s. Hold 2 s: 14 / 9 / 5 shots (was 1).
 - Tests: run.cjs 120/123 (charm, spray, v28 boost: known).
+
+### 2026-12-06 · Shield bar under health (Mevin: "when shield is collected the blue bar ain't filling")
+- Cause: the blue bar (#shb) read only the ability shield (player.shield / 60). BR shield from shields and chests lives in BR.ar (server owns it, sends the new value with every hit), so the bar stayed empty.
+- Fix: in BR the bar shows BR.ar / 50 (BR_AR_MAX) and drains as the server's dmg messages lower it. Other modes keep the ability shield.
+- Tests: br_loot.cjs 17/17 (2 new checks: bar fills to 50% at 25 shield, drops to 30% after a hit takes 10).
