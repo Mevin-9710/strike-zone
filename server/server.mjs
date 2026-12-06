@@ -24,6 +24,7 @@ const MODES = {
 // battle royale zone: starts over the whole island, each phase waits, then shrinks to a smaller circle inside the last one
 const BR_C = 116, BR_R0 = 330, BR_DROP = Number(process.env.BR_DROP || 40);
 const BR_DMG = Number(process.env.BR_DMG || 1);                   // BR: hits do the same damage as Team Deathmatch (4 rifle body hits from 100 HP, like TDM)
+const BR_BLAST_RANGE = 60;                                              // BR: splash (barrels) only near the shooter
 const BR_AR_MAX = 50, BR_AR_SOAK = 0.5;                                 // BR shield: at most 50, takes half of each hit until gone (a full shield adds ~2 rifle hits)
 const DROP_I0 = 1000;                                                   // BR death boxes: loot indices from here (the seeded floor loot and chests are below)   // island centre/radius; humans can still join for BR_DROP s
 const ZONE = (process.env.ZONE_FAST ? [[8, 8, 110, 6], [6, 6, 70, 8], [6, 6, 40, 10], [5, 5, 18, 14], [5, 5, 3, 20]]
@@ -321,6 +322,7 @@ function hit(r, from, m) {
     if (s.hitLog.length > rpm / 60 * 1.5 + 2) return reject(s, 'rate');
     if (r.mode === 'gun' && m.w && !gunOk(s, m.w)) return reject(s, 'gun');          // Gun Run: only your ladder gun (or the one before, while the kill message travels), sidearms, blasts
   }
+  if (m.w === 'blast' && isBr(r) && Math.min(dist(s.p, v.p), vp ? dist(s.p, vp) : 1e9) > BR_BLAST_RANGE) return reject(s, 'range');   // BR: no map-wide airstrikes
   if (m.w !== 'blast' && !losMap(r.map, s.p, v.p) && !(vp && losMap(r.map, s.p, vp))) return reject(s, 'wall');   // splash damage goes round corners; the victim may be where the shooter saw them
   s.lastHit = t; stats.hits++;
   if (isBr(r)) { d *= BR_DMG; if (v.ar > 0) { const soak = Math.min(v.ar, d * BR_AR_SOAK); v.ar -= soak; d -= soak; } }   // BR: TDM damage; the shield takes half of each hit until it is gone
@@ -360,9 +362,10 @@ function brCheckEnd(r) {                                                        
 function endRound(r) {
   if (r.state !== 'play') return;
   r.state = 'end'; r.endT = now();
-  const last = isBr(r) ? [...r.ents.values()].find(e => e.alive) : null;
-  const win = isBr(r) ? (last ? last.id : 0) : r.cfg.solo ? soloWinner(r) : r.score.A > r.score.B ? 'A' : r.score.B > r.score.A ? 'B' : 'draw';
-  broadcast(r, { t: 'end', win, score: r.score, next: END_PAUSE, board: [...r.ents.values()].map(e => ({ id: e.id, name: e.name, team: e.team, k: e.k, d: e.d, bot: e.bot })) });
+  const alive = isBr(r) ? [...r.ents.values()].filter(e => e.alive) : null;
+  // BR: a winner only when one is left (the clock running out with 14 alive used to crown the first player in the list)
+  const win = isBr(r) ? (alive.length === 1 ? alive[0].id : 0) : r.cfg.solo ? soloWinner(r) : r.score.A > r.score.B ? 'A' : r.score.B > r.score.A ? 'B' : 'draw';
+  broadcast(r, { t: 'end', win, alive: isBr(r) ? alive.length : 0, score: r.score, next: END_PAUSE, board: [...r.ents.values()].map(e => ({ id: e.id, name: e.name, team: e.team, k: e.k, d: e.d, bot: e.bot })) });
   log(`room ${r.id} round ${r.round} over: A ${r.score.A} - B ${r.score.B}`);
 }
 // no-bots rooms (CrazyGames build) can start with only 2 players: the kill target scales with the real players in the round
