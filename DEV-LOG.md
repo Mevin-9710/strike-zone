@@ -884,3 +884,9 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Now `game/onboarding.js` has 3 steps, all on the lobby, nothing opens or closes: SELECT MODE -> YOUR GEAR (the LOADOUT/SHOP/PASS/PROFILE bar) -> PLAY (DEPLOY starts a match). SKIP on every step.
 - Targets are looked up by first VISIBLE match; the spotlight glides only for 400 ms after a step change, then tracks the target exactly (the pulsing PLAY button used to leave it stuck halfway). The tour no longer re-opens the lobby on every step.
 - Test: `v6dec tour is 3 lobby steps, every spotlight on a visible target` (phone).
+
+## 2026-12-06 · Party code + COPY INVITE reachable in the CG build (CG QA: "InviteLink used" Not detected)
+- Repro (CG-style build, mocked SDK, live Render server): the warm-up card DID show `PARTY CODE xxx` + COPY INVITE, but nobody could press it. Phone: `#warmBox` lived in `#hud` (fixed, z auto) under the touch layer `#touch` (z 5), so taps hit the controls. PC: the dim "click to play" gate (z 40) took the click and grabbed the mouse; once locked there is no cursor, and Esc opens the pause menu, which hides the HUD.
+- Fix: `#warmBox` is appended to `body` (above `#touch`) and lifted above the gate while it shows; key **I** copies the invite (works under the gate/pause too; chip on the button on PC); the pause menu in the warm-up shows `PARTY/ROOM CODE` + COPY INVITE instead of the loadout, and WARM-UP instead of the 1e9 clock.
+- The invite link is now made with `CrazyGames.SDK.game.inviteLink({ roomId, mode })` as soon as the code shows (once per room, cached), so the SDK call happens even before a press and COPY INVITE writes the clipboard inside the click gesture.
+- Test: party.cjs 14/14 (new: phone COPY INVITE is on top of the touch controls); mp_nobots 15/15.

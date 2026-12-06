@@ -508,6 +508,9 @@ body.touch .sbHint{display:none}
 #pause .pzLoW{left:350px;bottom:30px}
 #pause #pzLoH{display:block;color:#aab4c8;margin-bottom:8px}
 #pause .pzLo{display:flex;gap:12px}
+#pause .pzLo button.pzInv{width:auto;height:52px;padding:0 22px;flex-direction:row;background:linear-gradient(180deg,#8ff3ff,#2dd4e4 55%,#1392a8)!important;color:#000!important;font:italic 800 24px/1 'Barlow Condensed',sans-serif;letter-spacing:.04em}
+#pause .pzLo button.pzInv>span{transform:skewX(6deg)}
+#pause #pzLoH:not(:empty){font-weight:800}
 #pause .pzLo button{width:104px;height:84px;margin:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:#26334f!important;border:3px solid #000!important;box-shadow:3px 3px 0 #000!important;border-radius:0!important;transform:skewX(-6deg);color:#fff!important;cursor:pointer}
 #pause .pzLo button>*{transform:skewX(6deg)}
 #pause .pzLo button.on{outline:3px solid #2dd4e4;outline-offset:2px}
@@ -977,6 +980,10 @@ body.touch #warmBox .wG>i{display:none}
 #warmBox .wC{font-weight:800;font-size:17px;letter-spacing:.08em;color:#2dd4e4;background:rgba(10,12,18,.72);padding:2px 10px;border-radius:2px;user-select:text}
 #warmBox .wI{pointer-events:auto;height:30px;padding:0 12px;transform:skewX(-8deg);cursor:pointer;background:linear-gradient(180deg,#8ff3ff,#2dd4e4 55%,#1392a8);border:3px solid #000;box-shadow:3px 3px 0 #000;color:#000;font:800 15px/1 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.05em;font-style:normal}
 #warmBox .wI>span{display:inline-block;transform:skewX(8deg)}
+#warmBox .wI>i{display:inline-block;transform:skewX(8deg);font-style:normal;background:#111;color:#2dd4e4;border-radius:3px;padding:2px 5px;font-size:13px;margin-left:6px}
+body.touch #warmBox .wI>i{display:none}
+body:has(#pause.show) #warmBox,body:has(#dcard.show) #warmBox{visibility:hidden}
+#clickGo.show~#warmBox,body:has(#clickGo.show) #warmBox{z-index:41}
 #warmBox .wI:active{transform:skewX(-8deg) translate(2px,2px);box-shadow:1px 1px 0 #000}
 /* ---------- party + friends screen (CREATE PARTY / JOIN by code / CrazyGames friends) ---------- */
 #partyMenu.b2-screen{z-index:60}
