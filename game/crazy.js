@@ -59,6 +59,26 @@ export const crazy = {
       s.game.updateRoom?.({ roomId: id, isJoinable: !!joinable, inviteParams: mode ? { roomId: id, mode } : { roomId: id } });
     });
   },
+  // invite link for the current room: the CrazyGames link on CG (opens the game page and drops the friend into the room),
+  // else this page with ?room=&rmode= (the Vercel site reads them the same way)
+  inviteLink(id, mode = '') {
+    const p = mode ? { roomId: id, mode } : { roomId: id };
+    const cg = safe(s => s.game.inviteLink?.(p));
+    if (typeof cg === 'string' && cg) return cg;
+    const u = new URL(location.href); u.search = ''; u.hash = ''; u.searchParams.set('room', id); if (mode) u.searchParams.set('rmode', mode); return u.toString();
+  },
+  // CrazyGames account: 'none' (no SDK / account system off), 'guest' or 'user'
+  async account() {
+    if (!S) return 'none';
+    try { if (S.user.isUserAccountAvailable === false) return 'none'; const u = await S.user.getUser(); return u ? 'user' : 'guest'; } catch (e) { return 'none'; }
+  },
+  // the CG friends of the logged-in player: [{ username, profilePictureUrl }] (empty for guests / no SDK)
+  async friends(size = 20) {
+    try { const r = S ? await S.user.listFriends?.({ page: 1, size }) : null; return Array.isArray(r?.friends) ? r.friends : []; } catch (e) { return []; }
+  },
+  async signIn() { try { return S ? await S.user.showAuthPrompt() : null; } catch (e) { return null; } },
+  // the player logged in / out on CrazyGames while the game is open: cb(user or null)
+  onAuth(cb) { safe(s => s.user.addAuthListener?.(u => cb(u || null))); },
   // a player already in the game accepted an invite / clicked Join in the CG UI: cb({ roomId, mode }) (no page reload needed)
   onJoinRoom(cb) { safe(s => s.game.addJoinRoomListener?.(p => cb(p || {}))); },
   // resolves when the ad (if any) is over; never rejects. Skips if an ad ran < 3 min ago or SDK absent.

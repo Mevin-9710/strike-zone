@@ -840,3 +840,12 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Stats (rpm, damage, range unchanged, so server WPN table and TTK stay the same): Vex spread 0.010->0.006, move 0.020->0.012, recoil 0.012->0.009; Harrow 0.012->0.007, 0.022->0.013, 0.020->0.014; Bulldog 0.008->0.005, 0.030->0.018, 0.045->0.032.
 - After: phone auto-fire with a bot at 12 m: Vex 15/15 hits, Harrow 9/9 (full mag), Bulldog 6/6 in 3 s. Hold 2 s: 14 / 9 / 5 shots (was 1).
 - Tests: run.cjs 120/123 (charm, spray, v28 boost: known).
+
+### 2026-12-06 · Party + friends + CrazyGames "Play with Friends" (Mevin: "does party formation and add friends work? is the CG SDK integrated properly?")
+- Before: ADD FRIEND, the friends icon and JOIN PARTY BY ID only showed "COMING SOON". The SDK already had init, loading/gameplay start-stop, happytime, midgame + rewarded (offers hide when no ad), mute setting, data module cloud save, username, isInstantMultiplayer, updateRoom/leftRoom, addJoinRoomListener and invite params.
+- New party screen (#partyMenu, from ADD FRIEND / friends icon / JOIN PARTY BY ID; phones get the friends icon top right): CREATE PARTY = a private no-bots room (server `priv`, never matched by quick play), warm-up until a friend is in, same room for the next rounds. JOIN = type the code. Unknown/closed code -> public match + "PARTY NOT AVAILABLE" note.
+- Warm-up card shows PARTY CODE / ROOM CODE + COPY INVITE (CG `inviteLink` on CrazyGames, else this page `?room=&rmode=`). Invite links now also work on the Vercel build.
+- CrazyGames friends box: logged-in players see their CG friends (`user.listFriends`), guests get SIGN IN (`showAuthPrompt`), no SDK = a short note. `addAuthListener` updates the name when someone logs in mid-session; profile card shows the CG username.
+- Server: `pickNb` takes `priv`, joins private rooms by code, sends `priv` in welcome and a note when a code missed. No protocol version bump (an old server just ignores `priv`).
+- Not code: lobby sizes go in the CG upload form (TDM / Hill / FFA / Gun Run 8, BR 50).
+- Tests: new tests/party.cjs 13/13 (desktop + phone), mp_nobots.cjs 15/15, run.cjs 120/123 (charm, spray, v28 boost: known).

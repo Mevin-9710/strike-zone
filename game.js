@@ -2310,14 +2310,64 @@ function lobbyV14() {                                                           
   // weapons live in LOADOUT now (UI v2 decision 5); the hidden strip only keeps the trial offer reachable for old links
   $('lWeps').innerHTML = '';
 }
+let cgName = '';                                                                  // the CrazyGames username ('' for guests / no SDK)
+const myName = () => cgName || store.get('sz_name', '') || 'PLAYER';
 function lobbyName() {                                                             // name tag above the agent: the CrazyGames username
-  const el = $('lName'); el.textContent = el.textContent || store.get('sz_name', '') || 'PLAYER';
-  crazy.username?.().then(n => { if (n) el.textContent = n; }).catch(() => {});
+  const el = $('lName'); el.textContent = el.textContent || myName();
+  crazy.username?.().then(n => { if (n) { cgName = n; el.textContent = n; } }).catch(() => {});
 }
-function soonToast(what) {                                                         // friends / parties are not built yet (UI v2 decision 1)
-  let t = $('soonToast'); if (!t) { t = document.createElement('div'); t.id = 'soonToast'; t.className = 'b2'; document.body.append(t); }
-  t.innerHTML = `${UI2.ico('users', 22)}${what} · COMING SOON`; t.style.opacity = '1'; clearTimeout(soonToast.t); soonToast.t = setTimeout(() => { t.style.opacity = '0'; }, 1600);
-  track('ui', { k: 'soon', w: what });
+// ---------- party + friends (CrazyGames "Play with Friends") ----------
+// CREATE PARTY: a new private no-bots room on the server (only reachable by its code / invite link / the CG friends bar), the player
+// waits in the warm-up and the match starts once a friend is in (same room for every next round). JOIN: type a party code.
+// The CG friends bar can join or invite you whenever you are in a joinable room (crazy.room = SDK updateRoom).
+const partyCode = id => String(id || '').toUpperCase();
+function partyGo(opts) {
+  if (!onlineOn()) { FX.announce('ONLINE UNAVAILABLE', 'objective'); return; }
+  partyMenu(false); if (NET.ws) netLeave();
+  netNb(opts);
+}
+async function copyInvite() {
+  if (!NET.room) return;
+  const link = crazy.inviteLink(NET.room, NET.mode);
+  let ok = false;
+  try { await navigator.clipboard.writeText(link); ok = true; } catch { /* iframe without clipboard permission */ }
+  if (!ok) try { const t = document.createElement('textarea'); t.value = link; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch { /* no clipboard */ }
+  track('party', { k: 'copy', ok: ok ? 1 : 0 });
+  FX.announce(ok ? 'INVITE LINK COPIED' : `PARTY CODE ${partyCode(NET.room)}`, 'objective');
+}
+async function partyMenu(on, focusCode = false) {
+  let el = $('partyMenu');
+  if (!on) { el?.classList.remove('show'); return; }
+  track('ui', { k: 'party', j: focusCode ? 1 : 0 });
+  const st = UI2.screen('partyMenu'); el = $('partyMenu');
+  const mk = modeKey(), online = onlineOn();
+  st.innerHTML = `<div class="b2-head"><div class="b2-title">PLAY WITH FRIENDS</div><span class="b2-sub">${MODE_NAME[mk] || ''}</span></div>`
+    + UI2.topRight({ coins: META.profile.coins, lv: META.level() })
+    + `<div class="pmCard pmL b2-pn"><b class="pmH">CREATE A PARTY</b><p class="b2-cap">Get a private party code. Friends join with the code, your invite link or the CrazyGames friends bar. The match starts when a friend is in, and you stay together for the next rounds.</p>`
+    + `<button class="b2-bt b2-by pmCreate"${online ? '' : ' disabled'}><span>${UI2.ico('users', 22)}CREATE PARTY</span></button>`
+    + `<b class="pmH pmH2">JOIN A PARTY</b><div class="pmJoin"><input class="pmCode" maxlength="12" placeholder="PARTY CODE" autocomplete="off" autocapitalize="characters" spellcheck="false"${online ? '' : ' disabled'}><button class="b2-bt b2-bg pmJoinB"${online ? '' : ' disabled'}><span>JOIN</span></button></div>`
+    + (online ? '' : '<p class="b2-cap pmOff">Online play is not available right now.</p>') + '</div>'
+    + `<div class="pmCard pmR b2-pn"><b class="pmH">CRAZYGAMES FRIENDS</b><div class="pmFr b2-cap">Loading…</div></div>`;
+  st.querySelector('[data-act=back]').onclick = () => partyMenu(false);
+  st.querySelector('.pmCreate').onclick = () => { track('party', { k: 'create', m: mk }); partyGo({ party: true }); };
+  const code = st.querySelector('.pmCode'), join = () => { const c = code.value.trim().toLowerCase().replace(/[^a-z0-9]/g, ''); if (!c) { code.focus(); return; } track('party', { k: 'join' }); partyGo({ room: c }); };
+  st.querySelector('.pmJoinB').onclick = join;
+  code.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') join(); });
+  code.addEventListener('keyup', e => e.stopPropagation());
+  el.classList.add('show');
+  if (focusCode && online) setTimeout(() => code.focus(), 50);
+  const fr = st.querySelector('.pmFr'), acc = await crazy.account();
+  if (acc === 'none') { fr.textContent = 'Play on CrazyGames with a free account to see your friends here. You can still share your party code.'; return; }
+  if (acc === 'guest') {
+    fr.innerHTML = '<p>Sign in to CrazyGames to see your friends, invite them and join them.</p><button class="b2-bt b2-bc pmSign"><span>SIGN IN</span></button>';
+    fr.querySelector('.pmSign').onclick = async () => { track('party', { k: 'signin' }); const u = await crazy.signIn(); if (u) { cgName = u.username || cgName; lobbyName(); partyMenu(true); } };
+    return;
+  }
+  const list = await crazy.friends(20);
+  if (!list.length) { fr.textContent = 'No CrazyGames friends yet. Add friends on CrazyGames, or share your party code.'; return; }
+  fr.innerHTML = '<p>Create a party, then invite them from the CrazyGames friends bar. Friends in a match can be joined from there too.</p><ul class="pmList">'
+    + list.slice(0, 8).map(f => `<li>${f.profilePictureUrl && /^https:\/\//.test(f.profilePictureUrl) ? `<img src="${UI2.esc(f.profilePictureUrl)}" alt="">` : '<i></i>'}<span>${UI2.esc(f.username || '')}</span></li>`).join('') + '</ul>'
+    + (list.length > 8 ? `<p>+${list.length - 8} MORE</p>` : '');
 }
 function loginBanner(lc) {
   const d = document.createElement('div'); d.className = 'loginToast';
@@ -2377,7 +2427,7 @@ function openProfile() {                                                        
     return `<div class="arRow${ok ? '' : ' lock'}"><span class="b2-cd b2-it b2-up">${WEAPONS[w].name}</span><span class="b2-cd b2-it">${ok ? UI2.ico('check', 18, 'stroke-width:3') : UI2.ico('lock', 16) + (ul ? ` LV ${ul}` : '')}</span></div>`; }).join('');
   const el = $('profile');
   el.innerHTML = `<div class="b2-stage"><div class="b2-head"><div class="b2-title">PROFILE</div></div>${UI2.topRight({ coins: META.profile.coins, lv })}`
-    + `<div class="b2-pn prCard"><div class="prAgent"></div><div class="prName b2-sk"><span class="b2-un b2-cd b2-it">${UI2.esc(store.get('sz_name', '') || 'PLAYER')}</span></div></div>`
+    + `<div class="b2-pn prCard"><div class="prAgent"></div><div class="prName b2-sk"><span class="b2-un b2-cd b2-it">${UI2.esc(myName())}</span></div></div>`
     + `<div class="prCol"><div class="prTop">${slab('LEVEL', lv, '#2dd4e4')}<div class="prXp"><span class="b2-lbl">XP · ${xp} / ${META.XP_PER_LEVEL}</span><div class="b2-bar"><i style="width:0" data-w="${xp / META.XP_PER_LEVEL * 100}%"></i></div></div>${slab('COINS', META.profile.coins, '#ffc928', 1)}</div>`
     + `<div class="prTop">${slab('WINS', T.wins, '#fff')}${slab('KILLS', T.kills, '#fff')}${slab('HEADSHOTS', T.heads, '#ffc928')}</div>`
     + `<span class="b2-lbl prH">ARSENAL</span><div class="prArs">${arsenal}</div></div></div>`;
@@ -2411,7 +2461,8 @@ $('lCrate').onclick = () => {                                                   
   unlockAudio(); const lc = MODES.loginClaim(); if (!lc) { FX.announce(`NEXT BOX TOMORROW · +${MODES.loginTomorrow()}`, 'info'); return; }
   META.profile.coins += lc.coins; META.saveProfile(); sfx.coin?.(); loginBanner(lc); track('ui', { k: 'login', d: lc.day }); chips(); lobbyV14();
 };
-document.querySelectorAll('#lobby [data-soon]').forEach(b => b.onclick = () => soonToast(b.dataset.soon));
+document.querySelectorAll('#lobby .lbFr, #lFriends').forEach(b => b.onclick = () => partyMenu(true));   // ADD FRIEND slots + friends icon
+$('lParty').onclick = () => partyMenu(true, true);                                // JOIN PARTY BY ID: same screen, code box focused
 $('lNews').onclick = () => openGuide();
 $('lSettings').innerHTML = UI2.ico('gear', 34); $('lFriends').innerHTML = UI2.ico('users', 34); $('lNews').innerHTML = UI2.ico('list', 34);
 $('lNav').querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.id) $(b.dataset.id).click(); });
@@ -2647,14 +2698,17 @@ function warmHud(force) {
   let el = $('warmBox');
   if (!el) {
     el = document.createElement('div'); el.id = 'warmBox';
-    el.innerHTML = '<div class="wTop"><b class="wT">WARM-UP</b><span class="wH"></span></div><div class="wS"></div><div class="wN"></div><button class="wG" type="button"><span>NEXT GUN</span><i>G</i></button>';
+    el.innerHTML = '<div class="wTop"><b class="wT">WARM-UP</b><span class="wH"></span></div><div class="wS"></div><div class="wN"></div><button class="wG" type="button"><span>NEXT GUN</span><i>G</i></button><div class="wP"><span class="wC"></span><button class="wI" type="button"><span>COPY INVITE</span></button></div>';
     $('hud').append(el);
     const g = el.querySelector('.wG'); g.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); warmGun(); }); g.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+    const iv = el.querySelector('.wI'); iv.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); copyInvite(); }); iv.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
   }
   const more = Math.max(1, WARM.need - WARM.n);
   const st = WARM.status === 'wait' ? `WAITING FOR PLAYERS · ${WARM.n}/${WARM.need}` : WARM.status === 'down' ? 'ONLINE UNAVAILABLE · RETRYING' : WARM.status === 'wake' ? 'WAKING THE SERVER…' : 'CONNECTING…';
   const sub = WARM.status === 'wait' ? `MATCH STARTS WHEN ${more} MORE PLAYER${more > 1 ? 'S JOIN' : ' JOINS'}${WARM.online > WARM.n ? ` · ${WARM.online} ONLINE` : ''}` : 'SHOOT THE TARGETS WHILE WE CONNECT';
-  const key = st + '|' + sub + '|' + WARM.hits; if (key === WARM.hud) return; WARM.hud = key;
+  const code = WARM.status === 'wait' && NET.room ? `${NET.priv ? 'PARTY' : 'ROOM'} CODE ${partyCode(NET.room)}` : '';   // friends join with this code / the invite link
+  const key = st + '|' + sub + '|' + WARM.hits + '|' + code; if (key === WARM.hud) return; WARM.hud = key;
+  el.querySelector('.wC').textContent = code; el.classList.toggle('code', !!code);
   el.querySelector('.wS').textContent = st; el.querySelector('.wN').textContent = sub;
   el.querySelector('.wH').textContent = WARM.hits ? `${WARM.hits} HIT${WARM.hits > 1 ? 'S' : ''}` : '';
   el.classList.toggle('live', WARM.status === 'wait');
@@ -2672,14 +2726,14 @@ function netWaitMsg(m) {                                                        
   const was = running && !matchOver; warmEnter('wait');
   if (was) setTimeout(() => FX.announce('PLAYERS LEFT · WARM-UP UNTIL SOMEONE JOINS', 'objective'), 1200);
 }
-async function netNb({ room = '', mode: m0 = '' } = {}) {                         // no-bots PLAY: warm-up at once, join the busiest no-bots room
+async function netNb({ room = '', mode: m0 = '', party = false } = {}) {                         // no-bots PLAY: warm-up at once, join the busiest no-bots room
   if (netNb.busy || (NET.ws && (NET.on || NET.wait))) return;
   netNb.busy = true; unlockAudio();
   const want = ['br', 'tdm', 'hill', 'ffa', 'gun'].includes(m0) ? m0 : brOn() ? 'br' : hillOn() ? 'hill' : teamsOn() ? 'tdm' : gunOn() ? 'gun' : 'ffa';
   if (!WARM.on) warmEnter('connecting'); else if (WARM.status !== 'wait') WARM.status = 'connecting';
   try {
     const name = (await crazy.username()) || store.get('sz_name', '');
-    const go = () => NET.connect(mpUrl(), { mode: want, name, room, dev: IS_TOUCH ? 'm' : 'd', nb: 1, quick: room ? 0 : 1 });
+    const go = () => NET.connect(mpUrl(), { mode: want, name, room, dev: IS_TOUCH ? 'm' : 'd', nb: 1, quick: room || party ? 0 : 1, priv: party });
     try { await go(); } catch (e) {                                                // a sleeping free-plan server: wake it (quietly, the warm-up keeps going)
       if ((e?.message !== 'timeout' && e?.message !== 'closed') || navigator.onLine === false) throw e;
       if (!(await netWake({ off: !WARM.on, quiet: true }))) throw e;
@@ -2690,6 +2744,7 @@ async function netNb({ room = '', mode: m0 = '' } = {}) {                       
     track('net', { k: 'nbjoin', m: NET.mode, st: NET.state, n: WARM.n, inv: room ? 1 : 0 });
     crazy.room(NET.room, NET.joinable, NET.mode);
     if (NET.state === 'wait') warmEnter('wait'); else warmToMatch();
+    if (NET.note) setTimeout(() => NET.ws && FX.announce(NET.note, 'objective'), 1400);   // the party code could not be joined
   } catch (e) {
     track('net', { k: 'nbfail', m: String(e?.message || e).slice(0, 40) });
     if (!/^(timeout|closed|full|version)$/.test(e?.message || '')) { errors.push('netNb: ' + (e?.message || e)); console.error(e); }
@@ -3407,8 +3462,9 @@ function modeMenu(on) {                                                         
   playMode = 'dm';                                                                // rebrand: arena modes only (story campaign cut)
   if (firstRun && playMode === 'dm' && RC.dmNewMaps && dmPreP) await Promise.race([dmPreP, new Promise(r => setTimeout(r, 8000))]);   // first launch goes straight into the arena, no lobby flash
   if (Q.has('brief')) openBriefing(); else if (!(firstRun && playMode === 'dm' && dmMapReady(DM_MAPS[DM.nextMap].id))) openLobby();
-  const inv = NOBOTS && onlineOn() && !TEST ? crazy.inviteRoom() : '', instant = NOBOTS && onlineOn() && !TEST && (!!inv || crazy.instantMP);
-  if (NOBOTS && onlineOn() && !TEST) crazy.onJoinRoom(p => {                      // Join / invite accepted from the CrazyGames UI while already in the game
+  const inv = onlineOn() && !TEST ? crazy.inviteRoom() : '', instant = onlineOn() && !TEST && (!!inv || (NOBOTS && crazy.instantMP));   // invite / party links work on every online build
+  if (!TEST) crazy.onAuth(u => { cgName = u?.username || ''; $('lName').textContent = myName(); });   // logged in / out on CrazyGames while playing: new name in the lobby
+  if (onlineOn() && !TEST) crazy.onJoinRoom(p => {                      // Join / invite accepted from the CrazyGames UI while already in the game
     if (!p.roomId || String(p.roomId) === NET.room) return; track('net', { k: 'joinroom' });
     if (NET.ws) netLeave(); netNb({ room: String(p.roomId), mode: p.mode || '' });
   });
