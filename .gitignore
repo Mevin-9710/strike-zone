@@ -7,3 +7,4 @@ dist/
 !.env.example
 media/raw/
 dist_v*/
+media/preview-br2/

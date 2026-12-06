@@ -867,3 +867,14 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Tests: new tests/party.cjs 13/13 (desktop + phone), mp_nobots.cjs 15/15, run.cjs 120/123 (charm, spray, v28 boost: known).
 
 - 2026-12-06 · Cover art v3 (portal art, not a game build). New hero-duo key art in the style Mevin picked (close-up glossy characters with big guns, bold outlined logo at the bottom): `tools/keyart_duo.html` poses two real operatives (Tomas back left with the Grinder, Rhea front right with the AR-7, original textures, toon + ink outline), blurred Neon Alley backdrop, light rays, blue/red team wash, the official `brand/blastline-wordmark.svg` with a thick ink + white sticker border. 16x9 adds Kade and Amara as a back row. `&mobile=1` adds the MOBILE tag for the mobile listing. Shoot: `node tools/keyart_shoot.cjs <dir> 2 "" keyart_duo.html` (or `"mobile=1"`), then resize as in the script header. Output in the project files art/blastline/ and art/blastline-mobile/ (old covers in backup-v2-5dec/). Not uploaded to CrazyGames.
+
+## New CrazyGames preview videos: Battle Royale + Blastline home screen (5 Dec 2026)
+- New `tools/br-preview/`: records the online BR smoothly without a GPU (server on a virtual clock via `vclock.mjs`, page on Playwright's paused clock, both stepped 1/30 s per screenshot; CSS slowed by CDP to match). Shots: home screen + SELECT MODE -> Battle Royale -> PLAY, drop ship + jump, glide over the island and mountains, 6 quick fights after looting a machine gun + shield.
+- `make_video.py` cuts 15.7 s landscape (1920x1080) + portrait (1080x1620) videos, no audio, opening on the cover. Output (not in the repo, 8 MB each): project folder `cg-launch/videos/pc/` (Blastline cover) and `cg-launch/videos/mobile/` (Mobile cover). Not uploaded to CrazyGames.
+- Seen while recording: a BR round opens with the banner "FREE FOR ALL · GO!" instead of a battle royale message.
+
+## 2026-12-06 · CG preview videos re-cut: firefight first + TDM (Mevin: "too many things before the fire fight ... where are tdm's clips?")
+- New `tools/br-preview/record_tdm.cjs`: offline TDM (bots, stepped at 30 fps), the camera bot jumps 9-15 m from a red in clear sight for each clip; red smokes/flashes off while recording so fights stay readable. Lantern Canal, Neon Alley, Sandkeep, 2 fights each.
+- `make_video.py`: spec `cover` (start cover seconds, default 1.2) and `endcover` (cover again at the end).
+- New cut (15.7 s): cover 0.8 s -> TDM fight (Lantern, at 1.0 s) -> BR double kill -> drop ship jump -> TDM fight (Neon) -> glide over the island -> BR quad kill on a mountain -> TDM (Lantern) -> BR kill -> TDM (Sandkeep) -> BR 5 streak -> cover 1 s. The home screen / mode menu shot is dropped.
+- Output: project folder `cg-launch/videos/pc/` and `mobile/` (old 5 Dec cut in `videos/backup-5dec/`). Not uploaded to CrazyGames.
