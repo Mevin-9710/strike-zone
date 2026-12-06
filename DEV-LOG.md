@@ -878,3 +878,9 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - `make_video.py`: spec `cover` (start cover seconds, default 1.2) and `endcover` (cover again at the end).
 - New cut (15.7 s): cover 0.8 s -> TDM fight (Lantern, at 1.0 s) -> BR double kill -> drop ship jump -> TDM fight (Neon) -> glide over the island -> BR quad kill on a mountain -> TDM (Lantern) -> BR kill -> TDM (Sandkeep) -> BR 5 streak -> cover 1 s. The home screen / mode menu shot is dropped.
 - Output: project folder `cg-launch/videos/pc/` and `mobile/` (old 5 Dec cut in `videos/backup-5dec/`). Not uploaded to CrazyGames.
+
+## 2026-12-06 · Interface tour cut from 11 steps to 3 (Mevin: "the interface tour ... its super long")
+- Audit: first launch already goes straight into a match (PC: play screen 3.0 s, in a match 3.8 s after one click; phone 2.3 s / 3.0 s on the local server), 5 s controls card, no tour. The tour only runs from Settings > INTERFACE TOUR > REPLAY, and it was 11 coach marks that opened 6 screens (lobby, loadout, shop, pass, profile, settings); the AGENT step was skipped until a 2nd agent unlocked, so it showed 10 on a new profile and 11 later.
+- Now `game/onboarding.js` has 3 steps, all on the lobby, nothing opens or closes: SELECT MODE -> YOUR GEAR (the LOADOUT/SHOP/PASS/PROFILE bar) -> PLAY (DEPLOY starts a match). SKIP on every step.
+- Targets are looked up by first VISIBLE match; the spotlight glides only for 400 ms after a step change, then tracks the target exactly (the pulsing PLAY button used to leave it stuck halfway). The tour no longer re-opens the lobby on every step.
+- Test: `v6dec tour is 3 lobby steps, every spotlight on a visible target` (phone).

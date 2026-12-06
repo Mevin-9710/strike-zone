@@ -2165,14 +2165,14 @@ $('lMute').onclick = () => { unlockAudio(); toggleMute(); muteIcons(); track('ui
 $('pzMute').onclick = () => { toggleMute(); muteIcons(); track('ui', { k: 'mute', on: audio.muted ? 1 : 0 }); };
 muteIcons();
 crazy.onMuteSetting(on => forceMute('sdk', on));
-// ---------- first-time interface tour (coach marks) -> mission 1 guided tutorial ----------
+// ---------- interface tour (coach marks): 3 lobby steps, opened from Settings > INTERFACE TOUR (first launch goes straight into a match) ----------
 let onboard = null;
 function startOnboarding(force) {
   if (onboard?.active) return true;
   onboard = createOnboarding({
     open(panel) {
       if (panel !== 'settings') $('settings').classList.remove('show');
-      if (panel === 'lobby') openLobby(); else if (panel === 'shop') openShop(); else if (panel === 'pass') openPass();
+      if (panel === 'lobby') { if (!$('lobby').classList.contains('show')) openLobby(); } else if (panel === 'shop') openShop(); else if (panel === 'pass') openPass();
       else if (panel === 'profile') openProfile(); else if (panel === 'settings') { openLobby(); settingsUI(); }
       else if (!$('brief').classList.contains('show') || flow.cur() !== panel) openBriefing(panel);
     },
