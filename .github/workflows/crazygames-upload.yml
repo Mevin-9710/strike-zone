@@ -48,6 +48,8 @@ jobs:
         env:
           CG_REFRESH_TOKEN: ${{ secrets.CG_REFRESH_TOKEN }}
           CG_SUBMISSION_ID: ${{ inputs.id || vars.CG_SUBMISSION_ID }}
+          # one build for both: tick "supports mobile devices" (landscape); desktop or mobile: keep the base build's setting
+          CG_MOBILE: ${{ inputs.platform == 'both' && 'LANDSCAPE' || '' }}
         run: |
           case "${{ inputs.mode }}" in
             check)  node tools/cg_upload.mjs check ;;
