@@ -475,7 +475,9 @@ const WIN = async (pg, i) => pg.evaluate((i) => {
     const r2 = await pg.evaluate(() => ({ a: __game.onboard.active, lobby: document.getElementById('lobby').classList.contains('show'), flag: localStorage.getItem('sz_onboard_done') }));
     check('phone: SKIP ends the tour, persists, returns to lobby', !r2.a && r2.lobby && r2.flag === '1', JSON.stringify(r2));
     await pg.tap('#lSettings'); await pg.tap('#setTour');
-    check('tour is replayable from settings', await pg.evaluate(() => __game.onboard.active && __game.onboard.step === 'lobby'));
+    check('tour is replayable from settings', await pg.evaluate(() => __game.onboard.active && __game.onboard.step === 'mode'));
+    { const r3 = await pg.evaluate(async () => { const seen = []; for (let i = 0; i < 6 && __game.onboard.active; i++) { const n = document.querySelector('#onb .n').textContent, sp = document.querySelector('#onb .spot').getBoundingClientRect(); seen.push(n + ':' + Math.round(sp.width)); if (__game.onboard.step === 'lobby') break; __game.onboard.next(); await new Promise(r => setTimeout(r, 400)); } return { seen, lobby: document.getElementById('lobby').classList.contains('show') }; });
+      check('v6dec tour is 3 lobby steps, every spotlight on a visible target', r3.seen.length === 3 && r3.seen.every(x => /\/3:/.test(x) && !/:0$/.test(x)) && r3.lobby, JSON.stringify(r3)); }
     await pg.evaluate(() => __game.onboard.skip());
     check('no page errors (phone tour)', pg.errors.length === 0, pg.errors.join('|'));
     await ctx.close();
