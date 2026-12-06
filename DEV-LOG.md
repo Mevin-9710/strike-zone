@@ -840,3 +840,8 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Stats (rpm, damage, range unchanged, so server WPN table and TTK stay the same): Vex spread 0.010->0.006, move 0.020->0.012, recoil 0.012->0.009; Harrow 0.012->0.007, 0.022->0.013, 0.020->0.014; Bulldog 0.008->0.005, 0.030->0.018, 0.045->0.032.
 - After: phone auto-fire with a bot at 12 m: Vex 15/15 hits, Harrow 9/9 (full mag), Bulldog 6/6 in 3 s. Hold 2 s: 14 / 9 / 5 shots (was 1).
 - Tests: run.cjs 120/123 (charm, spray, v28 boost: known).
+
+## New CrazyGames preview videos: Battle Royale + Blastline home screen (5 Dec 2026)
+- New `tools/br-preview/`: records the online BR smoothly without a GPU (server on a virtual clock via `vclock.mjs`, page on Playwright's paused clock, both stepped 1/30 s per screenshot; CSS slowed by CDP to match). Shots: home screen + SELECT MODE -> Battle Royale -> PLAY, drop ship + jump, glide over the island and mountains, 6 quick fights after looting a machine gun + shield.
+- `make_video.py` cuts 15.7 s landscape (1920x1080) + portrait (1080x1620) videos, no audio, opening on the cover. Output (not in the repo, 8 MB each): project folder `cg-launch/videos/pc/` (Blastline cover) and `cg-launch/videos/mobile/` (Mobile cover). Not uploaded to CrazyGames.
+- Seen while recording: a BR round opens with the banner "FREE FOR ALL · GO!" instead of a battle royale message.
