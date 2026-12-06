@@ -24,6 +24,7 @@ const MODES = {
 // battle royale zone: starts over the whole island, each phase waits, then shrinks to a smaller circle inside the last one
 const BR_C = 116, BR_R0 = 330, BR_DROP = Number(process.env.BR_DROP || 40);
 const BR_DMG = Number(process.env.BR_DMG || 1);                   // BR: hits do the same damage as Team Deathmatch (4 rifle body hits from 100 HP, like TDM)
+const BR_BLAST_RANGE = 60;                                              // BR: splash (barrels) only near the shooter
 const BR_AR_MAX = 50, BR_AR_SOAK = 0.5;                                 // BR shield: at most 50, takes half of each hit until gone (a full shield adds ~2 rifle hits)
 const DROP_I0 = 1000;                                                   // BR death boxes: loot indices from here (the seeded floor loot and chests are below)   // island centre/radius; humans can still join for BR_DROP s
 const ZONE = (process.env.ZONE_FAST ? [[8, 8, 110, 6], [6, 6, 70, 8], [6, 6, 40, 10], [5, 5, 18, 14], [5, 5, 3, 20]]
@@ -204,16 +205,20 @@ const playerCount = () => { let n = 0; for (const r of rooms.values()) for (cons
 function joinable(r) { return humans(r).length < r.cfg.size && (r.state === 'wait' || (!(r.state === 'play' && r.clock < JOIN_CUTOFF) && (!isBr(r) || brOpen(r)))); }
 // no-bots matchmaking (CrazyGames build): the busiest joinable no-bots room of ANY mode (ties: the mode asked for), so the few
 // players online meet; a room by id (invite) when it can still be joined; else a new room of the wanted mode that waits for NB_MIN players
-function pickNb(want, roomId, quick) {
-  if (roomId) { const r = rooms.get(roomId); if (r && r.nb && !r.priv && joinable(r)) return { r }; }
+// party (priv): a new private no-bots room only reachable by its code / invite link. A code that can't be joined (gone, full,
+// round nearly over) falls back to normal matchmaking with a note, so the player is never stuck.
+function pickNb(want, roomId, quick, priv) {
+  if (roomId) { const r = rooms.get(roomId.toLowerCase()); if (r && r.nb && joinable(r)) return { r }; }
   if (!fits(want === 'br' ? COST_BR : COST_HUM)) return null;
+  if (priv) return { r: makeRoom(want, true, true) };
+  const miss = roomId ? 'PARTY NOT AVAILABLE · JOINED A PUBLIC MATCH' : '';
   let best = null, bs = -1;
   for (const r of rooms.values()) {
     if (!r.nb || r.priv || !joinable(r) || (!quick && r.mode !== want)) continue;
     const sc = humans(r).length * 2 + (r.mode === want ? 1 : 0);
     if (sc > bs) { bs = sc; best = r; }
   }
-  return { r: best || makeRoom(want, false, true) };
+  return { r: best || makeRoom(want, false, true), miss };
 }
 function roomJn(r) { const j = joinable(r); if (j !== r.lastJ) { r.lastJ = j; broadcast(r, { t: 'jn', j }); } }   // joinable changed: clients update the CrazyGames room data
 function waitInfo(r) { return { t: 'wait', n: humans(r).length, need: NB_MIN, online: playerCount() }; }
@@ -236,7 +241,7 @@ function join(ws, m) {
   if (m.v !== VERSION) { send(ws, { t: 'err', why: 'version', need: VERSION }, true); ws.close(); return; }
   if (MAX_PLAYERS && playerCount() >= MAX_PLAYERS) { stats.full = (stats.full || 0) + 1; send(ws, { t: 'err', why: 'full' }, true); ws.close(); return; }
   const want = MODES[m.mode] ? m.mode : 'tdm', roomId = m.room ? String(m.room) : null;
-  const pk = m.nb ? pickNb(want, roomId, !!m.quick) : process.env.LOADTEST && m.fresh ? { r: makeRoom(want) } : want === 'br' ? pickBr(roomId) : pickOther(want, roomId);   // loadtest: a room per group
+  const pk = m.nb ? pickNb(want, roomId, !!m.quick, m.priv === 1) : process.env.LOADTEST && m.fresh ? { r: makeRoom(want) } : want === 'br' ? pickBr(roomId) : pickOther(want, roomId);   // loadtest: a room per group
   if (!pk) { stats.full = (stats.full || 0) + 1; send(ws, { t: 'err', why: 'full' }, true); ws.close(); return; }
   const r = pk.r, mode = r.mode, bot = pk.bot;
   if (pk.note) stats.toTdm = (stats.toTdm || 0) + 1;
@@ -251,14 +256,14 @@ function join(ws, m) {
   ws.ent = e; ws.room = r; e.sl = takeSlot(r); e.seen = new Map();
   r.ents.set(e.id, e); fill(r);                                                       // a bot on the new player's team steps out
   if (!r.host) r.host = e.id;
-  nbRetarget(r); sendWelcome(r, e, pk.note);
+  nbRetarget(r); sendWelcome(r, e, pk.note || pk.miss);
   if (pk.fresh) for (const w of waiting(r.cfg.size - humans(r).length)) moveToBr(r, w, null);   // a new BR opened: players waiting in TDM come over too
   const h = r.ents.get(r.host); if (e.desk && h && h !== e && !h.desk) handHost(r, e);
   log(`join ${e.name} -> room ${r.id} (${mode}${pk.note ? ', BR full' : ''}${bot ? ', took ' + bot.name : ''}) team ${team}, ${humans(r).length} players`);
 }
 function sendWelcome(r, e, note, moved) {
   send(e.ws, { t: 'welcome', hz: TICK, you: e.id, team: e.team, room: r.id, mode: r.mode, map: r.map, round: r.round, host: r.host === e.id, clock: r.clock, state: r.state,
-    target: tgt(r), score: r.score, hill: r.hill, hillOwn: r.hillOwn, ents: [...r.ents.values()].map(pub), joinable: joinable(r), nb: r.nb ? 1 : 0, need: NB_MIN, ...brInfo(r),
+    target: tgt(r), score: r.score, hill: r.hill, hillOwn: r.hillOwn, ents: [...r.ents.values()].map(pub), joinable: joinable(r), nb: r.nb ? 1 : 0, priv: r.priv ? 1 : 0, need: NB_MIN, ...brInfo(r),
     ...(note ? { note } : {}), ...(e.take ? { late: e.take } : {}), ...(moved ? { moved: 1 } : {}) });
   broadcast(r, { t: 'add', e: pub(e) }, e.id);
 }
@@ -321,6 +326,7 @@ function hit(r, from, m) {
     if (s.hitLog.length > rpm / 60 * 1.5 + 2) return reject(s, 'rate');
     if (r.mode === 'gun' && m.w && !gunOk(s, m.w)) return reject(s, 'gun');          // Gun Run: only your ladder gun (or the one before, while the kill message travels), sidearms, blasts
   }
+  if (m.w === 'blast' && isBr(r) && Math.min(dist(s.p, v.p), vp ? dist(s.p, vp) : 1e9) > BR_BLAST_RANGE) return reject(s, 'range');   // BR: no map-wide airstrikes
   if (m.w !== 'blast' && !losMap(r.map, s.p, v.p) && !(vp && losMap(r.map, s.p, vp))) return reject(s, 'wall');   // splash damage goes round corners; the victim may be where the shooter saw them
   s.lastHit = t; stats.hits++;
   if (isBr(r)) { d *= BR_DMG; if (v.ar > 0) { const soak = Math.min(v.ar, d * BR_AR_SOAK); v.ar -= soak; d -= soak; } }   // BR: TDM damage; the shield takes half of each hit until it is gone
@@ -360,9 +366,10 @@ function brCheckEnd(r) {                                                        
 function endRound(r) {
   if (r.state !== 'play') return;
   r.state = 'end'; r.endT = now();
-  const last = isBr(r) ? [...r.ents.values()].find(e => e.alive) : null;
-  const win = isBr(r) ? (last ? last.id : 0) : r.cfg.solo ? soloWinner(r) : r.score.A > r.score.B ? 'A' : r.score.B > r.score.A ? 'B' : 'draw';
-  broadcast(r, { t: 'end', win, score: r.score, next: END_PAUSE, board: [...r.ents.values()].map(e => ({ id: e.id, name: e.name, team: e.team, k: e.k, d: e.d, bot: e.bot })) });
+  const alive = isBr(r) ? [...r.ents.values()].filter(e => e.alive) : null;
+  // BR: a winner only when one is left (the clock running out with 14 alive used to crown the first player in the list)
+  const win = isBr(r) ? (alive.length === 1 ? alive[0].id : 0) : r.cfg.solo ? soloWinner(r) : r.score.A > r.score.B ? 'A' : r.score.B > r.score.A ? 'B' : 'draw';
+  broadcast(r, { t: 'end', win, alive: isBr(r) ? alive.length : 0, score: r.score, next: END_PAUSE, board: [...r.ents.values()].map(e => ({ id: e.id, name: e.name, team: e.team, k: e.k, d: e.d, bot: e.bot })) });
   log(`room ${r.id} round ${r.round} over: A ${r.score.A} - B ${r.score.B}`);
 }
 // no-bots rooms (CrazyGames build) can start with only 2 players: the kill target scales with the real players in the round
