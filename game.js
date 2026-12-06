@@ -673,11 +673,17 @@ function dmKill() {                                                             
   if (DM.multi >= 2) { FX.announce(MULTI[Math.min(DM.multi, 5)], 'objective'); sfx.coin(); const f = $('mkFlash'); f.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); }
   if (DM.streak === 3) { DM.uavT = 12; FX.announce('UAV ONLINE · 3 STREAK', 'streak'); }
   if (DM.streak === 5) { DM.odT = 12; FX.announce('OVERDRIVE · 5 STREAK', 'streak'); }
-  if (DM.streak === 8) { FX.announce('AIRSTRIKE INBOUND · 8 STREAK', 'streak'); setTimeout(dmAirstrike, 1500); }
+  if (DM.streak === 8 && !DM.br) { FX.announce('AIRSTRIKE INBOUND · 8 STREAK', 'streak'); const tok = dmStart.tok; setTimeout(() => { if (dmStart.tok === tok) dmAirstrike(); }, 1500); }   // BR: no airstrike (it wiped the whole lobby and called a win)
 }
+const AIRSTRIKE_R = 40;                                                         // online: only foes near you and in sight (it used to hit every player on the map)
 function dmAirstrike() {
-  if (mode !== 'dm' || matchOver) return; invT = Math.max(invT, 1.5);
-  for (const e of enemies.slice()) if (e.alive) explode(e.pos.clone().add(V(0, 1, 0)), 3.5, 400, 'AIRSTRIKE');
+  if (mode !== 'dm' || matchOver || DM.br) return; invT = Math.max(invT, 1.5);
+  const eye = player.pos.clone().add(V(0, 1.5, 0));
+  for (const e of enemies.slice()) {
+    if (!e.alive) continue; const p = e.pos.clone().add(V(0, 1, 0));
+    if (NET.on && (p.distanceTo(eye) > AIRSTRIKE_R || !world.lineClear(eye, p))) continue;
+    explode(p, 3.5, 400, 'AIRSTRIKE');
+  }
 }
 const _spH = new THREE.Vector3(), _spE = new THREE.Vector3();
 function dmPool() {                                                              // v15: spawn spots spread over the whole map (reachable nav nodes, ~4 m apart)
@@ -911,7 +917,7 @@ function dmTick(dt) {
     const calm = G.ignorePlayer, r = calm || NET.on || Math.random() < 0.5 ? ffaRival(e) : null, to = r ? r.pos : player.pos; if (calm && !r) continue; e.alert(to, 0.5); e.goTo(DM.tdm ? spreadGoal(e, to) : to, G); }   // bots hunt the player or a rival
   return DR.st ? dropPrompt() : DM.br ? BR.prompt || '' : '';
 }
-function dmDeath() { DM.deathPos = player.pos.clone(); DM.deathT = elapsed; DM.d++; DM.streak = 0; DM.deadT = RC.deathCard ? Math.max(RC.dmRespawn, 1.5) : RC.dmRespawn; player.alive = false; if (RC.deathCard) deathCard(); else FX.announce('ELIMINATED', 'objective'); }
+function dmDeath() { DM.deathPos = player.pos.clone(); DM.deathT = elapsed; DM.d++; DM.streak = 0; mouse.r = false; DM.deadT = RC.deathCard ? Math.max(RC.dmRespawn, 1.5) : RC.dmRespawn; player.alive = false; if (RC.deathCard) deathCard(); else FX.announce('ELIMINATED', 'objective'); }
 // Gun Run ladder: every kill moves you to the next gun; a kill with the last one wins
 const GUN_LADDER = ['ar7_lance', 'kestrel_bp', 'grinder_lmg', 'warden_br', 'hailstorm_mg', 'bulldog_r6', 'longshot_bolt', 'javelin_amr', 'harrow_45', 'vex_p9'];
 function gunStep(i, quiet) {
@@ -977,7 +983,7 @@ function dmEnd(won) {
   store.set('sz_dm_losses', won ? 0 : (Number(store.get('sz_dm_losses', 0)) || 0) + 1);   // v29.7: each loss in a row eases the next match a bit
   const lvl = dmLevel; if (won && !NET.on) { dmLevel++; store.set('sz_dm_level', dmLevel); META.profile.upPoints++; META.saveProfile(); } track('dm', { k: 'level', l: lvl, won });
   $('end').classList.add('dm'); $('rankBadge').dataset.t = tier; $('rankBadge').classList.toggle('won', !!won);   // UI v2 artboard 27: "WIN | GOLD" chip (no level-cleared notice)
-  $('rankBadge').innerHTML = `${UI2.ico('cup', 30)}<b>${UI2.esc(DM.br ? (won ? 'LAST ONE STANDING' : `#${DM.place} OF ${DM.nRows}`) : won ? 'WIN' : DM.tdm ? (DM.draw ? `DRAW ${DM.score.A}–${DM.score.B}` : `RED TEAM WINS ${DM.score.B}–${DM.score.A}`) : `#${DM.place} · ${DM.winner} WINS`)}</b><em>${tier}</em>`;
+  $('rankBadge').innerHTML = `${UI2.ico('cup', 30)}<b>${UI2.esc(DM.br ? (won ? 'LAST ONE STANDING' : `${BR.timeUp ? 'TIME UP · ' : ''}#${DM.place} OF ${DM.nRows}`) : won ? 'WIN' : DM.tdm ? (DM.draw ? `DRAW ${DM.score.A}–${DM.score.B}` : `RED TEAM WINS ${DM.score.B}–${DM.score.A}`) : `#${DM.place} · ${DM.winner} WINS`)}</b><em>${tier}</em>`;
   DM.sc = k * 100 + DM.ast * 50 + (won ? 500 : 0);                                   // UI v2 score: kills x100 + assists x50 + win bonus
   $('tK').textContent = k; $('tD').textContent = DM.d; $('tAs').textContent = DM.ast; $('tSc').textContent = UI2.fmt(DM.sc); $('tKD').textContent = (k / Math.max(1, DM.d)).toFixed(1); $('tSt').textContent = DM.best; $('tC').textContent = dmC;
   $('beatBest').textContent = rec ? '★ NEW PERSONAL BEST ★' : `${best - k + 1} more kill${best - k ? 's' : ''} to beat your best (${best})`; $('beatBest').classList.toggle('rec', rec);
@@ -1578,7 +1584,7 @@ function updateHud(prompt) {
   sT(H.hp, String(Math.ceil(player.hp))); sS(H.hpf, 'width', `${player.hp}%`);
   sS(H.hpf, 'background', player.hp < 30 ? '#ff5a5a' : '#f4f4f4');
   { const low = player.alive && player.hp < 30; if (low !== hudLow) { hudLow = low; $('vit').classList.toggle('low', low); } }
-  sS(H.shb, 'display', player.shield > 0 ? 'block' : 'none'); sS(H.shf, 'width', `${player.shield / 60 * 100}%`);
+  { const br = !!DM.br, sv = br ? BR.ar : player.shield; sS(H.shb, 'display', br || sv > 0 ? 'block' : 'none'); sS(H.shf, 'width', `${Math.min(100, sv / (br ? BR_AR_MAX : 60) * 100)}%`); }   // blue bar: BR loot shield (server-side, drains as you take hits) or the ability shield
   // ammo
   const ak = W.reloadT > 0 ? 'R' : `${s.mag}/${s.reserve}`;
   if (H.ammo._k !== ak) { H.ammo._k = ak; H.ammo.innerHTML = W.reloadT > 0 ? 'RELOAD' : `${s.mag} <small>/ ${mode === 'dm' && RC.dmInfiniteAmmo ? '∞' : s.reserve}</small>`; }
@@ -2022,8 +2028,8 @@ document.addEventListener('keydown', e => {
   }
 });
 document.addEventListener('keyup', e => { keys[e.code] = false; });
-canvas.addEventListener('mousedown', e => { unlockAudio(); noteInput('mouse'); if (!running) return; if ($('dcard').classList.contains('show') && document.pointerLockElement) { dcRespawnNow(); return; } if (!document.pointerLockElement && !TEST) { lockMouse(); return; } if (e.button === 0) mouse.l = true; if (e.button === 2) mouse.r = true; });
-document.addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; });
+canvas.addEventListener('mousedown', e => { unlockAudio(); noteInput('mouse'); if (!running) return; if ($('dcard').classList.contains('show') && document.pointerLockElement) { dcRespawnNow(); return; } if (!document.pointerLockElement && !TEST) { lockMouse(); return; } if (e.button === 0) mouse.l = true; if (e.button === 2) mouse.r = !mouse.r; });   // right click toggles aim/scope like the phone AIM button
+document.addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; });
 document.addEventListener('contextmenu', e => e.preventDefault());
 let wheelT = 0, wheelAcc = 0;                                                    // one weapon per notch, either direction, wrapping round
 document.addEventListener('wheel', e => {
@@ -2808,7 +2814,7 @@ function brSetup() {
   Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, ast: 0, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: true });
   DM.pool = dmPool(); DM.recent = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: -99 })); DM.recentI = 0; DM.pool = DM.pool.length ? DM.pool : map.guards.map(g => g.clone());
   DM.side = null; DM.home = null; DM.roster = [];
-  Object.assign(BR, { ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1, rr: 0, near: null, prompt: '' });
+  Object.assign(BR, { ar: 0, place: 0, timeUp: false, warnT: 0, pickT: 0, botT: 0, zoneT: -1, rr: 0, near: null, prompt: '' });
   const late = NET.lateJoin; NET.lateJoin = null;                                          // late join: we take a bot's place (its spot, health and armor) in a running match
   dropReset(); if (!late) dropInit();                                              // the drop ship's flight for this round (bots made below ride it too)
   if (late) { player.pos.set(late.p[0], late.p[1], late.p[2]); player.hp = late.hp; BR.ar = late.ar; } else player.pos.copy(brSpot());
@@ -3225,7 +3231,12 @@ function netOnMsg(m) {
     case 'drop': if (DM.br) brDrop(m.d); break;
     case 'zone': if (DM.br) { FX.announce(`ZONE ${m.ph + 1} CLOSING · ${Math.round(m.sh)} S`, 'objective'); DM.boardDirty = true; } break;
     case 'end': {
-      if (DM.br) { if (m.win === NET.me) BR.place = 1; dmEnd(m.win === NET.me); break; }
+      if (DM.br) {
+        BR.timeUp = m.win !== NET.me && player.alive && m.alive > 1;                 // time ran out with several alive: no winner; survivors are ranked by kills
+        if (m.win === NET.me) BR.place = 1;
+        else if (BR.timeUp) { const k = {}; for (const b of m.board || []) k[b.id] = b.k; const mk = k[NET.me] | 0; let p = 1; for (const e of NET.ents.values()) if (e.alive && e.id !== NET.me && (k[e.id] | 0) > mk) p++; BR.place = p; }
+        dmEnd(m.win === NET.me); break;
+      }
       if (!DM.tdm) {                                                               // free for all / Gun Run: the final kills from the server, then its winner
         for (const b of m.board || []) { const e = NET.ents.get(b.id); if (e) { e.k = b.k; e.d = b.d; } }
         NET.next = m.next; NET.endAt = performance.now(); dmEnd(m.win === NET.me); break;
@@ -3299,7 +3310,7 @@ window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return D
     air: [...enemies, ...allies].filter(e => e.net && e.alive && (e._gl?.visible || e.root.rotation.x > 0.5)).map(e => [e.nid, e.human ? 1 : 0, e._gl?.visible ? 'glide' : 'fall', +e.pos.y.toFixed(1)]) }; },
   key(code, down = true) { keys[code] = down; }, mouse(btn, down = true) { mouse[btn] = down; },
   equip, reload: startReload, ability: useAbility, fire: () => { W.cd = 0; W.firedSemi = false; fire(); },
-  addKills(n) { stats.kills += n; }, fragOne() { const e = enemies.find(x => x.alive); if (!e) return false; e.damage(9999); stats.kills++; killTick(false, e); return true; }, get gunI() { return DM.gunI; }, GUN_LADDER, get weapon() { return W.slots[0]; }, get hill() { return DM.hill ? { pos: DM.hillPos, owner: DM.hillOwner, A: DM.score.A, B: DM.score.B, inHill: DM.inHill } : null; }, get ignorePlayer() { return G.ignorePlayer; }, get dmPower() { return G.dmPower; },
+  addKills(n) { stats.kills += n; }, dmStreak(n) { for (let i = 0; i < n; i++) dmKill(); return DM.streak; }, fragOne() { const e = enemies.find(x => x.alive); if (!e) return false; e.damage(9999); stats.kills++; killTick(false, e); return true; }, get gunI() { return DM.gunI; }, GUN_LADDER, get weapon() { return W.slots[0]; }, get hill() { return DM.hill ? { pos: DM.hillPos, owner: DM.hillOwner, A: DM.score.A, B: DM.score.B, inHill: DM.inHill } : null; }, get ignorePlayer() { return G.ignorePlayer; }, get dmPower() { return G.dmPower; },
   director, QUESTS, dmSpot, killTick, loadBotSkins, botKill, ffaRival, get playMode() { return playMode; }, DM, get W() { return W; }, setTrial(id) { trialWeapon = id; }, get trial() { return trialWeapon; }, lobbyV14, win: () => win(),
   get tutorial() { return tutorial; }, get onboard() { return onboard; }, startOnboarding, get mentor() { return mentor; }, TUT,
   killAll() { for (const e of enemies) if (e.alive) e.damage(9999); },
