@@ -1,6 +1,6 @@
 {
-    "cover16": "media/covers-blastline/cover_16x9.png",
-    "cover23": "media/covers-blastline/cover_2x3.png",
+    "cover16": "/mnt/project-files/art/blastline/cover_16x9.png",
+    "cover23": "/mnt/project-files/art/blastline/cover_2x3.png",
     "out": "media/preview-br2/pc",
     "cover": 0.8,
     "endcover": 1.0,
