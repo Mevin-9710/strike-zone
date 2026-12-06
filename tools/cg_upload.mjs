@@ -333,9 +333,17 @@ async function main() {
     id: sub.id, updateStep: 'baseInfo', gameName: sub.gameName, gameLoaderType: b.loaderType,
     hasIAP: !!b.hasIap, hasLeaderboard: !!b.hasLeaderboard, isChromebookFriendly: !!b.chromebookFriendly,
     platformAudioMuteSupported: !!b.platformAudioMuteSupported, fullscreen: b.fullscreen,
-    isIOSFriendly: !!b.iosFriendly, isAndroidFriendly: !!b.androidFriendly,
-    orientation: (b.iosFriendly || b.androidFriendly) ? b.mobileOrientation : null,
-    multiplayerOptions: sub.multiplayerOptions, gameJamId: sub.gameJamId,
+    // CG_MOBILE=LANDSCAPE|PORTRAIT ticks "supports mobile devices" (iOS + Android) with that orientation;
+    // CG_MOBILE=off unticks it; unset keeps the base build's setting.
+    ...(process.env.CG_MOBILE === 'off' ? { isIOSFriendly: false, isAndroidFriendly: false, orientation: null }
+      : process.env.CG_MOBILE ? { isIOSFriendly: true, isAndroidFriendly: true, orientation: process.env.CG_MOBILE }
+      : { isIOSFriendly: !!b.iosFriendly, isAndroidFriendly: !!b.androidFriendly,
+          orientation: (b.iosFriendly || b.androidFriendly) ? b.mobileOrientation : null }),
+    // CG_PRIVATE_LOBBY=1: party rooms are private lobbies, but Instant Multiplayer opens public matchmaking
+    multiplayerOptions: process.env.CG_PRIVATE_LOBBY === '1'
+      ? { ...sub.multiplayerOptions, supportsPrivateLobby: true, instantJoinLaunchesInPrivateLobby: false }
+      : sub.multiplayerOptions,
+    gameJamId: sub.gameJamId,
     apsDetail: { progressType: b.apsConfig?.progressType || 'NO' }, gameFiles, allowEmbed: !!b.allowEmbed,
     // The portal also sends the details form with this step; resend current values so nothing is cleared.
     ...(sub.categoryId ? {
