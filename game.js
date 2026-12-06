@@ -917,7 +917,7 @@ function dmTick(dt) {
     const calm = G.ignorePlayer, r = calm || NET.on || Math.random() < 0.5 ? ffaRival(e) : null, to = r ? r.pos : player.pos; if (calm && !r) continue; e.alert(to, 0.5); e.goTo(DM.tdm ? spreadGoal(e, to) : to, G); }   // bots hunt the player or a rival
   return DR.st ? dropPrompt() : DM.br ? BR.prompt || '' : '';
 }
-function dmDeath() { DM.deathPos = player.pos.clone(); DM.deathT = elapsed; DM.d++; DM.streak = 0; DM.deadT = RC.deathCard ? Math.max(RC.dmRespawn, 1.5) : RC.dmRespawn; player.alive = false; if (RC.deathCard) deathCard(); else FX.announce('ELIMINATED', 'objective'); }
+function dmDeath() { DM.deathPos = player.pos.clone(); DM.deathT = elapsed; DM.d++; DM.streak = 0; mouse.r = false; DM.deadT = RC.deathCard ? Math.max(RC.dmRespawn, 1.5) : RC.dmRespawn; player.alive = false; if (RC.deathCard) deathCard(); else FX.announce('ELIMINATED', 'objective'); }
 // Gun Run ladder: every kill moves you to the next gun; a kill with the last one wins
 const GUN_LADDER = ['ar7_lance', 'kestrel_bp', 'grinder_lmg', 'warden_br', 'hailstorm_mg', 'bulldog_r6', 'longshot_bolt', 'javelin_amr', 'harrow_45', 'vex_p9'];
 function gunStep(i, quiet) {
@@ -1584,7 +1584,7 @@ function updateHud(prompt) {
   sT(H.hp, String(Math.ceil(player.hp))); sS(H.hpf, 'width', `${player.hp}%`);
   sS(H.hpf, 'background', player.hp < 30 ? '#ff5a5a' : '#f4f4f4');
   { const low = player.alive && player.hp < 30; if (low !== hudLow) { hudLow = low; $('vit').classList.toggle('low', low); } }
-  sS(H.shb, 'display', player.shield > 0 ? 'block' : 'none'); sS(H.shf, 'width', `${player.shield / 60 * 100}%`);
+  { const br = !!DM.br, sv = br ? BR.ar : player.shield; sS(H.shb, 'display', br || sv > 0 ? 'block' : 'none'); sS(H.shf, 'width', `${Math.min(100, sv / (br ? BR_AR_MAX : 60) * 100)}%`); }   // blue bar: BR loot shield (server-side, drains as you take hits) or the ability shield
   // ammo
   const ak = W.reloadT > 0 ? 'R' : `${s.mag}/${s.reserve}`;
   if (H.ammo._k !== ak) { H.ammo._k = ak; H.ammo.innerHTML = W.reloadT > 0 ? 'RELOAD' : `${s.mag} <small>/ ${mode === 'dm' && RC.dmInfiniteAmmo ? '∞' : s.reserve}</small>`; }
@@ -2028,8 +2028,8 @@ document.addEventListener('keydown', e => {
   }
 });
 document.addEventListener('keyup', e => { keys[e.code] = false; });
-canvas.addEventListener('mousedown', e => { unlockAudio(); noteInput('mouse'); if (!running) return; if ($('dcard').classList.contains('show') && document.pointerLockElement) { dcRespawnNow(); return; } if (!document.pointerLockElement && !TEST) { lockMouse(); return; } if (e.button === 0) mouse.l = true; if (e.button === 2) mouse.r = true; });
-document.addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; });
+canvas.addEventListener('mousedown', e => { unlockAudio(); noteInput('mouse'); if (!running) return; if ($('dcard').classList.contains('show') && document.pointerLockElement) { dcRespawnNow(); return; } if (!document.pointerLockElement && !TEST) { lockMouse(); return; } if (e.button === 0) mouse.l = true; if (e.button === 2) mouse.r = !mouse.r; });   // right click toggles aim/scope like the phone AIM button
+document.addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; });
 document.addEventListener('contextmenu', e => e.preventDefault());
 let wheelT = 0, wheelAcc = 0;                                                    // one weapon per notch, either direction, wrapping round
 document.addEventListener('wheel', e => {

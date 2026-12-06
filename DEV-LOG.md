@@ -841,6 +841,16 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - After: phone auto-fire with a bot at 12 m: Vex 15/15 hits, Harrow 9/9 (full mag), Bulldog 6/6 in 3 s. Hold 2 s: 14 / 9 / 5 shots (was 1).
 - Tests: run.cjs 120/123 (charm, spray, v28 boost: known).
 
+### 2026-12-06 · Shield bar under health (Mevin: "when shield is collected the blue bar ain't filling")
+- Cause: the blue bar (#shb) read only the ability shield (player.shield / 60). BR shield from shields and chests lives in BR.ar (server owns it, sends the new value with every hit), so the bar stayed empty.
+- Fix: in BR the bar shows BR.ar / 50 (BR_AR_MAX) and drains as the server's dmg messages lower it. Other modes keep the ability shield.
+- Tests: br_loot.cjs 17/17 (2 new checks: bar fills to 50% at 25 shield, drops to 30% after a hit takes 10).
+
+## 2026-12-06 · PC right click toggles aim/scope (Mevin: "the scope should hold just like on phone")
+- Right click on PC used to aim only while held. It now toggles, like the phone AIM button: one click aims or scopes in and stays in after the button is let go, the next click comes out. All modes and guns (sniper scopes too).
+- Aim is cleared on death so you don't respawn scoped (endMatch already cleared it). Reload and weapon swap still drop the aim while they run and return to it after, as before.
+- Checked in the game (Playwright, real right clicks): ads 0 -> 1 after a click, still 1 after release, 0 after the second click. Tests: run.cjs 120/123 (charm, spray, v28 boost: known).
+
 ### 2026-12-06 · BR: no false wins, no map-wide airstrike (Mevin: "at 14 alive it's declaring me winner", "rampage killed 14 instantly")
 - Cause 1: the 8-kill streak AIRSTRIKE dropped a 400-damage blast on every enemy the client knew about, anywhere on the map, and the server allowed blasts up to 400 m with no wall check. In BR that wiped ~14 players at once (the "RAMPAGE · 14 STREAK" banner) and left one alive, so the round ended with a win.
 - Cause 2: when the BR clock ran out (12 min) with several alive, the server named the first alive player in its list (usually the human) the winner.

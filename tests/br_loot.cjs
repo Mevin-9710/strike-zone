@@ -54,6 +54,13 @@ const tp = (pg, o, dx = 0) => pg.evaluate(([x, y, z]) => __game.teleport(x, y + 
     const a1 = await A.pg.evaluate(() => ({ slots: __game.br.slots, ar: __game.br.ar, rr: __game.brRar() }));
     check('E opens the chest: its rare+ gun goes to slot 1 and +25 shield', ok && a1.rr === ch[7], JSON.stringify(a1));
     await sleep(600); await shot(A.pg, 'loot_desk_chest');
+    // the blue bar under health shows the shield (ar / 50) and drains when a hit takes shield (server 'dmg' carries the new ar)
+    const barW = pg => pg.evaluate(() => { const b = document.getElementById('shb'), i = b.firstElementChild; return { ar: __game.br.ar, w: Math.round(i.getBoundingClientRect().width / b.getBoundingClientRect().width * 100), vis: getComputedStyle(b).display !== 'none' }; });
+    const sb1 = await barW(A.pg);
+    check('shield bar fills under health after the chest', sb1.vis && sb1.ar > 0 && Math.abs(sb1.w - sb1.ar / 50 * 100) <= 3, JSON.stringify(sb1));
+    await A.pg.evaluate(() => { const N = __game.NET; N.handler({ t: 'dmg', s: 0, v: N.me, d: 4, hp: Math.round(__game.player.hp) - 4, hd: false, z: 0, ar: __game.br.ar - 10 }); });
+    await sleep(400); const sb2 = await barW(A.pg);
+    check('shield bar drains as the shield takes damage', sb2.ar === sb1.ar - 10 && sb2.w < sb1.w && Math.abs(sb2.w - sb2.ar / 50 * 100) <= 3, JSON.stringify({ sb1, sb2 }));
     // a worse floor gun is not taken automatically: E swaps it
     const worse = guns.find(x => x[7] < a1.rr && !x[5]); await tp(A.pg, worse); await sleep(1200);
     const pr = await A.pg.evaluate(() => document.getElementById('promptt').textContent);
