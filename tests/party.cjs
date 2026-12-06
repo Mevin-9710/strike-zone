@@ -57,11 +57,12 @@ const N = pg => pg.evaluate(() => { const n = __game.NET; return { room: n.room,
     check('party screen closed, lobby hidden', !(await A.pg.isVisible('#partyMenu')) && !(await A.pg.isVisible('#lobby')));
 
     // 3. quick play never lands in the party
-    const Q = await client(browser, { name: 'Quinn' });
+    const Q = await client(browser, { phone: true, name: 'Quinn' });
     await Q.pg.evaluate(() => __game.netNb('tdm'));
     await until(Q.pg, () => __game.warm.on && __game.warm.status === 'wait' && __game.NET.room, null, 30000);
     const q = await N(Q.pg);
     check('quick play gets its own public room, not the party', q.room && q.room !== a.room && !q.priv, JSON.stringify(q));
+    check('phone: COPY INVITE is on top (not under the touch controls)', await Q.pg.evaluate(() => { const r = document.querySelector('#warmBox .wI').getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('.wI'); }));
     check('public warm-up shows a ROOM CODE', await until(Q.pg, () => /^ROOM CODE /.test(document.querySelector('#warmBox .wC')?.textContent || ''), null, 5000));
     await Q.ctx.close();
 

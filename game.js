@@ -2012,6 +2012,7 @@ const isMenu = () => !running;
 document.addEventListener('keydown', e => {
   keys[e.code] = true; unlockAudio(); noteInput('key');
   if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault();
+  if (e.code === 'KeyI' && DM.warm && NET.room && !e.repeat) { copyInvite(); return; }   // also under the click-to-play gate / pause
   if (isMenu()) return;
   if ($('dcard').classList.contains('show')) { if (e.code === 'Space') dcRespawnNow(); const d = +e.code.replace('Digit', ''); if (d >= 1 && d <= 4) dcPick(d - 1); return; }
   if (e.code === 'KeyM') { muteToast(toggleMute()); return; }
@@ -2058,7 +2059,9 @@ function lockHint() {                                                           
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) pause(); });
 document.addEventListener('visibilitychange', () => { if ($('clickGo').classList.contains('show')) track('lock', { k: 'vis', h: document.hidden ? 1 : 0 }); });   // v38: do gate leavers tab away?
 document.addEventListener('pointerlockerror', () => { track('lock', { k: 'err' }); setTimeout(lockHint, 50); });
-$('clickGo').addEventListener('mousedown', e => { track('lock', { k: 'click' }); if (controlsCard.pending) { controlsCard.pending = false; controlsCard(); } if (startAnn?.pending) { startAnn.pending = false; FX.announce(startAnn.txt, 'start'); } e.preventDefault(); $('clickGo').classList.remove('show'); unlockAudio(); paused = false; running = true; last = performance.now(); crazy.gameplay(true); lockMouse(); });
+const warmBtnAt = (x, y) => { for (const [s, fn] of [['.wI', copyInvite], ['.wG', warmGun]]) { const b = document.querySelector('#warmBox ' + s); if (!b || !b.offsetParent) continue; const r = b.getBoundingClientRect(); if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return fn; } return null; };
+$('clickGo').addEventListener('mousedown', e => { const wb = WARM.on && warmBtnAt(e.clientX, e.clientY); if (wb) { e.preventDefault(); wb(); return; }
+  track('lock', { k: 'click' }); if (controlsCard.pending) { controlsCard.pending = false; controlsCard(); } if (startAnn?.pending) { startAnn.pending = false; FX.announce(startAnn.txt, 'start'); } e.preventDefault(); $('clickGo').classList.remove('show'); unlockAudio(); paused = false; running = true; last = performance.now(); crazy.gameplay(true); lockMouse(); });
 $('start').onclick = () => { unlockAudio(); playMatch(false); };   // rebrand: the loadout screen deploys into an arena match
 $('resume').onclick = () => { music.pause(false); $('pause').classList.remove('show'); paused = false; running = true; if (touch) touch.show(true); else lockMouse(); crazy.gameplay(true); };
 $('trySurv').onclick = () => { unlockAudio(); clearInterval(autoNextT); const i = (Math.random() * Math.min(progress, MISSIONS.length)) | 0; startMission(i, { route: MISSIONS[i].routes ? 'assault' : 'default', abilities: [], mode: 'survival' }); };
@@ -2332,9 +2335,12 @@ function partyGo(opts) {
   partyMenu(false); if (NET.ws) netLeave();
   netNb(opts);
 }
+// the invite link is made with the CrazyGames SDK (game.inviteLink) as soon as the room code shows, once per room, so it is ready
+// for COPY INVITE (clipboard writes need the click's user gesture: no await before them)
+const inviteFor = (room, mode) => { if (inviteFor.k !== room + '|' + mode) { inviteFor.k = room + '|' + mode; inviteFor.v = crazy.inviteLink(room, mode); } return inviteFor.v; };
 async function copyInvite() {
   if (!NET.room) return;
-  const link = crazy.inviteLink(NET.room, NET.mode);
+  const link = inviteFor(NET.room, NET.mode);
   let ok = false;
   try { await navigator.clipboard.writeText(link); ok = true; } catch { /* iframe without clipboard permission */ }
   if (!ok) try { const t = document.createElement('textarea'); t.value = link; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch { /* no clipboard */ }
@@ -2704,8 +2710,8 @@ function warmHud(force) {
   let el = $('warmBox');
   if (!el) {
     el = document.createElement('div'); el.id = 'warmBox';
-    el.innerHTML = '<div class="wTop"><b class="wT">WARM-UP</b><span class="wH"></span></div><div class="wS"></div><div class="wN"></div><button class="wG" type="button"><span>NEXT GUN</span><i>G</i></button><div class="wP"><span class="wC"></span><button class="wI" type="button"><span>COPY INVITE</span></button></div>';
-    $('hud').append(el);
+    el.innerHTML = '<div class="wTop"><b class="wT">WARM-UP</b><span class="wH"></span></div><div class="wS"></div><div class="wN"></div><button class="wG" type="button"><span>NEXT GUN</span><i>G</i></button><div class="wP"><span class="wC"></span><button class="wI" type="button"><span>COPY INVITE</span><i>I</i></button></div>';
+    document.body.append(el);                                                      // not in #hud: the phone touch layer (z 5) would sit on top of the buttons
     const g = el.querySelector('.wG'); g.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); warmGun(); }); g.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
     const iv = el.querySelector('.wI'); iv.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); copyInvite(); }); iv.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
   }
@@ -2715,6 +2721,7 @@ function warmHud(force) {
   const code = WARM.status === 'wait' && NET.room ? `${NET.priv ? 'PARTY' : 'ROOM'} CODE ${partyCode(NET.room)}` : '';   // friends join with this code / the invite link
   const key = st + '|' + sub + '|' + WARM.hits + '|' + code; if (key === WARM.hud) return; WARM.hud = key;
   el.querySelector('.wC').textContent = code; el.classList.toggle('code', !!code);
+  if (code) inviteFor(NET.room, NET.mode);
   el.querySelector('.wS').textContent = st; el.querySelector('.wN').textContent = sub;
   el.querySelector('.wH').textContent = WARM.hits ? `${WARM.hits} HIT${WARM.hits > 1 ? 'S' : ''}` : '';
   el.classList.toggle('live', WARM.status === 'wait');
@@ -3411,6 +3418,13 @@ function pauseFill() {                                                          
     setTimeout(() => { delete b.dataset.arm; b.innerHTML = t0; b.classList.remove('arm'); }, 2500);
   });
   const lo = $('pzLo'); lo.innerHTML = '';
+  if (DM.warm) {                                                                   // warm-up: no clock, and the party code + COPY INVITE instead of the loadout (the mouse is free here)
+    $('pzTime').textContent = 'WARM-UP'; $('pzLoW').style.display = NET.room ? '' : 'none';
+    $('pzLoH').textContent = `${NET.priv ? 'PARTY' : 'ROOM'} CODE ${partyCode(NET.room)}`;
+    if (NET.room) { const b = document.createElement('button'); b.className = 'b2-bt b2-bc pzInv'; b.innerHTML = '<span>COPY INVITE</span>'; b.onclick = () => copyInvite(); lo.append(b); }
+    return;
+  }
+  $('pzLoH').textContent = 'LOADOUT · APPLIES NEXT SPAWN';
   $('pzLoW').style.display = dm && !DM.gun ? '' : 'none';
   if (dm && !DM.gun) DM_LOADOUTS.forEach(([name, p], i) => { if (!dcOk(p)) return; const b = document.createElement('button'); b.className = p === (DM.next?.[0] || W.slots[0]) ? 'on' : ''; b.innerHTML = `<img class="gSil" src="${A.icons[p] || ''}" alt=""><b>${name}</b>`; b.onclick = () => { DM.next = [DM_LOADOUTS[i][1], DM_LOADOUTS[i][2]]; pauseFill(); track('ui', { k: 'pzLoadout', w: p }); }; lo.append(b); });
 }
