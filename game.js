@@ -673,11 +673,17 @@ function dmKill() {                                                             
   if (DM.multi >= 2) { FX.announce(MULTI[Math.min(DM.multi, 5)], 'objective'); sfx.coin(); const f = $('mkFlash'); f.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); }
   if (DM.streak === 3) { DM.uavT = 12; FX.announce('UAV ONLINE · 3 STREAK', 'streak'); }
   if (DM.streak === 5) { DM.odT = 12; FX.announce('OVERDRIVE · 5 STREAK', 'streak'); }
-  if (DM.streak === 8) { FX.announce('AIRSTRIKE INBOUND · 8 STREAK', 'streak'); setTimeout(dmAirstrike, 1500); }
+  if (DM.streak === 8 && !DM.br) { FX.announce('AIRSTRIKE INBOUND · 8 STREAK', 'streak'); const tok = dmStart.tok; setTimeout(() => { if (dmStart.tok === tok) dmAirstrike(); }, 1500); }   // BR: no airstrike (it wiped the whole lobby and called a win)
 }
+const AIRSTRIKE_R = 40;                                                         // online: only foes near you and in sight (it used to hit every player on the map)
 function dmAirstrike() {
-  if (mode !== 'dm' || matchOver) return; invT = Math.max(invT, 1.5);
-  for (const e of enemies.slice()) if (e.alive) explode(e.pos.clone().add(V(0, 1, 0)), 3.5, 400, 'AIRSTRIKE');
+  if (mode !== 'dm' || matchOver || DM.br) return; invT = Math.max(invT, 1.5);
+  const eye = player.pos.clone().add(V(0, 1.5, 0));
+  for (const e of enemies.slice()) {
+    if (!e.alive) continue; const p = e.pos.clone().add(V(0, 1, 0));
+    if (NET.on && (p.distanceTo(eye) > AIRSTRIKE_R || !world.lineClear(eye, p))) continue;
+    explode(p, 3.5, 400, 'AIRSTRIKE');
+  }
 }
 const _spH = new THREE.Vector3(), _spE = new THREE.Vector3();
 function dmPool() {                                                              // v15: spawn spots spread over the whole map (reachable nav nodes, ~4 m apart)
@@ -911,7 +917,7 @@ function dmTick(dt) {
     const calm = G.ignorePlayer, r = calm || NET.on || Math.random() < 0.5 ? ffaRival(e) : null, to = r ? r.pos : player.pos; if (calm && !r) continue; e.alert(to, 0.5); e.goTo(DM.tdm ? spreadGoal(e, to) : to, G); }   // bots hunt the player or a rival
   return DR.st ? dropPrompt() : DM.br ? BR.prompt || '' : '';
 }
-function dmDeath() { DM.deathPos = player.pos.clone(); DM.deathT = elapsed; DM.d++; DM.streak = 0; DM.deadT = RC.deathCard ? Math.max(RC.dmRespawn, 1.5) : RC.dmRespawn; player.alive = false; if (RC.deathCard) deathCard(); else FX.announce('ELIMINATED', 'objective'); }
+function dmDeath() { DM.deathPos = player.pos.clone(); DM.deathT = elapsed; DM.d++; DM.streak = 0; mouse.r = false; DM.deadT = RC.deathCard ? Math.max(RC.dmRespawn, 1.5) : RC.dmRespawn; player.alive = false; if (RC.deathCard) deathCard(); else FX.announce('ELIMINATED', 'objective'); }
 // Gun Run ladder: every kill moves you to the next gun; a kill with the last one wins
 const GUN_LADDER = ['ar7_lance', 'kestrel_bp', 'grinder_lmg', 'warden_br', 'hailstorm_mg', 'bulldog_r6', 'longshot_bolt', 'javelin_amr', 'harrow_45', 'vex_p9'];
 function gunStep(i, quiet) {
@@ -977,7 +983,7 @@ function dmEnd(won) {
   store.set('sz_dm_losses', won ? 0 : (Number(store.get('sz_dm_losses', 0)) || 0) + 1);   // v29.7: each loss in a row eases the next match a bit
   const lvl = dmLevel; if (won && !NET.on) { dmLevel++; store.set('sz_dm_level', dmLevel); META.profile.upPoints++; META.saveProfile(); } track('dm', { k: 'level', l: lvl, won });
   $('end').classList.add('dm'); $('rankBadge').dataset.t = tier; $('rankBadge').classList.toggle('won', !!won);   // UI v2 artboard 27: "WIN | GOLD" chip (no level-cleared notice)
-  $('rankBadge').innerHTML = `${UI2.ico('cup', 30)}<b>${UI2.esc(DM.br ? (won ? 'LAST ONE STANDING' : `#${DM.place} OF ${DM.nRows}`) : won ? 'WIN' : DM.tdm ? (DM.draw ? `DRAW ${DM.score.A}–${DM.score.B}` : `RED TEAM WINS ${DM.score.B}–${DM.score.A}`) : `#${DM.place} · ${DM.winner} WINS`)}</b><em>${tier}</em>`;
+  $('rankBadge').innerHTML = `${UI2.ico('cup', 30)}<b>${UI2.esc(DM.br ? (won ? 'LAST ONE STANDING' : `${BR.timeUp ? 'TIME UP · ' : ''}#${DM.place} OF ${DM.nRows}`) : won ? 'WIN' : DM.tdm ? (DM.draw ? `DRAW ${DM.score.A}–${DM.score.B}` : `RED TEAM WINS ${DM.score.B}–${DM.score.A}`) : `#${DM.place} · ${DM.winner} WINS`)}</b><em>${tier}</em>`;
   DM.sc = k * 100 + DM.ast * 50 + (won ? 500 : 0);                                   // UI v2 score: kills x100 + assists x50 + win bonus
   $('tK').textContent = k; $('tD').textContent = DM.d; $('tAs').textContent = DM.ast; $('tSc').textContent = UI2.fmt(DM.sc); $('tKD').textContent = (k / Math.max(1, DM.d)).toFixed(1); $('tSt').textContent = DM.best; $('tC').textContent = dmC;
   $('beatBest').textContent = rec ? '★ NEW PERSONAL BEST ★' : `${best - k + 1} more kill${best - k ? 's' : ''} to beat your best (${best})`; $('beatBest').classList.toggle('rec', rec);
@@ -1578,7 +1584,7 @@ function updateHud(prompt) {
   sT(H.hp, String(Math.ceil(player.hp))); sS(H.hpf, 'width', `${player.hp}%`);
   sS(H.hpf, 'background', player.hp < 30 ? '#ff5a5a' : '#f4f4f4');
   { const low = player.alive && player.hp < 30; if (low !== hudLow) { hudLow = low; $('vit').classList.toggle('low', low); } }
-  sS(H.shb, 'display', player.shield > 0 ? 'block' : 'none'); sS(H.shf, 'width', `${player.shield / 60 * 100}%`);
+  { const br = !!DM.br, sv = br ? BR.ar : player.shield; sS(H.shb, 'display', br || sv > 0 ? 'block' : 'none'); sS(H.shf, 'width', `${Math.min(100, sv / (br ? BR_AR_MAX : 60) * 100)}%`); }   // blue bar: BR loot shield (server-side, drains as you take hits) or the ability shield
   // ammo
   const ak = W.reloadT > 0 ? 'R' : `${s.mag}/${s.reserve}`;
   if (H.ammo._k !== ak) { H.ammo._k = ak; H.ammo.innerHTML = W.reloadT > 0 ? 'RELOAD' : `${s.mag} <small>/ ${mode === 'dm' && RC.dmInfiniteAmmo ? '∞' : s.reserve}</small>`; }
@@ -2022,8 +2028,8 @@ document.addEventListener('keydown', e => {
   }
 });
 document.addEventListener('keyup', e => { keys[e.code] = false; });
-canvas.addEventListener('mousedown', e => { unlockAudio(); noteInput('mouse'); if (!running) return; if ($('dcard').classList.contains('show') && document.pointerLockElement) { dcRespawnNow(); return; } if (!document.pointerLockElement && !TEST) { lockMouse(); return; } if (e.button === 0) mouse.l = true; if (e.button === 2) mouse.r = true; });
-document.addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; if (e.button === 2) mouse.r = false; });
+canvas.addEventListener('mousedown', e => { unlockAudio(); noteInput('mouse'); if (!running) return; if ($('dcard').classList.contains('show') && document.pointerLockElement) { dcRespawnNow(); return; } if (!document.pointerLockElement && !TEST) { lockMouse(); return; } if (e.button === 0) mouse.l = true; if (e.button === 2) mouse.r = !mouse.r; });   // right click toggles aim/scope like the phone AIM button
+document.addEventListener('mouseup', e => { if (e.button === 0) mouse.l = false; });
 document.addEventListener('contextmenu', e => e.preventDefault());
 let wheelT = 0, wheelAcc = 0;                                                    // one weapon per notch, either direction, wrapping round
 document.addEventListener('wheel', e => {
@@ -2310,14 +2316,64 @@ function lobbyV14() {                                                           
   // weapons live in LOADOUT now (UI v2 decision 5); the hidden strip only keeps the trial offer reachable for old links
   $('lWeps').innerHTML = '';
 }
+let cgName = '';                                                                  // the CrazyGames username ('' for guests / no SDK)
+const myName = () => cgName || store.get('sz_name', '') || 'PLAYER';
 function lobbyName() {                                                             // name tag above the agent: the CrazyGames username
-  const el = $('lName'); el.textContent = el.textContent || store.get('sz_name', '') || 'PLAYER';
-  crazy.username?.().then(n => { if (n) el.textContent = n; }).catch(() => {});
+  const el = $('lName'); el.textContent = el.textContent || myName();
+  crazy.username?.().then(n => { if (n) { cgName = n; el.textContent = n; } }).catch(() => {});
 }
-function soonToast(what) {                                                         // friends / parties are not built yet (UI v2 decision 1)
-  let t = $('soonToast'); if (!t) { t = document.createElement('div'); t.id = 'soonToast'; t.className = 'b2'; document.body.append(t); }
-  t.innerHTML = `${UI2.ico('users', 22)}${what} · COMING SOON`; t.style.opacity = '1'; clearTimeout(soonToast.t); soonToast.t = setTimeout(() => { t.style.opacity = '0'; }, 1600);
-  track('ui', { k: 'soon', w: what });
+// ---------- party + friends (CrazyGames "Play with Friends") ----------
+// CREATE PARTY: a new private no-bots room on the server (only reachable by its code / invite link / the CG friends bar), the player
+// waits in the warm-up and the match starts once a friend is in (same room for every next round). JOIN: type a party code.
+// The CG friends bar can join or invite you whenever you are in a joinable room (crazy.room = SDK updateRoom).
+const partyCode = id => String(id || '').toUpperCase();
+function partyGo(opts) {
+  if (!onlineOn()) { FX.announce('ONLINE UNAVAILABLE', 'objective'); return; }
+  partyMenu(false); if (NET.ws) netLeave();
+  netNb(opts);
+}
+async function copyInvite() {
+  if (!NET.room) return;
+  const link = crazy.inviteLink(NET.room, NET.mode);
+  let ok = false;
+  try { await navigator.clipboard.writeText(link); ok = true; } catch { /* iframe without clipboard permission */ }
+  if (!ok) try { const t = document.createElement('textarea'); t.value = link; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); ok = document.execCommand('copy'); t.remove(); } catch { /* no clipboard */ }
+  track('party', { k: 'copy', ok: ok ? 1 : 0 });
+  FX.announce(ok ? 'INVITE LINK COPIED' : `PARTY CODE ${partyCode(NET.room)}`, 'objective');
+}
+async function partyMenu(on, focusCode = false) {
+  let el = $('partyMenu');
+  if (!on) { el?.classList.remove('show'); return; }
+  track('ui', { k: 'party', j: focusCode ? 1 : 0 });
+  const st = UI2.screen('partyMenu'); el = $('partyMenu');
+  const mk = modeKey(), online = onlineOn();
+  st.innerHTML = `<div class="b2-head"><div class="b2-title">PLAY WITH FRIENDS</div><span class="b2-sub">${MODE_NAME[mk] || ''}</span></div>`
+    + UI2.topRight({ coins: META.profile.coins, lv: META.level() })
+    + `<div class="pmCard pmL b2-pn"><b class="pmH">CREATE A PARTY</b><p class="b2-cap">Get a private party code. Friends join with the code, your invite link or the CrazyGames friends bar. The match starts when a friend is in, and you stay together for the next rounds.</p>`
+    + `<button class="b2-bt b2-by pmCreate"${online ? '' : ' disabled'}><span>${UI2.ico('users', 22)}CREATE PARTY</span></button>`
+    + `<b class="pmH pmH2">JOIN A PARTY</b><div class="pmJoin"><input class="pmCode" maxlength="12" placeholder="PARTY CODE" autocomplete="off" autocapitalize="characters" spellcheck="false"${online ? '' : ' disabled'}><button class="b2-bt b2-bg pmJoinB"${online ? '' : ' disabled'}><span>JOIN</span></button></div>`
+    + (online ? '' : '<p class="b2-cap pmOff">Online play is not available right now.</p>') + '</div>'
+    + `<div class="pmCard pmR b2-pn"><b class="pmH">CRAZYGAMES FRIENDS</b><div class="pmFr b2-cap">Loading…</div></div>`;
+  st.querySelector('[data-act=back]').onclick = () => partyMenu(false);
+  st.querySelector('.pmCreate').onclick = () => { track('party', { k: 'create', m: mk }); partyGo({ party: true }); };
+  const code = st.querySelector('.pmCode'), join = () => { const c = code.value.trim().toLowerCase().replace(/[^a-z0-9]/g, ''); if (!c) { code.focus(); return; } track('party', { k: 'join' }); partyGo({ room: c }); };
+  st.querySelector('.pmJoinB').onclick = join;
+  code.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') join(); });
+  code.addEventListener('keyup', e => e.stopPropagation());
+  el.classList.add('show');
+  if (focusCode && online) setTimeout(() => code.focus(), 50);
+  const fr = st.querySelector('.pmFr'), acc = await crazy.account();
+  if (acc === 'none') { fr.textContent = 'Play on CrazyGames with a free account to see your friends here. You can still share your party code.'; return; }
+  if (acc === 'guest') {
+    fr.innerHTML = '<p>Sign in to CrazyGames to see your friends, invite them and join them.</p><button class="b2-bt b2-bc pmSign"><span>SIGN IN</span></button>';
+    fr.querySelector('.pmSign').onclick = async () => { track('party', { k: 'signin' }); const u = await crazy.signIn(); if (u) { cgName = u.username || cgName; lobbyName(); partyMenu(true); } };
+    return;
+  }
+  const list = await crazy.friends(20);
+  if (!list.length) { fr.textContent = 'No CrazyGames friends yet. Add friends on CrazyGames, or share your party code.'; return; }
+  fr.innerHTML = '<p>Create a party, then invite them from the CrazyGames friends bar. Friends in a match can be joined from there too.</p><ul class="pmList">'
+    + list.slice(0, 8).map(f => `<li>${f.profilePictureUrl && /^https:\/\//.test(f.profilePictureUrl) ? `<img src="${UI2.esc(f.profilePictureUrl)}" alt="">` : '<i></i>'}<span>${UI2.esc(f.username || '')}</span></li>`).join('') + '</ul>'
+    + (list.length > 8 ? `<p>+${list.length - 8} MORE</p>` : '');
 }
 function loginBanner(lc) {
   const d = document.createElement('div'); d.className = 'loginToast';
@@ -2377,7 +2433,7 @@ function openProfile() {                                                        
     return `<div class="arRow${ok ? '' : ' lock'}"><span class="b2-cd b2-it b2-up">${WEAPONS[w].name}</span><span class="b2-cd b2-it">${ok ? UI2.ico('check', 18, 'stroke-width:3') : UI2.ico('lock', 16) + (ul ? ` LV ${ul}` : '')}</span></div>`; }).join('');
   const el = $('profile');
   el.innerHTML = `<div class="b2-stage"><div class="b2-head"><div class="b2-title">PROFILE</div></div>${UI2.topRight({ coins: META.profile.coins, lv })}`
-    + `<div class="b2-pn prCard"><div class="prAgent"></div><div class="prName b2-sk"><span class="b2-un b2-cd b2-it">${UI2.esc(store.get('sz_name', '') || 'PLAYER')}</span></div></div>`
+    + `<div class="b2-pn prCard"><div class="prAgent"></div><div class="prName b2-sk"><span class="b2-un b2-cd b2-it">${UI2.esc(myName())}</span></div></div>`
     + `<div class="prCol"><div class="prTop">${slab('LEVEL', lv, '#2dd4e4')}<div class="prXp"><span class="b2-lbl">XP · ${xp} / ${META.XP_PER_LEVEL}</span><div class="b2-bar"><i style="width:0" data-w="${xp / META.XP_PER_LEVEL * 100}%"></i></div></div>${slab('COINS', META.profile.coins, '#ffc928', 1)}</div>`
     + `<div class="prTop">${slab('WINS', T.wins, '#fff')}${slab('KILLS', T.kills, '#fff')}${slab('HEADSHOTS', T.heads, '#ffc928')}</div>`
     + `<span class="b2-lbl prH">ARSENAL</span><div class="prArs">${arsenal}</div></div></div>`;
@@ -2411,7 +2467,8 @@ $('lCrate').onclick = () => {                                                   
   unlockAudio(); const lc = MODES.loginClaim(); if (!lc) { FX.announce(`NEXT BOX TOMORROW · +${MODES.loginTomorrow()}`, 'info'); return; }
   META.profile.coins += lc.coins; META.saveProfile(); sfx.coin?.(); loginBanner(lc); track('ui', { k: 'login', d: lc.day }); chips(); lobbyV14();
 };
-document.querySelectorAll('#lobby [data-soon]').forEach(b => b.onclick = () => soonToast(b.dataset.soon));
+document.querySelectorAll('#lobby .lbFr, #lFriends').forEach(b => b.onclick = () => partyMenu(true));   // ADD FRIEND slots + friends icon
+$('lParty').onclick = () => partyMenu(true, true);                                // JOIN PARTY BY ID: same screen, code box focused
 $('lNews').onclick = () => openGuide();
 $('lSettings').innerHTML = UI2.ico('gear', 34); $('lFriends').innerHTML = UI2.ico('users', 34); $('lNews').innerHTML = UI2.ico('list', 34);
 $('lNav').querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.id) $(b.dataset.id).click(); });
@@ -2647,14 +2704,17 @@ function warmHud(force) {
   let el = $('warmBox');
   if (!el) {
     el = document.createElement('div'); el.id = 'warmBox';
-    el.innerHTML = '<div class="wTop"><b class="wT">WARM-UP</b><span class="wH"></span></div><div class="wS"></div><div class="wN"></div><button class="wG" type="button"><span>NEXT GUN</span><i>G</i></button>';
+    el.innerHTML = '<div class="wTop"><b class="wT">WARM-UP</b><span class="wH"></span></div><div class="wS"></div><div class="wN"></div><button class="wG" type="button"><span>NEXT GUN</span><i>G</i></button><div class="wP"><span class="wC"></span><button class="wI" type="button"><span>COPY INVITE</span></button></div>';
     $('hud').append(el);
     const g = el.querySelector('.wG'); g.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); warmGun(); }); g.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+    const iv = el.querySelector('.wI'); iv.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); copyInvite(); }); iv.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
   }
   const more = Math.max(1, WARM.need - WARM.n);
   const st = WARM.status === 'wait' ? `WAITING FOR PLAYERS · ${WARM.n}/${WARM.need}` : WARM.status === 'down' ? 'ONLINE UNAVAILABLE · RETRYING' : WARM.status === 'wake' ? 'WAKING THE SERVER…' : 'CONNECTING…';
   const sub = WARM.status === 'wait' ? `MATCH STARTS WHEN ${more} MORE PLAYER${more > 1 ? 'S JOIN' : ' JOINS'}${WARM.online > WARM.n ? ` · ${WARM.online} ONLINE` : ''}` : 'SHOOT THE TARGETS WHILE WE CONNECT';
-  const key = st + '|' + sub + '|' + WARM.hits; if (key === WARM.hud) return; WARM.hud = key;
+  const code = WARM.status === 'wait' && NET.room ? `${NET.priv ? 'PARTY' : 'ROOM'} CODE ${partyCode(NET.room)}` : '';   // friends join with this code / the invite link
+  const key = st + '|' + sub + '|' + WARM.hits + '|' + code; if (key === WARM.hud) return; WARM.hud = key;
+  el.querySelector('.wC').textContent = code; el.classList.toggle('code', !!code);
   el.querySelector('.wS').textContent = st; el.querySelector('.wN').textContent = sub;
   el.querySelector('.wH').textContent = WARM.hits ? `${WARM.hits} HIT${WARM.hits > 1 ? 'S' : ''}` : '';
   el.classList.toggle('live', WARM.status === 'wait');
@@ -2672,14 +2732,14 @@ function netWaitMsg(m) {                                                        
   const was = running && !matchOver; warmEnter('wait');
   if (was) setTimeout(() => FX.announce('PLAYERS LEFT · WARM-UP UNTIL SOMEONE JOINS', 'objective'), 1200);
 }
-async function netNb({ room = '', mode: m0 = '' } = {}) {                         // no-bots PLAY: warm-up at once, join the busiest no-bots room
+async function netNb({ room = '', mode: m0 = '', party = false } = {}) {                         // no-bots PLAY: warm-up at once, join the busiest no-bots room
   if (netNb.busy || (NET.ws && (NET.on || NET.wait))) return;
   netNb.busy = true; unlockAudio();
   const want = ['br', 'tdm', 'hill', 'ffa', 'gun'].includes(m0) ? m0 : brOn() ? 'br' : hillOn() ? 'hill' : teamsOn() ? 'tdm' : gunOn() ? 'gun' : 'ffa';
   if (!WARM.on) warmEnter('connecting'); else if (WARM.status !== 'wait') WARM.status = 'connecting';
   try {
     const name = (await crazy.username()) || store.get('sz_name', '');
-    const go = () => NET.connect(mpUrl(), { mode: want, name, room, dev: IS_TOUCH ? 'm' : 'd', nb: 1, quick: room ? 0 : 1 });
+    const go = () => NET.connect(mpUrl(), { mode: want, name, room, dev: IS_TOUCH ? 'm' : 'd', nb: 1, quick: room || party ? 0 : 1, priv: party });
     try { await go(); } catch (e) {                                                // a sleeping free-plan server: wake it (quietly, the warm-up keeps going)
       if ((e?.message !== 'timeout' && e?.message !== 'closed') || navigator.onLine === false) throw e;
       if (!(await netWake({ off: !WARM.on, quiet: true }))) throw e;
@@ -2690,6 +2750,7 @@ async function netNb({ room = '', mode: m0 = '' } = {}) {                       
     track('net', { k: 'nbjoin', m: NET.mode, st: NET.state, n: WARM.n, inv: room ? 1 : 0 });
     crazy.room(NET.room, NET.joinable, NET.mode);
     if (NET.state === 'wait') warmEnter('wait'); else warmToMatch();
+    if (NET.note) setTimeout(() => NET.ws && FX.announce(NET.note, 'objective'), 1400);   // the party code could not be joined
   } catch (e) {
     track('net', { k: 'nbfail', m: String(e?.message || e).slice(0, 40) });
     if (!/^(timeout|closed|full|version)$/.test(e?.message || '')) { errors.push('netNb: ' + (e?.message || e)); console.error(e); }
@@ -2753,7 +2814,7 @@ function brSetup() {
   Object.assign(DM, { rampage: false, alive0: 0, coins: 0, d: 0, streak: 0, best: 0, k0: stats.kills, ast: 0, spawnT: 0, deadT: 0, lastK: -9, multi: 0, uavT: 0, odT: 0, hitT: 0, final: true });
   DM.pool = dmPool(); DM.recent = Array.from({ length: 10 }, () => ({ x: 0, z: 0, t: -99 })); DM.recentI = 0; DM.pool = DM.pool.length ? DM.pool : map.guards.map(g => g.clone());
   DM.side = null; DM.home = null; DM.roster = [];
-  Object.assign(BR, { ar: 0, place: 0, warnT: 0, pickT: 0, botT: 0, zoneT: -1, rr: 0, near: null, prompt: '' });
+  Object.assign(BR, { ar: 0, place: 0, timeUp: false, warnT: 0, pickT: 0, botT: 0, zoneT: -1, rr: 0, near: null, prompt: '' });
   const late = NET.lateJoin; NET.lateJoin = null;                                          // late join: we take a bot's place (its spot, health and armor) in a running match
   dropReset(); if (!late) dropInit();                                              // the drop ship's flight for this round (bots made below ride it too)
   if (late) { player.pos.set(late.p[0], late.p[1], late.p[2]); player.hp = late.hp; BR.ar = late.ar; } else player.pos.copy(brSpot());
@@ -3170,7 +3231,12 @@ function netOnMsg(m) {
     case 'drop': if (DM.br) brDrop(m.d); break;
     case 'zone': if (DM.br) { FX.announce(`ZONE ${m.ph + 1} CLOSING · ${Math.round(m.sh)} S`, 'objective'); DM.boardDirty = true; } break;
     case 'end': {
-      if (DM.br) { if (m.win === NET.me) BR.place = 1; dmEnd(m.win === NET.me); break; }
+      if (DM.br) {
+        BR.timeUp = m.win !== NET.me && player.alive && m.alive > 1;                 // time ran out with several alive: no winner; survivors are ranked by kills
+        if (m.win === NET.me) BR.place = 1;
+        else if (BR.timeUp) { const k = {}; for (const b of m.board || []) k[b.id] = b.k; const mk = k[NET.me] | 0; let p = 1; for (const e of NET.ents.values()) if (e.alive && e.id !== NET.me && (k[e.id] | 0) > mk) p++; BR.place = p; }
+        dmEnd(m.win === NET.me); break;
+      }
       if (!DM.tdm) {                                                               // free for all / Gun Run: the final kills from the server, then its winner
         for (const b of m.board || []) { const e = NET.ents.get(b.id); if (e) { e.k = b.k; e.d = b.d; } }
         NET.next = m.next; NET.endAt = performance.now(); dmEnd(m.win === NET.me); break;
@@ -3244,7 +3310,7 @@ window.__game = { RC, G, outro: t => outro(t, () => {}), get dmWalk() { return D
     air: [...enemies, ...allies].filter(e => e.net && e.alive && (e._gl?.visible || e.root.rotation.x > 0.5)).map(e => [e.nid, e.human ? 1 : 0, e._gl?.visible ? 'glide' : 'fall', +e.pos.y.toFixed(1)]) }; },
   key(code, down = true) { keys[code] = down; }, mouse(btn, down = true) { mouse[btn] = down; },
   equip, reload: startReload, ability: useAbility, fire: () => { W.cd = 0; W.firedSemi = false; fire(); },
-  addKills(n) { stats.kills += n; }, fragOne() { const e = enemies.find(x => x.alive); if (!e) return false; e.damage(9999); stats.kills++; killTick(false, e); return true; }, get gunI() { return DM.gunI; }, GUN_LADDER, get weapon() { return W.slots[0]; }, get hill() { return DM.hill ? { pos: DM.hillPos, owner: DM.hillOwner, A: DM.score.A, B: DM.score.B, inHill: DM.inHill } : null; }, get ignorePlayer() { return G.ignorePlayer; }, get dmPower() { return G.dmPower; },
+  addKills(n) { stats.kills += n; }, dmStreak(n) { for (let i = 0; i < n; i++) dmKill(); return DM.streak; }, fragOne() { const e = enemies.find(x => x.alive); if (!e) return false; e.damage(9999); stats.kills++; killTick(false, e); return true; }, get gunI() { return DM.gunI; }, GUN_LADDER, get weapon() { return W.slots[0]; }, get hill() { return DM.hill ? { pos: DM.hillPos, owner: DM.hillOwner, A: DM.score.A, B: DM.score.B, inHill: DM.inHill } : null; }, get ignorePlayer() { return G.ignorePlayer; }, get dmPower() { return G.dmPower; },
   director, QUESTS, dmSpot, killTick, loadBotSkins, botKill, ffaRival, get playMode() { return playMode; }, DM, get W() { return W; }, setTrial(id) { trialWeapon = id; }, get trial() { return trialWeapon; }, lobbyV14, win: () => win(),
   get tutorial() { return tutorial; }, get onboard() { return onboard; }, startOnboarding, get mentor() { return mentor; }, TUT,
   killAll() { for (const e of enemies) if (e.alive) e.damage(9999); },
@@ -3407,8 +3473,9 @@ function modeMenu(on) {                                                         
   playMode = 'dm';                                                                // rebrand: arena modes only (story campaign cut)
   if (firstRun && playMode === 'dm' && RC.dmNewMaps && dmPreP) await Promise.race([dmPreP, new Promise(r => setTimeout(r, 8000))]);   // first launch goes straight into the arena, no lobby flash
   if (Q.has('brief')) openBriefing(); else if (!(firstRun && playMode === 'dm' && dmMapReady(DM_MAPS[DM.nextMap].id))) openLobby();
-  const inv = NOBOTS && onlineOn() && !TEST ? crazy.inviteRoom() : '', instant = NOBOTS && onlineOn() && !TEST && (!!inv || crazy.instantMP);
-  if (NOBOTS && onlineOn() && !TEST) crazy.onJoinRoom(p => {                      // Join / invite accepted from the CrazyGames UI while already in the game
+  const inv = onlineOn() && !TEST ? crazy.inviteRoom() : '', instant = onlineOn() && !TEST && (!!inv || (NOBOTS && crazy.instantMP));   // invite / party links work on every online build
+  if (!TEST) crazy.onAuth(u => { cgName = u?.username || ''; $('lName').textContent = myName(); });   // logged in / out on CrazyGames while playing: new name in the lobby
+  if (onlineOn() && !TEST) crazy.onJoinRoom(p => {                      // Join / invite accepted from the CrazyGames UI while already in the game
     if (!p.roomId || String(p.roomId) === NET.room) return; track('net', { k: 'joinroom' });
     if (NET.ws) netLeave(); netNb({ room: String(p.roomId), mode: p.mode || '' });
   });
