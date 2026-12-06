@@ -850,3 +850,9 @@ Mevin: the crates and loot were plain boxes and hard to tell apart, and the glow
 - Right click on PC used to aim only while held. It now toggles, like the phone AIM button: one click aims or scopes in and stays in after the button is let go, the next click comes out. All modes and guns (sniper scopes too).
 - Aim is cleared on death so you don't respawn scoped (endMatch already cleared it). Reload and weapon swap still drop the aim while they run and return to it after, as before.
 - Checked in the game (Playwright, real right clicks): ads 0 -> 1 after a click, still 1 after release, 0 after the second click. Tests: run.cjs 120/123 (charm, spray, v28 boost: known).
+
+### 2026-12-06 · BR: no false wins, no map-wide airstrike (Mevin: "at 14 alive it's declaring me winner", "rampage killed 14 instantly")
+- Cause 1: the 8-kill streak AIRSTRIKE dropped a 400-damage blast on every enemy the client knew about, anywhere on the map, and the server allowed blasts up to 400 m with no wall check. In BR that wiped ~14 players at once (the "RAMPAGE · 14 STREAK" banner) and left one alive, so the round ended with a win.
+- Cause 2: when the BR clock ran out (12 min) with several alive, the server named the first alive player in its list (usually the human) the winner.
+- Fix: no airstrike in BR. Other online modes: the airstrike only hits foes within 40 m and in sight. Server: BR blasts beyond 60 m are refused. BR time-out: win only if exactly 1 is alive; otherwise the end screen says "TIME UP · #n OF N" (survivors ranked by kills).
+- Tests: new tests/br_win.cjs 4/4. br.cjs 17/19 (bots-loot and LOS-hits checks fail the same way on main).
