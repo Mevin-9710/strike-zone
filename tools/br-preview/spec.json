@@ -1,28 +1,14 @@
 {
     "cover16": "media/covers-blastline/cover_16x9.png",
     "cover23": "media/covers-blastline/cover_2x3.png",
-    "out": "media/preview-br",
+    "out": "media/preview-br2/pc",
+    "cover": 0.8,
+    "endcover": 1.0,
     "clips": [
         {
-            "dir": "media/raw/br-preview/lobby",
+            "dir": "media/raw/br-preview/tdm_lantern2",
             "start": 0.3,
-            "dur": 3.1,
-            "px": "if(lt(t,0.6),800,if(lt(t,0.9),800*(0.9-t)/0.3,if(lt(t,2.0),0,if(lt(t,2.45),1600*(t-2.0)/0.45,1600))))"
-        },
-        {
-            "dir": "media/raw/br-preview/ride",
-            "start": 1.2,
-            "dur": 2.6
-        },
-        {
-            "dir": "media/raw/br-preview/glide",
-            "start": 0.1,
-            "dur": 3.8
-        },
-        {
-            "dir": "media/raw/br-preview/fight1",
-            "start": 0.0,
-            "dur": 1.6
+            "dur": 1.8
         },
         {
             "dir": "media/raw/br-preview/fight2",
@@ -30,14 +16,44 @@
             "dur": 1.6
         },
         {
+            "dir": "media/raw/br-preview/ride",
+            "start": 1.6,
+            "dur": 1.6
+        },
+        {
+            "dir": "media/raw/br-preview/tdm_neon1",
+            "start": 1.5,
+            "dur": 1.7
+        },
+        {
+            "dir": "media/raw/br-preview/glide",
+            "start": 0.3,
+            "dur": 1.8
+        },
+        {
             "dir": "media/raw/br-preview/fight4",
+            "start": 0.0,
+            "dur": 1.6
+        },
+        {
+            "dir": "media/raw/br-preview/tdm_lantern1",
+            "start": 0.0,
+            "dur": 1.6
+        },
+        {
+            "dir": "media/raw/br-preview/fight1",
+            "start": 0.0,
+            "dur": 1.5
+        },
+        {
+            "dir": "media/raw/br-preview/tdm_sandkeep2",
             "start": 0.0,
             "dur": 1.6
         },
         {
             "dir": "media/raw/br-preview/fight5",
             "start": 0.0,
-            "dur": 1.7
+            "dur": 1.6
         }
     ]
 }
