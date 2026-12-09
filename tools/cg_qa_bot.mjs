@@ -156,7 +156,21 @@ async function clickText(page, re, { timeout = 20000, exact = false } = {}) {
     }
     const next = page.locator('button:visible').filter({ hasText: /^\s*(continue|next)\b/i }).first();
     if (!(await next.isVisible().catch(() => false))) { await log('no Continue/Next/Submit button found'); process.exitCode = 1; break; }
-    if (await next.isDisabled()) { await log('Continue is disabled: an answer is missing, see screenshot'); process.exitCode = 1; break; }
+    if (await next.isDisabled()) {
+      // diagnostic: which control is still unanswered (the portal adds questions now and then)
+      const diag = await page.evaluate(() => {
+        const out = [];
+        for (const el of document.querySelectorAll('input, select, textarea')) {
+          if (!el.offsetParent) continue;
+          const lab = (el.closest('label') || el.parentElement)?.innerText?.replace(/\s+/g, ' ').slice(0, 90) || '';
+          out.push(`${el.tagName.toLowerCase()}${el.type ? '[' + el.type + ']' : ''} name=${el.name || '-'} value=${el.value || '-'} checked=${el.checked ?? '-'} disabled=${el.disabled} :: ${lab}`);
+        }
+        return out.join('\n');
+      }).catch(() => '');
+      await log('FORM DIAGNOSTIC\n' + diag);
+      for (let s = 0, i = 0; s <= 3000; s += 750, i++) { await page.evaluate(y => window.scrollTo(0, y), s); await page.waitForTimeout(200); await shot(page, `qa_missing_${i}`); }
+      await log('Continue is disabled: an answer is missing, see screenshot'); process.exitCode = 1; break;
+    }
     // on the qa-continue page this Continue IS the final submit (updates are auto-approved)
     if (cmd !== 'submit') { await log('reached the final Continue; explore mode stops here (nothing submitted)'); break; }
     await next.click(); await log('click continue (submit)'); await page.waitForTimeout(6000); await shot(page, 'after_submit');
