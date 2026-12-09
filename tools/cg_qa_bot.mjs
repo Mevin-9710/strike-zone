@@ -168,7 +168,11 @@ async function clickText(page, re, { timeout = 20000, exact = false } = {}) {
         return out.join('\n');
       }).catch(() => '');
       await log('FORM DIAGNOSTIC\n' + diag);
-      for (let s = 0, i = 0; s <= 3000; s += 750, i++) { await page.evaluate(y => window.scrollTo(0, y), s); await page.waitForTimeout(200); await shot(page, `qa_missing_${i}`); }
+      const text = await page.evaluate(() => document.body.innerText).catch(() => '');
+      const buttons = await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => b.offsetParent !== null).map(b => (b.innerText || b.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' | ')).catch(() => '');
+      await log('FORM TEXT\n' + text.slice(0, 6000) + '\nFORM BUTTONS\n' + buttons.slice(0, 3000));
+      await page.evaluate(() => { for (const e of document.querySelectorAll('*')) if (e.scrollTop > 0) e.scrollTop = 0; window.scrollTo(0, 0); }).catch(() => {});
+      await page.waitForTimeout(300); await shot(page, 'qa_missing_top');
       await log('Continue is disabled: an answer is missing, see screenshot'); process.exitCode = 1; break;
     }
     // on the qa-continue page this Continue IS the final submit (updates are auto-approved)
