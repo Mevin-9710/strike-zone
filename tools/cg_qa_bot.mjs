@@ -18,7 +18,7 @@ const PORTAL = 'https://developer.crazygames.com';
 const args = process.argv.slice(2), cmd = args[0] || 'explore';
 const opt = (k, d) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : d; };
 const NOTES = (n => n.length >= 60 ? n : n + ' Tested on desktop and phone viewports; no SDK, login or ad changes.')(opt('--notes', process.env.CG_NOTES || 'Gameplay and UI improvements.'));
-const GAME = opt('--game', 'Strike Zone');
+const GAME = opt('--game', 'Blastline');   // portal game name (was Strike Zone before the Nov rebrand)
 const OUT = 'qa-shots';
 let n = 0;
 const log = async (...a) => { const s = a.join(' '); console.log(s); await appendFile(`${OUT}/log.txt`, s + '\n'); };
