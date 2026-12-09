@@ -41,7 +41,9 @@ jobs:
       - name: Build dist
         if: inputs.mode == 'dry' || inputs.mode == 'upload' || inputs.mode == 'ship'
         env:
-          NB: '1'
+          # 0 = bot fill like the web build (Mevin: the CG build should have bots); 1 = the old real-players-only
+          # warm-up build. Keep it a string so build_dist.sh sees NB=0 instead of an unset variable.
+          NB: '0'
           PLATFORM: ${{ inputs.platform != 'both' && inputs.platform || '' }}
         run: bash tools/build_dist.sh
       - name: CrazyGames ${{ inputs.mode }}

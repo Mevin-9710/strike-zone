@@ -44,9 +44,12 @@ const TUT = { dt: 0, look: 0, moved: false, walked: false, jumped: false, slid: 
 
 const Q = new URLSearchParams(location.search);
 const TEST = Q.has('test'), DEBUG = Q.has('debug') || TEST;
-// no-bots online build (the CrazyGames build sets BLASTLINE_NOBOTS; ?nobots=1 / 0 overrides): every match is real players only,
-// a warm-up range on a real arena while the server waits for a second player. The web build keeps its bots.
+// online build flags (tools/build_dist.sh injects them; ?nobots=1 / 0 overrides):
+// NOBOTS = the real-players-only build with the warm-up range (window.BLASTLINE_NOBOTS, opt-in since 9 Dec).
+// CG_BOTS = the bots build: bots fill the online room from the first second, no empty "finding players" wait. The
+// bot AI is the same Enemy AI the web build uses (the host client runs it).
 const NOBOTS = Q.get('nobots') === '1' || (Q.get('nobots') !== '0' && !!globalThis.BLASTLINE_NOBOTS);
+const CG_BOTS = !NOBOTS && (Q.get('quickbots') === '1' || (Q.get('quickbots') !== '0' && !!globalThis.BLASTLINE_CG_BOTS));
 const $ = id => document.getElementById(id);
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -2600,7 +2603,7 @@ async function netStart(def = false, direct = false) {   // direct (tests): join
     }
     if (ab.off) { NET.close(); return; }
     NET.handler = () => {};
-    const found = NET.mode === 'br' || direct || await netFindPlayers();
+    const found = NET.mode === 'br' || direct || CG_BOTS || await netFindPlayers();   // CG bots build: join at once, the server room is bot-filled (same AI, the host client runs it)
     if (ab.off) return;
     netCancel = null;
     if (!found) {                            // nobody else searching or playing this mode: bots instead
@@ -3451,7 +3454,7 @@ function modeMenu(on) {                                                         
   st.innerHTML = `<div class="b2-head"><div class="b2-title">SELECT MODE</div>${onlineOn() ? `<span class="b2-sub">ONLINE PVP${netOnlineN ? ` · ${netOnlineN} ONLINE` : ''}</span>` : ''}</div>`
     + UI2.topRight({ coins: META.profile.coins, lv: META.level() })
     + L.map(([k, n, , sub], i) => `<button class="mmCard m-${k}${k === cur ? ' on' : ''}" data-m="${k}" style="left:${x0 + i * 236}px;animation-delay:${i * 60}ms"><span class="mmIn">${k === 'br' && onlineOn() ? '<span class="mmOn">ONLINE</span>' : ''}<span class="mmIc">${UI2.ico(IC[k], 92, 'stroke-width:1.6')}</span><span class="mmTx"><b>${n}</b><small class="b2-cap">${sub}</small><em>${k === cur ? 'SELECTED' : 'SELECT'}</em></span></span></button>`).join('')
-    + `<div class="mmNote b2-cap">${onlineOn() ? NOBOTS ? 'Real players only. You warm up on the range until a match is found.' : 'Real players first. Bots only fill in when nobody is found.' : 'Play against bots.'}</div>`;
+    + `<div class="mmNote b2-cap">${onlineOn() ? NOBOTS ? 'Real players only. You warm up on the range until a match is found.' : CG_BOTS ? 'Bots fill the room. Real players drop in any time.' : 'Real players first. Bots only fill in when nobody is found.' : 'Play against bots.'}</div>`;
   st.querySelector('[data-act=back]').onclick = () => modeMenu(false);
   el.querySelectorAll('.mmCard').forEach(b => b.onclick = () => { const k = b.dataset.m; setModeKey(k); track('ui', { k: 'mode', m: k }); modeMenu(false); lobbyV14(); });
   el.classList.add('show');

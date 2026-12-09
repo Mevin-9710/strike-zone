@@ -57,15 +57,16 @@ open(p, 'w', encoding='utf8').write(h.replace(k, tags + '\n  ' + k, 1))
 print('modulepreload:', len(seen) - 1, 'modules')
 PY
 fi
-# online play (4 Dec): the CrazyGames build talks to the Blastline server by default, real players only (no bots).
+# online play (4 Dec): the CrazyGames build talks to the Blastline server by default (same room pool as the web build).
 # MP_URL overrides it; MP_URL=0 builds the old offline-only game (no Battle Royale, bots only).
 MP="${MP_URL-wss://blastline-server-37xa.onrender.com}"
 if [ "$MP" != 0 ] && [ -n "$MP" ]; then
-  # NOBOTS (default 1): real players only, warm-up range while waiting (game.js NOBOTS). NOBOTS=0 keeps the web build's bot fill.
-  NB="${NOBOTS-1}"; EXTRA=""; [ "$NB" = 1 ] && EXTRA="window.BLASTLINE_NOBOTS=1;"
+  # NOBOTS (default 0): bots fill empty slots exactly like the Vercel web build (Mevin, 9 Dec: "the cg build has no bots,
+  # add bots in the new build"). NOBOTS=1 = the old real-players-only build with the warm-up range while waiting.
+  NB="${NOBOTS-0}"; if [ "$NB" = 1 ]; then EXTRA="window.BLASTLINE_NOBOTS=1;"; else EXTRA="window.BLASTLINE_CG_BOTS=1;"; fi
   python3 -c 'import sys;p="dist/index.html";h=open(p).read();open(p,"w").write(h.replace("<head>","<head><script>window.BLASTLINE_MP=\""+sys.argv[1]+"\";"+sys.argv[2]+"</script>",1))' "$MP" "$EXTRA"
   grep -q BLASTLINE_MP dist/index.html || { echo 'BLASTLINE_MP not injected' >&2; exit 1; }
-  echo "online server: $MP${EXTRA:+ (no bots)}"
+  echo "online server: $MP ($([ "$NB" = 1 ] && echo 'real players only, warm-up' || echo 'bots fill the room'))"
 else echo 'online: off (offline build)'; fi
 # Dec 5 split builds: PLATFORM=desktop|mobile makes a one-platform build for its own CrazyGames listing (game/touch.js).
 # Unset = one build that picks controls from the device (the web build and the original CG entry).

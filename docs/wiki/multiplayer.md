@@ -33,7 +33,7 @@ Phase 1 (28 Nov 2026): online Team Deathmatch + Hold the Hill, 4 v 4, real playe
 - Lobby: the SELECT MODE button above PLAY opens `#modeMenu` (game.js `modeMenu`, styles at the end of ui26.css, Blastline design system): BR, TDM, Hold the Hill, FFA, Gun Run. Mode keys `br/tdm/hill/dm/gun` (`setModeKey` still accepts the old `o`-prefixed keys). Pause menu shows the same list.
 - PLAY / rematch / mode switch / first launch all go through `playMatch` -> `netStart`: join the server room for the mode, wait up to `RC.mmWait` s (default 8) for another real player (`netFindPlayers`). Found: the online match (server bot slots filled, the host runs the original single-player `Enemy` AI). Nobody found, server down or full: the original single-player match for that mode against the original bots (`dmStart`, all old tuning: grace, ease, ramp, red boost, rampage). BR has no single-player version, so it always uses the server room (you host the bots).
 - Online fill bots now use the single-player power curve (`G.dmPower`: level of the host, at least the old fixed level 5) and the same TDM ramp + comeback boost (the red-only boost stays offline).
-- Builds without a server URL (CrazyGames build) show the four non-BR modes and play them vs bots.
+- Builds without a server URL (offline `MP_URL=0` builds) show the four non-BR modes and play them vs bots.
 - Tests: `tests/mp_pvp.cjs` (two clients find each other, alone -> bots, server down -> bots). `__game.netStart(k)` joins directly without the search (server tests); `__game.play(k)` is the real PLAY path.
 
 ## No-bots rooms (CrazyGames build, 4 Dec 2026)
@@ -41,3 +41,8 @@ Phase 1 (28 Nov 2026): online Team Deathmatch + Hold the Hill, 4 v 4, real playe
 - Quick play picks the busiest joinable no-bots room of any mode (ties: the asked mode), else a new room of the asked mode.
 - Every room broadcasts `{t:'jn', j}` when its joinable state changes (CrazyGames `updateRoom.isJoinable`).
 - Client side: `NOBOTS` in game.js (`window.BLASTLINE_NOBOTS`, `?nobots=1`), warm-up range = game/warmup.js on Lantern Canal (`RC.warmMap`, `RC.warmFwd`). Test: tests/mp_nobots.cjs.
+
+## CrazyGames build: bots are back (9 Dec 2026)
+- Mevin: "the cg build has no bots, add bots in the new build (use the same bot and ai in the web version)". `tools/build_dist.sh` now defaults to `NOBOTS=0` + injects `window.BLASTLINE_CG_BOTS=1`; the GH upload workflow builds with `NB: '0'`.
+- `CG_BOTS` in game.js: PLAY joins the mode's server room immediately and skips `netFindPlayers` (the web build's up-to-8 s wait). The room is bot-filled by the server, the host client runs the same single-player `Enemy` AI, so a solo player fights 4v4/8/50 bots from the first second; real players join the same room any time and bots step aside.
+- The no-bots warm-up build is still available (`NOBOTS=1 bash tools/build_dist.sh`, `?nobots=1`). Server down / full still falls back to the offline bot match. Test: tests/mp_cgbots.cjs.
