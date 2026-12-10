@@ -128,8 +128,14 @@ async function clickText(page, re, { timeout = 20000, exact = false } = {}) {
   // walk the QA steps: Continue / Next until the checklist + notes + Submit page
   for (let step = 0; step < 6; step++) {
     // answer every manual checklist question. Default 'Yes' (Mevin's standing answer); a question whose
-    // honest answer differs is listed in ANSWERS (label regex -> button text)
-    const ANSWERS = [[/terms\s*&\s*conditions|privacy policy/i, process.env.CG_QA_PRIVACY || 'N/A']];
+    // honest answer differs is listed in ANSWERS (label regex -> button text). Questions whose options have
+    // no plain 'Yes' (e.g. 'Yes, with filter/moderation' / 'N/A') are handled by the row pass below.
+    const ANSWERS = [
+      [/terms\s*&\s*conditions|privacy policy/i, process.env.CG_QA_PRIVACY || 'N/A'],
+      [/chat functionality/i, process.env.CG_QA_CHAT || 'N/A'],   // the game has no chat
+      [/disableChat/i, process.env.CG_QA_CHAT || 'N/A'],          // no chat -> nothing to disable
+      [/invite button correctly/i, 'No'],                        // deprecated InviteButton is not used
+    ];
     const done = await page.evaluate((answers) => {
       const out = []; const yesBtns = [...document.querySelectorAll('button, [role=button], div, span')].filter(e => e.childElementCount === 0 && e.textContent.trim() === 'Yes' && e.offsetParent !== null);
       for (const y of yesBtns) {
@@ -138,6 +144,24 @@ async function clickText(page, re, { timeout = 20000, exact = false } = {}) {
         for (const [re, a] of answers) if (new RegExp(re, 'i').test(row.innerText)) want = a;
         const target = want === 'Yes' ? y : [...row.querySelectorAll('*')].find(e => e.childElementCount === 0 && e.textContent.trim() === want);
         if (target) { (target.closest('button') || target).click(); out.push(`${label.slice(0, 60)} -> ${want}`); }
+      }
+      // rows without a plain 'Yes' button (new portal questions): find the question text, then click the wanted option in its row
+      const leaf = e => e.childElementCount === 0 && e.offsetParent !== null && e.textContent.trim();
+      for (const [re, want] of answers) {
+        if (want === 'Yes') continue;
+        const rx = new RegExp(re, 'i');
+        const q = [...document.querySelectorAll('body *')].filter(e => e.offsetParent !== null && rx.test(e.textContent) && e.textContent.trim().length < 140)
+          .sort((a, b) => a.textContent.length - b.textContent.length)[0];   // the deepest element holding the question text
+        if (!q) continue;
+        let row = q;
+        for (let i = 0; i < 8 && row.parentElement; i++) {
+          row = row.parentElement;
+          const txt = row.innerText || '';
+          if (txt.length > 400) break;                                         // climbed past the one question row
+          if (!rx.test(txt)) continue;
+          const opt = [...row.querySelectorAll('*')].find(e => leaf(e) && e.textContent.trim().toLowerCase() === want.toLowerCase());
+          if (opt) { (opt.closest('button') || opt).click(); out.push(`${txt.split('\n')[0].slice(0, 60)} -> ${want} (row)`); break; }
+        }
       }
       return out;
     }, ANSWERS.map(([re, a]) => [re.source, a]));

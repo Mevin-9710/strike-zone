@@ -2612,6 +2612,7 @@ async function netStart(def = false, direct = false) {   // direct (tests): join
     NET.handler = netOnMsg; netMsgBox(null);
     track('net', { k: 'join', m: NET.mode, n: netHumans(), host: NET.host ? 1 : 0 });
     crazy.room(NET.room, NET.joinable, NET.mode);
+    if (CG_BOTS) inviteFor(NET.room, NET.mode);   // bots build joins at once (no warm-up card), so make the CG invite link now: friends can drop into the same room
     netRound();
     if (NET.note) setTimeout(() => NET.on && FX.announce(NET.note, 'objective'), 2600);   // the server sent us elsewhere (both battle royales full)
   } catch (e) {                                                                   // server down: play the same mode against bots instead of a dead end
@@ -3493,7 +3494,7 @@ function modeMenu(on) {                                                         
   playMode = 'dm';                                                                // rebrand: arena modes only (story campaign cut)
   if (firstRun && playMode === 'dm' && RC.dmNewMaps && dmPreP) await Promise.race([dmPreP, new Promise(r => setTimeout(r, 8000))]);   // first launch goes straight into the arena, no lobby flash
   if (Q.has('brief')) openBriefing(); else if (!(firstRun && playMode === 'dm' && dmMapReady(DM_MAPS[DM.nextMap].id))) openLobby();
-  const inv = onlineOn() && !TEST ? crazy.inviteRoom() : '', instant = onlineOn() && !TEST && (!!inv || (NOBOTS && crazy.instantMP));   // invite / party links work on every online build
+  const inv = onlineOn() && !TEST ? crazy.inviteRoom() : '', instant = onlineOn() && !TEST && (!!inv || crazy.instantMP);   // invite / party links + CG Instant Multiplayer work on every online build
   if (!TEST) crazy.onAuth(u => { cgName = u?.username || ''; $('lName').textContent = myName(); });   // logged in / out on CrazyGames while playing: new name in the lobby
   if (onlineOn() && !TEST) crazy.onJoinRoom(p => {                      // Join / invite accepted from the CrazyGames UI while already in the game
     if (!p.roomId || String(p.roomId) === NET.room) return; track('net', { k: 'joinroom' });
@@ -3501,7 +3502,10 @@ function modeMenu(on) {                                                         
   });
   if (instant) {                                                                  // opened from an invite / CG Instant Multiplayer: straight into that room
     try { localStorage.setItem('sz_onboard_done', '1'); } catch { /* blocked */ }
-    track('net', { k: inv ? 'invite' : 'instant' }); netNb({ room: inv, mode: crazy.inviteMode() });
+    track('net', { k: inv ? 'invite' : 'instant' });
+    if (inv) netNb({ room: inv, mode: crazy.inviteMode() });                       // party / invite link: that exact room
+    else if (CG_BOTS) playMatch(true);                                            // bots build: Instant Multiplayer = straight into the bot-filled online match
+    else netNb({ room: '', mode: crazy.inviteMode() });
   } else if (Q.has('onboard')) startOnboarding(true);
   else if (firstRun) {                                                            // first launch: straight into the mission-1 drill, no menus (CG load time = page open -> gameplayStart)
     try { localStorage.setItem('sz_onboard_done', '1'); } catch { /* blocked */ }
