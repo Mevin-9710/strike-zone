@@ -88,6 +88,10 @@ async function clickText(page, re, { timeout = 20000, exact = false } = {}) {
   // 'Submit update' opens the QA tool in a new tab. Fresh (never-submitted) submissions instead
   // show a direct 'Go to QA' button on the submission page (demo, 2026-12-21) — use whichever exists.
   let qa = null, clickedGoQa = false;
+  // the portal's notice snackbar (e.g. holiday submission pause) overlays buttons and intercepts
+  // clicks: remove it before clicking Go to QA (demo, 2026-12-21)
+  const dismissNotice = async (pg) => { await pg.evaluate(() => document.querySelectorAll('#notice-snackbar, .MuiSnackbar-root').forEach((e) => e.remove())).catch(() => {}); };
+  await dismissNotice(page);
   const goQa = page.getByRole('button', { name: /go to qa/i }).first();
   if (await goQa.isVisible().catch(() => false)) {
     clickedGoQa = true;
@@ -98,7 +102,7 @@ async function clickText(page, re, { timeout = 20000, exact = false } = {}) {
   if (!qa && !clickedGoQa) [qa] = await Promise.all([ctx.waitForEvent('page', { timeout: 30000 }), clickText(page, /^\s*submit update\s*$/i)]);
   page = qa || page; page.on('pageerror', e => log('pageerror', e.message.slice(0, 200)));
   await page.waitForLoadState('domcontentloaded'); await page.waitForTimeout(3000); await shot(page, 'qa_tab');
-  if (await page.locator('button:visible, a:visible').filter({ hasText: /go to qa/i }).count()) await clickText(page, /go to qa/i);
+  if (await page.locator('button:visible, a:visible').filter({ hasText: /go to qa/i }).count()) { await dismissNotice(page); await clickText(page, /go to qa/i); }
   await page.waitForTimeout(3000); await shot(page, 'qa_open');
 
   // the preview: our game drops straight into a match (gameplayStart) on first launch; if a menu PLAY shows, click it at once
