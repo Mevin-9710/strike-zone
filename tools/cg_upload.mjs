@@ -12,13 +12,15 @@
 //   node tools/cg_upload.mjs metrics [--json f]    # Basic Launch score per platform + last 7 days (read-only)
 //   node tools/cg_upload.mjs upload [dir] [--id X] # upload files, attach them as a new build (draft)
 //        --dry  upload files but do not attach them   (sending for review stays a portal click for now)
+//   node tools/cg_upload.mjs create-demo [--name N] # create a throwaway demo submission (capture the create
+//        flow: presign upload -> developerSubmissionCreate), print its id. Delete it in the portal after.
 //   node tools/cg_upload.mjs art-status [--json f]  # current + pending cover art versions (read-only)
 //   node tools/cg_upload.mjs art [dir] [--dry] [--only covers|videos]
 //        upload dir/cover_16x9.png, cover_2x3.png, cover_1x1.png and/or video_landscape.mp4 (16:9 1080p) and
 //        video_portrait.mp4 (2:3, e.g. 1080x1620) as new art (the portal's Art tab "Save"). Whatever is missing
 //        is kept from the published art. On 27 Nov new art was published instantly (no review).
 // Defaults: dir=dist, --id from CG_SUBMISSION_ID or the submission named "Strike Zone".
-import { appendFile, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { appendFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
 const API_KEY = 'AIzaSyAcnWHv0-RhlmU5ONOXzOSP0Q6ORQEMrNg'; // public web key from the portal bundle
@@ -303,6 +305,30 @@ async function art(me) {
   console.log(`art saved: ${r.developerSubmissionUpdateArt.hasPendingArtUpdate ? "waiting for CrazyGames art review" : "published right away (no review pending)"}`);
   await artStatus(me);
 }
+// Brand-new submission, captured from the portal's own create wizard (bundle v2.139):
+// presign-upload the files, then developerSubmissionCreate with the wizard's exact defaults
+// (gameLoaderType html5, progressType SDKPS, fullscreen NOT_SUPPORTED, all friendly flags off).
+async function createDemo() {
+  const dir = 'cg-demo-tmp';
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, 'index.html'), '<!doctype html><meta charset="utf-8"><title>ZZ Demo Capture DELETE ME</title><h1>Demo submission for create-flow capture. Delete me.</h1>');
+  const gameFiles = await uploadFiles(dir);
+  await rm(dir, { recursive: true, force: true });
+  const input = {
+    gameName: opt('--name', 'ZZ Demo Capture DELETE ME'),
+    gameLoaderType: 'html5', gameFiles, fullscreen: 'NOT_SUPPORTED',
+    isIOSFriendly: false, isAndroidFriendly: false, isChromebookFriendly: false,
+    platformAudioMuteSupported: false, hasIAP: false, hasLeaderboard: false,
+    leaderboardGuide: null, leaderboardOptions: null,
+    apsDetail: { progressType: 'SDKPS' },
+  };
+  console.log('create-demo input: ' + JSON.stringify({ ...input, gameFiles: `${gameFiles.length} file(s): ${gameFiles.map((f) => f.path).join(', ')}` }, null, 2));
+  const r = await gql(`mutation($input: DeveloperSubmissionCreateInput!) {
+    developerSubmissionCreate(input: $input) { id slug status gameBuilds { id status createdAt } } }`, { input }, 'create demo submission', 1);
+  const s = r.developerSubmissionCreate;
+  console.log(`DEMO SUBMISSION CREATED: id=${s.id} slug=${s.slug} status=${s.status} build=${JSON.stringify(s.gameBuilds?.[0])}`);
+  console.log('Delete it in the portal later (harmless draft until then).');
+}
 const subId = (me) => opt('--id', process.env.CG_SUBMISSION_ID) || me.submissions.find((s) => /strike zone/i.test(s.gameName))?.id;
 
 async function main() {
@@ -315,6 +341,7 @@ async function main() {
   if (cmd === 'metrics') return metrics(me);
   if (cmd === 'art-status') return artStatus(me);
   if (cmd === 'art') return art(me);
+  if (cmd === 'create-demo') return createDemo();
   if (cmd !== 'upload') throw new Error('unknown command ' + cmd);
   const id = opt('--id', process.env.CG_SUBMISSION_ID)
     || me.submissions.find((s) => /strike zone/i.test(s.gameName))?.id;

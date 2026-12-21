@@ -1,5 +1,5 @@
 {
-  "portalVersion": "2.137",
+  "portalVersion": "2.139",
   "endpoints": {
     "graph": true,
     "requestPresigned": true,
@@ -48,6 +48,28 @@
       "toolsUsedOther",
       "unitySaveFileNames",
       "updateStep"
+    ],
+    "developerSubmissionCreate": true,
+    "DeveloperSubmissionCreateInput": [
+      "apsDetail",
+      "fullscreen",
+      "gameFiles",
+      "gameJamId",
+      "gameLoaderType",
+      "gameName",
+      "hasIAP",
+      "hasLeaderboard",
+      "iframeLink",
+      "invitationId",
+      "isAndroidFriendly",
+      "isChromebookFriendly",
+      "isIOSFriendly",
+      "leaderboardGuide",
+      "leaderboardOptions",
+      "multiplayerOptions",
+      "orientation",
+      "platformAudioMuteSupported",
+      "unitySaveFileNames"
     ],
     "UploadedFileInput": [
       "path",

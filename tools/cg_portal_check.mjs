@@ -59,6 +59,8 @@ const fp = {
   graphql: {
     developerSubmissionUpdate: has('mutation developerSubmissionUpdate($input: DeveloperSubmissionUpdateInput!)'),
     DeveloperSubmissionUpdateInput: inputFields('DeveloperSubmissionUpdateInput'),
+    developerSubmissionCreate: has('mutation developerSubmissionCreate($input: DeveloperSubmissionCreateInput!)'),
+    DeveloperSubmissionCreateInput: inputFields('DeveloperSubmissionCreateInput'),
     UploadedFileInput: inputFields('UploadedFileInput'),
     SubmissionUpdateStep: inputFields('SubmissionUpdateStep', 'ENUM'),
     DeveloperSubmissionSubmitForApprovalInput: inputFields('DeveloperSubmissionSubmitForApprovalInput'),
