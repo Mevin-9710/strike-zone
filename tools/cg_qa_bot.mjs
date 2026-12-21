@@ -85,9 +85,16 @@ async function clickText(page, re, { timeout = 20000, exact = false } = {}) {
   });
   await page.waitForTimeout(3000); await shot(page, 'versions');
   // Version History: the newest draft row (top) has 'Submit update', which opens the QA flow
-  // 'Submit update' opens the QA tool in a new tab
-  const [qa] = await Promise.all([ctx.waitForEvent('page', { timeout: 30000 }), clickText(page, /^\s*submit update\s*$/i)]);
-  page = qa; page.on('pageerror', e => log('pageerror', e.message.slice(0, 200)));
+  // 'Submit update' opens the QA tool in a new tab. Fresh (never-submitted) submissions instead
+  // show a direct 'Go to QA' button on the submission page (demo, 2026-12-21) — use whichever exists.
+  let qa = null;
+  const goQa = page.getByRole('button', { name: /go to qa/i }).first();
+  if (await goQa.isVisible().catch(() => false)) {
+    [qa] = await Promise.all([ctx.waitForEvent('page', { timeout: 20000 }).catch(() => null), goQa.click().catch(() => {})]);
+    await log('clicked Go to QA directly (fresh submission page)');
+  }
+  if (!qa) [qa] = await Promise.all([ctx.waitForEvent('page', { timeout: 30000 }), clickText(page, /^\s*submit update\s*$/i)]);
+  page = qa || page; page.on('pageerror', e => log('pageerror', e.message.slice(0, 200)));
   await page.waitForLoadState('domcontentloaded'); await page.waitForTimeout(3000); await shot(page, 'qa_tab');
   if (await page.locator('button:visible, a:visible').filter({ hasText: /go to qa/i }).count()) await clickText(page, /go to qa/i);
   await page.waitForTimeout(3000); await shot(page, 'qa_open');
