@@ -302,8 +302,11 @@ async function art(me) {
     if (o === 'landscape') Object.assign(gameVideos, { videoOriginal: r.original, videoThumbnail: r.thumbnail });
     else Object.assign(gameVideos, { portraitVideoOriginal: r.original, portraitVideoThumbnail: r.thumbnail });
   }
+  // No published or newly uploaded videos: send gameVideos:null like the portal UI, not an
+  // all-null object (the server rejects that on fresh submissions — demo, 2026-12-21).
+  const videosOut = (gameVideos.videoOriginal || gameVideos.portraitVideoOriginal) ? gameVideos : null;
   const r = await gql(`mutation($input: DeveloperSubmissionUpdateArtInput!) { developerSubmissionUpdateArt(input: $input) { id hasPendingArtUpdate } }`,
-    { input: { id, gameCovers, gameVideos } }, 'save art', 1);
+    { input: { id, gameCovers, gameVideos: videosOut } }, 'save art', 1);
   console.log(`art saved: ${r.developerSubmissionUpdateArt.hasPendingArtUpdate ? "waiting for CrazyGames art review" : "published right away (no review pending)"}`);
   await artStatus(me);
 }
