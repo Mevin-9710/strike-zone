@@ -289,8 +289,8 @@ async function art(me) {
     if (!f) { const c = keep(k); if (c) gameCovers.push(c); continue; }
     const name = `strike-zone-${k}-${stamp}${f.path.slice(-4)}`;
     const u = await uploadImage(f.path, name);
-    console.log(`  uploaded cover ${k}: ${name} (${f.size} B) -> ${u.uploadId}`);
-    gameCovers.push({ size: k, uploadedFile: { uploadId: u.uploadId, path: name, size: f.size } });
+    console.log(`  uploaded cover ${k}: ${name} (${f.size} B) -> ${u.uploadId} (server path: ${u.path || '-'}, size: ${u.size ?? '-'})`);
+    gameCovers.push({ size: k, uploadedFile: { uploadId: u.uploadId, path: u.path || name, size: u.size ?? f.size } });
   }
   for (const [o, f] of Object.entries(vids)) {
     const name = `strike-zone-${o}-${stamp}.mp4`;
@@ -364,6 +364,12 @@ async function fillDemo(me) {
     developerSubmissionUpdate(input: $input) { id status categoryId tagIds description controls } }`, { input }, 'fill demo details', 1);
   const s = r.developerSubmissionUpdate;
   console.log(`FILL DEMO DONE: categoryId=${s.categoryId} tagIds=${JSON.stringify(s.tagIds)} description=${JSON.stringify(s.description)} controls=${JSON.stringify(s.controls)}`);
+  // The portal wizard saves the details form with updateStep 'details' before the Art step
+  // (bundle hit: lt({updateStep:'details', ...}) then the art mutation). Mirror that order.
+  const det2 = await gql(`mutation($input: DeveloperSubmissionUpdateInput!) {
+    developerSubmissionUpdate(input: $input) { id status categoryId tagIds } }`,
+    { input: { id: sub.id, updateStep: 'details', gameName: sub.gameName, categoryId: cat.id, tagIds: tag ? [tag.id] : [], description: input.description, controls: input.controls } }, 'fill demo details step', 1);
+  console.log(`FILL DEMO DETAILS STEP DONE: ${JSON.stringify(det2.developerSubmissionUpdate)}`);
 }
 const subId = (me) => opt('--id', process.env.CG_SUBMISSION_ID) || me.submissions.find((s) => /strike zone/i.test(s.gameName))?.id;
 
