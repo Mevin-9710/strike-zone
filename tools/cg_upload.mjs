@@ -14,6 +14,8 @@
 //        --dry  upload files but do not attach them   (sending for review stays a portal click for now)
 //   node tools/cg_upload.mjs create-demo [--name N] # create a throwaway demo submission (capture the create
 //        flow: presign upload -> developerSubmissionCreate), print its id. Delete it in the portal after.
+//   node tools/cg_upload.mjs fill-demo --id X      # set a fresh submission's details form
+//        (baseInfo step: category/tags/description/controls; demo defaults Puzzle)
 //   node tools/cg_upload.mjs art-status [--json f]  # current + pending cover art versions (read-only)
 //   node tools/cg_upload.mjs art [dir] [--dry] [--only covers|videos]
 //        upload dir/cover_16x9.png, cover_2x3.png, cover_1x1.png and/or video_landscape.mp4 (16:9 1080p) and
@@ -308,12 +310,16 @@ async function art(me) {
 // Brand-new submission, captured from the portal's own create wizard (bundle v2.139):
 // presign-upload the files, then developerSubmissionCreate with the wizard's exact defaults
 // (gameLoaderType html5, progressType SDKPS, fullscreen NOT_SUPPORTED, all friendly flags off).
-async function createDemo() {
+async function demoGameFiles() {
   const dir = 'cg-demo-tmp';
   await mkdir(dir, { recursive: true });
   await writeFile(join(dir, 'index.html'), '<!doctype html><meta charset="utf-8"><title>ZZ Demo Capture DELETE ME</title><h1>Demo submission for create-flow capture. Delete me.</h1>');
-  const gameFiles = await uploadFiles(dir);
+  const files = await uploadFiles(dir);
   await rm(dir, { recursive: true, force: true });
+  return files;
+}
+async function createDemo() {
+  const gameFiles = await demoGameFiles();
   const input = {
     gameName: opt('--name', 'ZZ Demo Capture DELETE ME'),
     gameLoaderType: 'html5', gameFiles, fullscreen: 'NOT_SUPPORTED',
@@ -329,6 +335,33 @@ async function createDemo() {
   console.log(`DEMO SUBMISSION CREATED: id=${s.id} slug=${s.slug} status=${s.status} build=${JSON.stringify(s.gameBuilds?.[0])}`);
   console.log('Delete it in the portal later (harmless draft until then).');
 }
+// Fill a fresh submission's details form (the portal's baseInfo step: category, tags,
+// description, controls) the way its Game details tab sends it. Demo defaults: Puzzle.
+async function fillDemo(me) {
+  const id = opt('--id', process.env.CG_SUBMISSION_ID);
+  if (!id) throw new Error('no submission id (pass --id)');
+  const sub = (await gql(SUB, { id }, 'read submission')).me.submission;
+  const cats = (await gql('query { categories { id name } }', undefined, 'categories')).categories;
+  const tags = (await gql('query { tags { id name } }', undefined, 'tags')).tags;
+  const cat = cats.find((c) => /puzzle/i.test(c.name)) || cats[0];
+  const tag = tags.find((t) => /puzzle/i.test(t.name)) || tags[0];
+  const gameFiles = await demoGameFiles();
+  const input = {
+    id: sub.id, updateStep: 'baseInfo', gameName: sub.gameName,
+    categoryId: cat.id, tagIds: tag ? [tag.id] : [],
+    description: 'Demo submission created to capture the CrazyGames create flow end-to-end. DELETE ME.',
+    controls: 'None - demo page with a heading. Delete me.',
+    gameLoaderType: 'html5', fullscreen: 'NOT_SUPPORTED',
+    isIOSFriendly: false, isAndroidFriendly: false, isChromebookFriendly: false,
+    platformAudioMuteSupported: false, hasIAP: false, hasLeaderboard: false,
+    apsDetail: { progressType: 'SDKPS' }, gameFiles, allowEmbed: false,
+  };
+  console.log(`fill-demo submission ${id} "${sub.gameName}": category=${cat.name} tag=${tag?.name || '-'} files=${gameFiles.length}`);
+  const r = await gql(`mutation($input: DeveloperSubmissionUpdateInput!) {
+    developerSubmissionUpdate(input: $input) { id status categoryId tagIds description controls } }`, { input }, 'fill demo details', 1);
+  const s = r.developerSubmissionUpdate;
+  console.log(`FILL DEMO DONE: categoryId=${s.categoryId} tagIds=${JSON.stringify(s.tagIds)} description=${JSON.stringify(s.description)} controls=${JSON.stringify(s.controls)}`);
+}
 const subId = (me) => opt('--id', process.env.CG_SUBMISSION_ID) || me.submissions.find((s) => /strike zone/i.test(s.gameName))?.id;
 
 async function main() {
@@ -342,6 +375,7 @@ async function main() {
   if (cmd === 'art-status') return artStatus(me);
   if (cmd === 'art') return art(me);
   if (cmd === 'create-demo') return createDemo();
+  if (cmd === 'fill-demo') return fillDemo(me);
   if (cmd !== 'upload') throw new Error('unknown command ' + cmd);
   const id = opt('--id', process.env.CG_SUBMISSION_ID)
     || me.submissions.find((s) => /strike zone/i.test(s.gameName))?.id;
