@@ -368,7 +368,7 @@ async function fillDemo(me) {
   // (bundle hit: lt({updateStep:'details', ...}) then the art mutation). Mirror that order.
   const det2 = await gql(`mutation($input: DeveloperSubmissionUpdateInput!) {
     developerSubmissionUpdate(input: $input) { id status categoryId tagIds } }`,
-    { input: { id: sub.id, updateStep: 'details', gameName: sub.gameName, categoryId: cat.id, tagIds: tag ? [tag.id] : [], description: input.description, controls: input.controls } }, 'fill demo details step', 1);
+    { input: { ...input, updateStep: 'details' } }, 'fill demo details step', 1);
   console.log(`FILL DEMO DETAILS STEP DONE: ${JSON.stringify(det2.developerSubmissionUpdate)}`);
 }
 const subId = (me) => opt('--id', process.env.CG_SUBMISSION_ID) || me.submissions.find((s) => /strike zone/i.test(s.gameName))?.id;
